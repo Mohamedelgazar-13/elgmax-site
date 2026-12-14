@@ -4,22 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ELG MAX</title>
-<meta name="claude:search" content="Company website for ELG MAX, an Arabic software studio that builds web-based ERP systems, financial reports, item coding and barcode programs, and store integrations. Right-to-left Arabic landing page with a dark navy hero with a glowing hexagon ELG MAX banner, a services grid, a work process, and a contact section.">
-<meta name="description" content="ELG MAX — واتساب 01003904042 — برامج ERP وتقارير مالية وتكويد أصناف وباركود وربط متاجر أونلاين، مصممة على مقاس شغلك وشغالة من أي جهاز.">
+<meta name="claude:search" content="Bilingual Arabic and English company website for ELG MAX, a software studio building ERP systems, financial reports, item coding and barcode programs, and store integrations. Dark navy page with a glowing hexagon banner, services grid, client logos, work process, and a registration form that saves the request and opens WhatsApp.">
+<meta name="description" content="ELG MAX — ERP systems, financial reports, item coding & barcodes, and online store integrations. برامج ERP وتقارير مالية وتكويد وباركود وربط متاجر.">
 <link rel="icon" href="icon.png">
-<meta property="og:title" content="ELG MAX — برامج ERP وأنظمة الشركات">
+<meta property="og:title" content="ELG MAX — ERP & Business Systems">
 <meta property="og:image" content="https://elgmax.com/logo.png">
 <meta property="og:url" content="https://elgmax.com/">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Readex+Pro:wght@600;700&display=swap" rel="stylesheet">
+<link id="gf" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Readex+Pro:wght@600;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#070b16);--ink:light-dark(#0b1120,#e2e8f0);--mut:light-dark(#475569,#94a3b8);--deep:#0b1120;--deep2:#111b33;--acc:#fbbf24;--cy:#38bdf8;--line:light-dark(#e2e8f0,#1e293b);--card:light-dark(#f1f5f9,#0f172a)}
+:root{color-scheme:light dark;--bgd:#060913;--deep:#0b1120;--deep2:#111b33;--acc:#fbbf24;--cy:#38bdf8;--fb:"IBM Plex Sans Arabic";--fh:"Readex Pro";--fe:"Inter";
+--bg:light-dark(#ffffff,#070b16);--ink:light-dark(#0b1120,#e2e8f0);--mut:light-dark(#475569,#94a3b8);--line:light-dark(#e2e8f0,#1e293b);--card:light-dark(#f1f5f9,#0f172a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth;scroll-padding-top:72px}
-body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.7 "IBM Plex Sans Arabic",Tahoma,Arial,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:"Readex Pro","IBM Plex Sans Arabic",Tahoma,sans-serif;line-height:1.15;margin:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.7 var(--fb),Tahoma,Arial,sans-serif;overflow-x:clip}
+html[lang=en] body{font-family:var(--fe),Arial,sans-serif}
+h1,h2,h3{font-family:var(--fh),var(--fb),Tahoma,sans-serif;line-height:1.15;margin:0}
+html[lang=en] h1,html[lang=en] h2,html[lang=en] h3{font-family:var(--fe),Arial,sans-serif;letter-spacing:-.01em}
 a{color:inherit}
 .band{padding-block:clamp(40px,6vw,88px);padding-inline:max(5vw,16px)}
 .wrap{max-width:1240px;margin-inline:auto}
@@ -27,47 +30,50 @@ a{color:inherit}
 </style>
 </head>
 <body>
+
 <style>
-#sp{position:fixed;inset:0;z-index:50;background:radial-gradient(circle at center,#111b33,#060913);display:grid;place-items:center;transition:opacity .6s,visibility .6s;cursor:pointer}
+#sp{position:fixed;inset:0;z-index:50;background:radial-gradient(circle at center,var(--deep2),var(--bgd));display:grid;place-items:center;transition:opacity .6s,visibility .6s;cursor:pointer}
 #sp.out{opacity:0;visibility:hidden}
-#sp img{width:min(620px,88vw);height:auto;border-radius:16px;box-shadow:0 0 45px rgba(56,189,248,.22);animation:spz 3s ease-in-out infinite}
-@keyframes spz{50%{transform:scale(1.03)}}
+#sp img{width:min(620px,88vw);height:auto;border-radius:16px;box-shadow:0 0 45px rgba(56,189,248,.22)}
 </style>
-<div id="sp" aria-hidden="true"><img src="banner.jpg" alt=""></div>
+<div id="sp" aria-hidden="true"><img src="banner.jpg" alt="" width="1344" height="756"></div>
 
 <style>
 nav{position:sticky;top:0;z-index:5;background:var(--deep);color:#fff;padding-inline:max(5vw,16px)}
-nav .wrap{display:flex;align-items:center;gap:20px;min-height:64px;flex-wrap:wrap}
-.logo{display:flex;align-items:center;gap:10px;text-decoration:none;font-family:"Readex Pro",sans-serif;font-weight:700;font-size:20px;direction:ltr}
+nav .wrap{display:flex;align-items:center;gap:18px;min-height:64px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;font:800 20px/1 var(--fe),Arial,sans-serif;direction:ltr}
 .logo img{border-radius:10px;display:block}
-nav ul{display:flex;gap:22px;list-style:none;margin:0 auto 0 0;padding:0;flex-wrap:wrap}
+.logo span{color:var(--cy)}
+nav ul{display:flex;gap:22px;list-style:none;margin:0;margin-inline-start:auto;padding:0;flex-wrap:wrap}
 nav ul a{text-decoration:none;opacity:.85}nav ul a:hover{opacity:1}
+.lang{min-height:40px;padding:0 14px;border-radius:999px;border:1.5px solid #334155;background:transparent;color:#fff;font:600 15px var(--fe),Arial,sans-serif;cursor:pointer}
 nav .cta{background:var(--acc);color:#1a1300;text-decoration:none;font-weight:700;padding:9px 18px;border-radius:999px}
-@media(max-width:720px){nav ul{display:none}nav .cta{margin-inline-start:auto}}
+:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+@media(max-width:820px){nav ul{display:none}.lang{margin-inline-start:auto}}
 </style>
 <nav>
   <div class="wrap">
-    <a class="logo" href="#top"><img src="icon.png" alt="" width="40" height="40"> ELG <span style="color:#38bdf8">MAX</span></a>
+    <a class="logo" href="#top"><img src="icon.png" alt="" width="40" height="40">ELG <span>MAX</span></a>
     <ul>
-      <li><a href="#services">خدماتنا</a></li>
-      <li><a href="#clients">عملاؤنا</a></li>
-      <li><a href="#how">طريقة الشغل</a></li>
-      <li><a href="#why">ليه ELG</a></li>
-      <li><a href="#contact">تواصل معانا</a></li>
+      <li><a href="#services" data-t="nServices"></a></li>
+      <li><a href="#clients" data-t="nClients"></a></li>
+      <li><a href="#how" data-t="nHow"></a></li>
+      <li><a href="#why" data-t="nWhy"></a></li>
+      <li><a href="#contact" data-t="nContact"></a></li>
     </ul>
-    <a class="cta" href="#contact">اطلب برنامجك</a>
+    <button class="lang" id="lang" type="button">EN</button>
+    <a class="cta" href="#contact" data-t="cta"></a>
   </div>
 </nav>
 
 <style>
-.hero{background:radial-gradient(circle at 70% 40%,#111b33,#060913 75%);color:#fff;padding-top:clamp(28px,5vw,64px)}
+.hero{background:radial-gradient(circle at 70% 40%,var(--deep2),var(--bgd) 75%);color:#fff;padding-top:clamp(28px,5vw,64px)}
 .hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(24px,4vw,56px);align-items:center}
 .hero h1{font-size:clamp(34px,5vw,52px);line-height:1.12}
 .hero p{font-size:18px;color:#cbd5e1;max-width:34em;margin:18px 0 28px}
 .btns{display:flex;gap:12px;flex-wrap:wrap}
 .btn{display:inline-flex;align-items:center;min-height:48px;padding:0 24px;border-radius:12px;font-weight:700;text-decoration:none}
-.btn.a{background:var(--acc);color:#1a1300}.btn.b{border:1.5px solid #38bdf8;color:#fff}
-.btn:focus-visible,nav a:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+.btn.a{background:var(--acc);color:#1a1300}.btn.b{border:1.5px solid var(--cy);color:#fff}
 .tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:26px;padding:0;list-style:none}
 .tags li{background:var(--deep2);border:1px solid #1e3a5f;border-radius:999px;padding:4px 14px;font-size:14px;color:#cbd5e1}
 .shot{width:100%;height:auto;display:block;border-radius:20px;box-shadow:0 0 50px rgba(56,189,248,.22)}
@@ -76,13 +82,13 @@ nav .cta{background:var(--acc);color:#1a1300;text-decoration:none;font-weight:70
 <header class="hero band" id="top">
   <div class="wrap">
     <div>
-      <h1>برامج إدارة على مقاس شركتك، شغالة من أي جهاز</h1>
-      <p>في ELG MAX بنصمم أنظمة ERP وتقارير مالية وبرامج تكويد وباركود، ونربطها بمتجرك الأونلاين وبرامج المحاسبة اللي بتشتغل بيها — بالعربي، وبالشكل اللي فريقك متعود عليه.</p>
+      <h1 data-t="h1"></h1>
+      <p data-t="lead"></p>
       <div class="btns">
-        <a class="btn a" href="#contact">كلّمنا عن شغلك</a>
-        <a class="btn b" href="#services">شوف خدماتنا</a>
+        <a class="btn a" href="#contact" data-t="talk"></a>
+        <a class="btn b" href="#services" data-t="see"></a>
       </div>
-      <ul class="tags"><li>مبيعات ومخازن</li><li>حسابات وقيود</li><li>مرتبات وعمولات</li><li>شوبيفاي</li><li>باركود</li></ul>
+      <ul class="tags" id="tags"></ul>
     </div>
     <img class="shot" src="banner.jpg" alt="ELG MAX ERP System" width="1344" height="756">
   </div>
@@ -90,89 +96,72 @@ nav .cta{background:var(--acc);color:#1a1300;text-decoration:none;font-weight:70
 
 <style>
 .sec-h{display:flex;justify-content:space-between;align-items:end;gap:20px;flex-wrap:wrap;margin-bottom:34px}
-.sec-h h2{font-size:clamp(30px,3.6vw,44px);max-width:16em}
+.sec-h h2,.how h2,.why h2{font-size:clamp(30px,3.6vw,44px);max-width:16em}
 .sec-h p{color:var(--mut);max-width:30em;margin:0}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
 .svc{background:var(--card);border-radius:18px;padding:26px;display:flex;flex-direction:column;gap:10px}
 .svc svg{width:44px;height:44px}
 .svc h3{font-size:21px}
 .svc p{margin:0;color:var(--mut)}
-.svc ul{margin:4px 0 0;padding-inline-start:18px;color:var(--ink);font-size:15px}
-.svc.hl{background:#111b33;color:#fff}.svc.hl p{color:#cbd5e1}.svc.hl ul{color:#fff}
+.svc ul{margin:4px 0 0;padding-inline-start:18px;font-size:15px}
+.svc.hl{background:var(--deep2);color:#fff}.svc.hl p{color:#cbd5e1}
 @media(max-width:980px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.grid{grid-template-columns:minmax(0,1fr)}}
 </style>
 <section class="band" id="services">
   <div class="wrap">
-    <div class="sec-h">
-      <h2>كل اللي شركتك محتاجاه في برنامج واحد</h2>
-      <p>كل برنامج بنعمله بيتبني على طريقة شغلكم الفعلية — مش قالب جاهز تتأقلموا عليه.</p>
-    </div>
+    <div class="sec-h"><h2 data-t="sH"></h2><p data-t="sP"></p></div>
     <div class="grid" id="svcs"></div>
   </div>
 </section>
 
 <style>
 .cl{padding-top:0}
-.cl h2{font-size:22px;color:var(--mut);font-weight:600;margin-bottom:18px}
-.cl ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
-.cl li{border:2px solid var(--line);border-radius:16px;padding:22px 20px;font-family:"Readex Pro",sans-serif;font-size:22px;font-weight:700;text-align:center}
-.cl li small{display:block;font:500 14px "IBM Plex Sans Arabic",sans-serif;color:var(--mut);margin-top:4px}
+.cl h2{font-size:clamp(26px,3vw,36px);margin-bottom:22px}
+.cls{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.cls li{border:2px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px}
+.cls .lg{width:84px;height:84px;border-radius:18px;display:grid;place-items:center;background:var(--card);overflow:hidden;font:800 28px var(--fh),var(--fe),sans-serif;color:var(--cy)}
+.cls .lg img{width:100%;height:100%;object-fit:contain;background:#fff}
+.cls b{font:700 20px var(--fh),var(--fb),sans-serif}
+html[lang=en] .cls b{font-family:var(--fe),sans-serif}
+.cls small{font-size:14px;color:var(--mut)}
 </style>
 <section class="cl band" id="clients">
   <div class="wrap">
-    <h2>شركات بتشتغل ببرامجنا</h2>
-    <ul>
-      <li>الطراوي سبورت<small>ملابس وأحذية رياضية — فروع ومتجر أونلاين</small></li>
-      <li>سبورت اكس<small>تكويد أصناف وباركود وربط شوبيفاي</small></li>
-      <li>طازة<small>خضار وفاكهة — عروض وكروت أسعار</small></li>
-      <li>خير مصر جروب<small>حسابات ومخازن وتصنيع وشيكات</small></li>
-      <li>كروب تك<small>فواتير بيع وشراء وقوائم مالية</small></li>
-      <li>كويك باك<small>تقارير مالية من القيود</small></li>
-      <li>دلتا<small>ميزانية وتقارير مالية</small></li>
-      <li>XOXO<small>مستحضرات تجميل — ربحية ومخزون</small></li>
-      <li>بورتو<small>تحليلات مبيعات وربحية ومصروفات</small></li>
-    </ul>
+    <h2 data-t="cH"></h2>
+    <ul class="cls" id="cls"></ul>
   </div>
 </section>
 
 <style>
-.how{background:#060913;color:#fff}
-.how h2{font-size:clamp(30px,3.6vw,44px);margin-bottom:34px}
-.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;counter-reset:s;list-style:none;margin:0;padding:0}
-.steps li{padding:0 0 0 22px;border-top:4px solid #1e3a5f;padding-top:22px;position:relative}
+.how{background:var(--bgd);color:#fff}
+.how h2{margin-bottom:34px}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));counter-reset:s;list-style:none;margin:0;padding:0}
+.steps li{border-top:4px solid #1e3a5f;padding:22px 0 0;padding-inline-end:22px;position:relative}
 .steps li:first-child{border-top-color:var(--acc)}
-.steps li::before{counter-increment:s;content:counter(s,arabic-indic);position:absolute;top:-22px;right:0;width:40px;height:40px;border-radius:50%;background:var(--acc);color:#1a1300;font-weight:700;display:grid;place-items:center;font-family:"Readex Pro",sans-serif}
+.steps li::before{counter-increment:s;content:counter(s);position:absolute;top:-22px;inset-inline-start:0;width:40px;height:40px;border-radius:50%;background:var(--acc);color:#1a1300;font-weight:700;display:grid;place-items:center}
 .steps h3{font-size:20px;margin:16px 0 6px}
 .steps p{margin:0;color:#cbd5e1;font-size:15.5px}
 @media(max-width:860px){.steps{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:44px}}
 @media(max-width:520px){.steps{grid-template-columns:minmax(0,1fr)}}
 </style>
 <section class="how band" id="how">
-  <div class="wrap">
-    <h2>من أول مكالمة لحد ما فريقك يشتغل</h2>
-    <ol class="steps" id="steps"></ol>
-  </div>
+  <div class="wrap"><h2 data-t="hH"></h2><ol class="steps" id="steps"></ol></div>
 </section>
 
 <style>
 .why .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:clamp(24px,4vw,64px);align-items:start}
-.why h2{font-size:clamp(30px,3.6vw,44px)}
 .why .lead{color:var(--mut);margin-top:16px}
 .pts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 30px}
 .pts div{border-top:2px solid var(--line);padding-top:14px}
 .pts h3{font-size:18px;margin-bottom:6px}
 .pts p{margin:0;color:var(--mut);font-size:15.5px}
-.pts b{color:var(--acc);-webkit-text-stroke:.2px #8a6a00}
 @media(max-width:860px){.why .wrap{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:520px){.pts{grid-template-columns:minmax(0,1fr)}}
 </style>
 <section class="why band" id="why">
   <div class="wrap">
-    <div>
-      <h2>ليه تشتغل مع ELG MAX؟</h2>
-      <p class="lead">إحنا مش بنبيع برنامج وخلاص — بنفضل معاك بعد التسليم، وبنطوّر البرنامج مع نمو شغلك.</p>
-    </div>
+    <div><h2 data-t="wH"></h2><p class="lead" data-t="wP"></p></div>
     <div class="pts" id="pts"></div>
   </div>
 </section>
@@ -182,103 +171,245 @@ nav .cta{background:var(--acc);color:#1a1300;text-decoration:none;font-weight:70
 .contact .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:center}
 .contact h2{font-size:clamp(30px,4vw,48px)}
 .contact p{font-size:18px;margin:14px 0 0}
-.cbox{background:#fff;border-radius:20px;padding:26px;display:grid;gap:14px;color:#0b1120}
-.cbox label{display:grid;gap:6px;font-weight:500;font-size:15px}
-.cbox input,.cbox textarea,.cbox select{font:inherit;font-size:16px;border:1.5px solid #cbd5e1;border-radius:10px;padding:11px 12px;min-height:46px;background:#fff;color:#0b1120}
-.cbox input:focus,.cbox textarea:focus,.cbox select:focus{outline:3px solid #38bdf8;outline-offset:1px}
-.cbox button{min-height:50px;border:0;border-radius:12px;background:var(--deep);color:#fff;font:inherit;font-weight:700;font-size:17px;cursor:pointer}
-.cbox .note{font-size:14px;color:#475569;margin:0}
 .links{display:flex;flex-direction:column;align-items:flex-start;gap:12px;margin-top:24px}
-.mail{font-weight:700;font-size:19px;text-decoration:none;border-bottom:2px solid #1a1300}
 .wa{display:inline-flex;align-items:center;min-height:50px;padding:0 22px;border-radius:12px;background:var(--deep);color:#fff;font-weight:700;font-size:19px;text-decoration:none}
+.mail{font-weight:700;font-size:19px;text-decoration:none;border-bottom:2px solid #1a1300}
+.cbox{background:#fff;border-radius:20px;padding:26px;display:grid;gap:12px;color:#0b1120}
+.cbox h3{font-size:20px}
+.cbox .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.cbox label{display:grid;gap:5px;font-weight:500;font-size:15px}
+.cbox input,.cbox textarea,.cbox select{font:inherit;font-size:16px;border:1.5px solid #cbd5e1;border-radius:10px;padding:10px 12px;min-height:46px;background:#fff;color:#0b1120;width:100%}
+.cbox input:focus,.cbox textarea:focus,.cbox select:focus{outline:3px solid var(--cy);outline-offset:1px}
+.cbox button{min-height:50px;border:0;border-radius:12px;background:var(--deep);color:#fff;font:inherit;font-weight:700;font-size:17px;cursor:pointer}
+.cbox button:disabled{opacity:.6}
+.note{font-size:14px;color:#475569;margin:0}
+.note.ok{color:#047857;font-weight:600}.note.bad{color:#b91c1c;font-weight:600}
 @media(max-width:860px){.contact .wrap{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.cbox .two{grid-template-columns:minmax(0,1fr)}}
 </style>
 <section class="contact band" id="contact">
   <div class="wrap">
     <div>
-      <h2>احكيلنا عن شغلك، وإحنا نقولك البرنامج هيبقى شكله إيه</h2>
-      <p>ابعتلنا نوع النشاط وعدد الفروع واللي بيتعبكم في الشغل دلوقتي، وهنرجعلك بتصور مبدئي.</p>
+      <h2 data-t="kH"></h2>
+      <p data-t="kP"></p>
       <div class="links">
-        <a class="wa" href="https://wa.me/201003904042">واتساب: <span dir="ltr">0100 390 4042</span></a>
-        <a class="mail" href="tel:+201003904042">اتصل: <span dir="ltr">0100 390 4042</span></a>
-        <a class="mail" href="mailto:info@elgmax.com"><span dir="ltr">info@elgmax.com</span></a>
+        <a class="wa" id="waL" href="https://wa.me/201003904042"><span data-t="wa"></span>&nbsp;<span dir="ltr" class="ph">0100 390 4042</span></a>
+        <a class="mail" id="telL" href="tel:+201003904042"><span data-t="call"></span>&nbsp;<span dir="ltr" class="ph">0100 390 4042</span></a>
+        <a class="mail" id="mailL" href="mailto:info@elgmax.com"><span dir="ltr" id="mailT">info@elgmax.com</span></a>
       </div>
     </div>
     <form class="cbox" id="cf">
-      <label for="cn">الاسم<input id="cn" name="name" required autocomplete="name"></label>
-      <label for="cc">اسم الشركة ونوع النشاط<input id="cc" name="company"></label>
-      <label for="ct">نوع البرنامج<select id="ct" name="type"><option>نظام ERP كامل</option><option>تقارير مالية وتحليلات</option><option>تكويد أصناف وباركود</option><option>ربط متجر أونلاين</option><option>مرتبات وعمولات</option><option>حاجة تانية</option></select></label>
-      <label for="cm">الرسالة<textarea id="cm" name="msg" rows="3"></textarea></label>
-      <button type="submit">ابعت الطلب</button>
-      <p class="note" id="cnote">هيفتح واتساب برسالة جاهزة بطلبك</p>
+      <h3 data-t="fH"></h3>
+      <div class="two">
+        <label for="fn"><span data-t="fName"></span><input id="fn" required maxlength="120" autocomplete="name"></label>
+        <label for="fp"><span data-t="fPhone"></span><input id="fp" required maxlength="40" inputmode="tel" autocomplete="tel" dir="ltr"></label>
+      </div>
+      <div class="two">
+        <label for="fc"><span data-t="fCompany"></span><input id="fc" maxlength="160" autocomplete="organization"></label>
+        <label for="fa"><span data-t="fActivity"></span><input id="fa" maxlength="160"></label>
+      </div>
+      <label for="ft"><span data-t="fType"></span><select id="ft"></select></label>
+      <label for="fm"><span data-t="fMsg"></span><textarea id="fm" rows="3" maxlength="2000"></textarea></label>
+      <button type="submit" id="fb" data-t="fSend"></button>
+      <p class="note" id="fnote" data-t="fNote"></p>
     </form>
   </div>
 </section>
 
 <style>
-footer{background:#050812;color:#94a3b8;padding:28px max(5vw,16px);font-size:14.5px}
+footer{background:var(--bgd);color:#94a3b8;padding:28px max(5vw,16px);font-size:14.5px}
 footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center}
 footer .logo{color:#fff;font-size:17px}
+footer a{text-decoration:none}
 </style>
 <footer>
   <div class="wrap">
-    <a class="logo" href="#top"><img src="icon.png" alt="" width="40" height="40"> ELG <span style="color:#38bdf8">MAX</span></a>
-    <span>برامج ERP وتقارير وأنظمة مخصصة للشركات</span>
-    <a href="https://wa.me/201003904042" style="text-decoration:none">واتساب <span dir="ltr">0100 390 4042</span></a>
+    <a class="logo" href="#top"><img src="icon.png" alt="" width="32" height="32">ELG <span>MAX</span></a>
+    <span data-t="foot"></span>
+    <a id="waF" href="https://wa.me/201003904042"><span data-t="wa"></span> <span dir="ltr" class="ph">0100 390 4042</span></a>
     <span id="yr" dir="ltr"></span>
   </div>
 </footer>
 
+<script src="config.js"></script>
 <script>
 {
-  const ico = {
-    erp: '<path d="M6 10h32v24H6z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M6 17h32M15 17v17" stroke="currentColor" stroke-width="3"/><path d="M20 24h12M20 29h8" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>',
-    rep: '<path d="M8 36V20M18 36V10M28 36V24M38 36V14" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M6 38h34" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>',
-    bar: '<path d="M8 10v24M13 10v24M17 10v24M23 10v24M27 10v24M33 10v24M37 10v24" stroke="currentColor" stroke-width="3"/><path d="M6 38h34" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>',
-    shop: '<path d="M8 16h28l-3 20H11z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M15 16a7 7 0 0 1 14 0" fill="none" stroke="currentColor" stroke-width="3"/><path d="M16 26l4 4 8-8" fill="none" stroke="#fbbf24" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
-    hr: '<circle cx="16" cy="15" r="6" fill="none" stroke="currentColor" stroke-width="3"/><path d="M5 36c1-7 6-10 11-10s10 3 11 10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M30 14h9M34.5 10v8M30 26h9" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>',
-    app: '<rect x="13" y="5" width="18" height="34" rx="4" fill="none" stroke="currentColor" stroke-width="3"/><path d="M19 33h6" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/><path d="M18 13h8M18 19h8M18 25h5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>'
+  const T = {
+    ar: {
+      nServices:'خدماتنا', nClients:'عملاؤنا', nHow:'طريقة الشغل', nWhy:'ليه ELG', nContact:'تواصل معانا', cta:'سجّل شركتك',
+      h1:'برامج إدارة على مقاس شركتك، شغالة من أي جهاز',
+      lead:'في ELG MAX بنصمم أنظمة ERP وتقارير مالية وبرامج تكويد وباركود، ونربطها بمتجرك الأونلاين وبرامج المحاسبة اللي بتشتغل بيها — بالعربي والإنجليزي، وبالشكل اللي فريقك متعود عليه.',
+      talk:'كلّمنا عن شغلك', see:'شوف خدماتنا',
+      tags:['مبيعات ومخازن','حسابات وقيود','مرتبات وعمولات','شوبيفاي','باركود'],
+      sH:'كل اللي شركتك محتاجاه في برنامج واحد', sP:'كل برنامج بنعمله بيتبني على طريقة شغلكم الفعلية — مش قالب جاهز تتأقلموا عليه.',
+      cH:'شركات بتشتغل ببرامجنا', hH:'من أول مكالمة لحد ما فريقك يشتغل',
+      wH:'ليه تشتغل مع ELG MAX؟', wP:'إحنا مش بنبيع برنامج وخلاص — بنفضل معاك بعد التسليم، وبنطوّر البرنامج مع نمو شغلك.',
+      kH:'سجّل شركتك، وإحنا نقولك البرنامج هيبقى شكله إيه', kP:'ابعتلنا نوع النشاط وعدد الفروع واللي بيتعبكم في الشغل دلوقتي، وهنرجعلك على واتساب بتصور مبدئي.',
+      wa:'واتساب:', call:'اتصل:', fH:'طلب تسجيل', fName:'الاسم', fPhone:'رقم الموبايل / واتساب', fCompany:'اسم الشركة', fActivity:'نوع النشاط', fType:'البرنامج المطلوب', fMsg:'تفاصيل (اختياري)',
+      fSend:'سجّل وابعت على واتساب', fNote:'الطلب بيتسجل عندنا، وبيفتحلك واتساب برسالة جاهزة.',
+      fSaving:'جاري التسجيل…', fOk:'تم تسجيل طلبك ✅ — هنتواصل معاك قريب.', fOkWa:'تم تسجيل طلبك ✅ — لو واتساب ما فتحش، ابعتلنا على الرقم.', fErr:'ماقدرناش نسجل الطلب دلوقتي — ابعتلنا على واتساب مباشرة.',
+      waMsg:'طلب تسجيل من موقع ELG MAX', lName:'الاسم', lPhone:'الموبايل', lCompany:'الشركة', lActivity:'النشاط', lType:'البرنامج',
+      foot:'برامج ERP وتقارير وأنظمة مخصصة للشركات', langBtn:'EN',
+      types:['نظام ERP كامل','تقارير مالية وتحليلات','تكويد أصناف وباركود','ربط متجر أونلاين','مرتبات وعمولات','حاجة تانية']
+    },
+    en: {
+      nServices:'Services', nClients:'Clients', nHow:'How we work', nWhy:'Why ELG', nContact:'Contact', cta:'Register your company',
+      h1:'Business software built around your company, on any device',
+      lead:'At ELG MAX we design ERP systems, financial reports, item coding and barcode programs, and connect them to your online store and accounting software — in Arabic and English, the way your team already works.',
+      talk:'Tell us about your business', see:'Our services',
+      tags:['Sales & inventory','Accounting','Payroll & commissions','Shopify','Barcodes'],
+      sH:'Everything your company needs in one system', sP:'Every system we build follows how you actually work — not a ready-made template you have to adapt to.',
+      cH:'Companies running on our software', hH:'From the first call to your team going live',
+      wH:'Why work with ELG MAX?', wP:'We don’t just hand over software — we stay with you after launch and grow the system as your business grows.',
+      kH:'Register your company and we’ll show you what your system could look like', kP:'Tell us your business type, number of branches and what slows you down today, and we’ll reply on WhatsApp with an initial proposal.',
+      wa:'WhatsApp:', call:'Call:', fH:'Registration', fName:'Name', fPhone:'Mobile / WhatsApp', fCompany:'Company name', fActivity:'Business type', fType:'System needed', fMsg:'Details (optional)',
+      fSend:'Register & send on WhatsApp', fNote:'Your request is saved with us and WhatsApp opens with a ready message.',
+      fSaving:'Saving…', fOk:'Your request is registered ✅ — we’ll contact you soon.', fOkWa:'Your request is registered ✅ — if WhatsApp didn’t open, message us on the number.', fErr:'We couldn’t save your request right now — please message us on WhatsApp.',
+      waMsg:'Registration from the ELG MAX website', lName:'Name', lPhone:'Mobile', lCompany:'Company', lActivity:'Business', lType:'System',
+      foot:'ERP, reporting and custom business systems', langBtn:'ع',
+      types:['Full ERP system','Financial reports & analytics','Item coding & barcodes','Online store integration','Payroll & commissions','Something else']
+    }
   };
-  const svcs = [
-    {i:'erp', h:'أنظمة ERP كاملة', p:'مبيعات ومشتريات ومخازن وحسابات في برنامج واحد بصلاحيات لكل موظف.', l:['فواتير وكاشير ومرتجعات','مخازن وتحويلات وجرد','قيود ودليل حسابات'], hl:true},
-    {i:'rep', h:'تقارير مالية وتحليلات', p:'ميزانية وقائمة دخل وربحية من القيود والحركات اللي عندك فعلاً.', l:['ربحية الفروع والموردين','تحليل المصروفات','مقارنة سنة بسنة']},
-    {i:'bar', h:'تكويد الأصناف والباركود', p:'شجرة أصناف بالألوان والمقاسات، أكواد مسلسلة، وطباعة كروت باركود.', l:['دمج الموديلات والتركيبات','صور لكل لون','طباعة باركود جماعي']},
-    {i:'shop', h:'ربط المتاجر والبرامج', p:'مزامنة تلقائية للأصناف والصور والكميات مع متجرك وبرنامج المحاسبة.', l:['Shopify','برامج المحاسبة والمخازن','تحديث الكميات من الفروع']},
-    {i:'hr', h:'مرتبات وعمولات', p:'شؤون عاملين ومرتبات وحوافز وعمولات مبيعات محسوبة أوتوماتيك.', l:['تعيين وملفات الموظفين','عمولات حسب البيع','تأمينات وبصمة']},
-    {i:'app', h:'برامج مخصصة لأي فكرة', p:'من طلبات أونلاين لعروض وحملات وكروت أسعار — بنحوّل الفكرة لبرنامج شغال.', l:['طلبات أونلاين','عروض وحملات','بوابات للعملاء والموردين']}
+  const ico = {
+    erp:'<path d="M6 10h32v24H6z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M6 17h32M15 17v17" stroke="currentColor" stroke-width="3"/><path d="M20 24h12M20 29h8" stroke="var(--acc)" stroke-width="3" stroke-linecap="round"/>',
+    rep:'<path d="M8 36V20M18 36V10M28 36V24M38 36V14" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M6 38h34" stroke="var(--acc)" stroke-width="3" stroke-linecap="round"/>',
+    bar:'<path d="M8 10v24M13 10v24M17 10v24M23 10v24M27 10v24M33 10v24M37 10v24" stroke="currentColor" stroke-width="3"/><path d="M6 38h34" stroke="var(--acc)" stroke-width="3" stroke-linecap="round"/>',
+    shop:'<path d="M8 16h28l-3 20H11z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M15 16a7 7 0 0 1 14 0" fill="none" stroke="currentColor" stroke-width="3"/><path d="M16 26l4 4 8-8" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
+    hr:'<circle cx="16" cy="15" r="6" fill="none" stroke="currentColor" stroke-width="3"/><path d="M5 36c1-7 6-10 11-10s10 3 11 10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M30 14h9M34.5 10v8M30 26h9" stroke="var(--acc)" stroke-width="3" stroke-linecap="round"/>',
+    app:'<rect x="13" y="5" width="18" height="34" rx="4" fill="none" stroke="currentColor" stroke-width="3"/><path d="M19 33h6" stroke="var(--acc)" stroke-width="3" stroke-linecap="round"/><path d="M18 13h8M18 19h8M18 25h5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>'
+  };
+  const SV = [
+    {i:'erp', hl:1, ar:['أنظمة ERP كاملة','مبيعات ومشتريات ومخازن وحسابات في برنامج واحد بصلاحيات لكل موظف.',['فواتير وكاشير ومرتجعات','مخازن وتحويلات وجرد','قيود ودليل حسابات']], en:['Complete ERP systems','Sales, purchasing, inventory and accounting in one system with per-user permissions.',['Invoices, POS and returns','Warehouses, transfers and stock counts','Journal entries and chart of accounts']]},
+    {i:'rep', ar:['تقارير مالية وتحليلات','ميزانية وقائمة دخل وربحية من القيود والحركات اللي عندك فعلاً.',['ربحية الفروع والموردين','تحليل المصروفات','مقارنة سنة بسنة']], en:['Financial reports & analytics','Balance sheet, income statement and profitability from your real entries and movements.',['Branch and supplier profitability','Expense analysis','Year-over-year comparison']]},
+    {i:'bar', ar:['تكويد الأصناف والباركود','شجرة أصناف بالألوان والمقاسات، أكواد مسلسلة، وطباعة كروت باركود.',['دمج الموديلات والتركيبات','صور لكل لون','طباعة باركود جماعي']], en:['Item coding & barcodes','Item tree by color and size, serial codes and barcode label printing.',['Merge models and variants','An image per color','Bulk barcode printing']]},
+    {i:'shop', ar:['ربط المتاجر والبرامج','مزامنة تلقائية للأصناف والصور والكميات مع متجرك وبرنامج المحاسبة.',['Shopify','برامج المحاسبة والمخازن','تحديث الكميات من الفروع']], en:['Store & software integration','Automatic sync of items, images and stock with your store and accounting software.',['Shopify','Accounting & inventory software','Stock updates from branches']]},
+    {i:'hr', ar:['مرتبات وعمولات','شؤون عاملين ومرتبات وحوافز وعمولات مبيعات محسوبة أوتوماتيك.',['تعيين وملفات الموظفين','عمولات حسب البيع','تأمينات وبصمة']], en:['Payroll & commissions','HR records, payroll, incentives and sales commissions calculated automatically.',['Hiring and employee files','Sales-based commissions','Insurance and attendance']]},
+    {i:'app', ar:['برامج مخصصة لأي فكرة','من طلبات أونلاين لعروض وحملات وكروت أسعار — بنحوّل الفكرة لبرنامج شغال.',['طلبات أونلاين','عروض وحملات','بوابات للعملاء والموردين']], en:['Custom apps for any idea','From online orders to offers, campaigns and price cards — we turn the idea into working software.',['Online ordering','Offers and campaigns','Customer and supplier portals']]}
   ];
-  document.getElementById('svcs').innerHTML = svcs.map(s => `<article class="svc${s.hl ? ' hl' : ''}"><svg viewBox="0 0 44 44" aria-hidden="true">${ico[s.i]}</svg><h3>${s.h}</h3><p>${s.p}</p><ul>${s.l.map(x => `<li>${x}</li>`).join('')}</ul></article>`).join('');
-
-  const steps = [
-    {h:'نسمع منك', p:'نفهم دورة الشغل عندكم: البيع والمخازن والحسابات والتقارير اللي محتاجينها.'},
-    {h:'نصمم البرنامج', p:'نعمل الشاشات على طريقتكم ونجربها معاكم خطوة بخطوة قبل التشغيل.'},
-    {h:'ننقل بياناتك', p:'نستورد الأصناف والأرصدة والحسابات من ملفات الإكسل أو البرنامج القديم.'},
-    {h:'نفضل جنبك', p:'تدريب للفريق، ومتابعة وتطوير مستمر لما شغلك يكبر.'}
+  const ST = [
+    {ar:['نسمع منك','نفهم دورة الشغل عندكم: البيع والمخازن والحسابات والتقارير اللي محتاجينها.'], en:['We listen','We learn your workflow: sales, inventory, accounting and the reports you need.']},
+    {ar:['نصمم البرنامج','نعمل الشاشات على طريقتكم ونجربها معاكم خطوة بخطوة قبل التشغيل.'], en:['We design it','We build the screens your way and test them with you step by step before launch.']},
+    {ar:['ننقل بياناتك','نستورد الأصناف والأرصدة والحسابات من ملفات الإكسل أو البرنامج القديم.'], en:['We move your data','We import items, balances and accounts from Excel files or your old system.']},
+    {ar:['نفضل جنبك','تدريب للفريق، ومتابعة وتطوير مستمر لما شغلك يكبر.'], en:['We stay with you','Team training, follow-up and continuous improvement as you grow.']}
   ];
-  document.getElementById('steps').innerHTML = steps.map(s => `<li><h3>${s.h}</h3><p>${s.p}</p></li>`).join('');
-
-  const pts = [
-    {h:'بالعربي بالكامل', p:'الشاشات والتقارير والطباعة بالعربي، ومع إمكانية الإنجليزي.'},
-    {h:'من أي جهاز', p:'البرنامج بيفتح من المتصفح على الكمبيوتر أو الموبايل، من غير تسطيب.'},
-    {h:'على مقاس شغلك', p:'بنبني على دورتكم الحقيقية بدل ما تغيّروا طريقة شغلكم علشان البرنامج.'},
-    {h:'ربط مع اللي عندك', p:'بنوصل البرنامج بمتجرك وبرامج المحاسبة اللي شغالين عليها.'},
-    {h:'صلاحيات وأمان', p:'كل مستخدم بيشوف اللي يخصه بس، وكل حركة متسجلة باسم صاحبها.'},
-    {h:'تطوير مستمر', p:'أي فكرة جديدة أو تقرير محتاجينه بنضيفه للبرنامج.'}
+  const PT = [
+    {ar:['عربي وإنجليزي','الشاشات والتقارير والطباعة باللغتين.'], en:['Arabic & English','Screens, reports and printing in both languages.']},
+    {ar:['من أي جهاز','البرنامج بيفتح من المتصفح على الكمبيوتر أو الموبايل، من غير تسطيب.'], en:['On any device','Runs in the browser on desktop or mobile, nothing to install.']},
+    {ar:['على مقاس شغلك','بنبني على دورتكم الحقيقية بدل ما تغيّروا طريقة شغلكم علشان البرنامج.'], en:['Built around you','We follow your real workflow instead of forcing you to change it.']},
+    {ar:['ربط مع اللي عندك','بنوصل البرنامج بمتجرك وبرامج المحاسبة اللي شغالين عليها.'], en:['Connects to your tools','We link the system to your store and the accounting software you use.']},
+    {ar:['صلاحيات وأمان','كل مستخدم بيشوف اللي يخصه بس، وكل حركة متسجلة باسم صاحبها.'], en:['Permissions & security','Each user sees only what they should, and every action is logged.']},
+    {ar:['تطوير مستمر','أي فكرة جديدة أو تقرير محتاجينه بنضيفه للبرنامج.'], en:['Always improving','Any new idea or report you need, we add it.']}
   ];
-  document.getElementById('pts').innerHTML = pts.map(x => `<div><h3>${x.h}</h3><p>${x.p}</p></div>`).join('');
+  const DEF_CLIENTS = [
+    ['الطراوي سبورت','El-Tarawy Sport','ملابس وأحذية رياضية — فروع ومتجر أونلاين','Sportswear retail — branches and online store'],
+    ['سبورت اكس','SportX','تكويد أصناف وباركود وربط شوبيفاي','Item coding, barcodes and Shopify sync'],
+    ['طازة','Taza','خضار وفاكهة — عروض وكروت أسعار','Fresh produce — offers and price cards'],
+    ['خير مصر جروب','Khair Misr Group','حسابات ومخازن وتصنيع وشيكات','Accounting, inventory, manufacturing and cheques'],
+    ['كروب تك','Crop Tech','فواتير بيع وشراء وقوائم مالية','Sales and purchase invoices, financial statements'],
+    ['كويك باك','Quick Pack','تقارير مالية من القيود','Financial reports from journal entries'],
+    ['دلتا','Delta','ميزانية وتقارير مالية','Balance sheet and financial reports'],
+    ['XOXO','XOXO','مستحضرات تجميل — ربحية ومخزون','Cosmetics — profitability and stock'],
+    ['بورتو','Porto','تحليلات مبيعات وربحية ومصروفات','Sales, profitability and expense analytics']
+  ].map(c => ({name_ar:c[0], name_en:c[1], desc_ar:c[2], desc_en:c[3], logo_url:''}));
 
-  const sp = document.getElementById('sp'); const hide = () => sp.classList.add('out'); sp.addEventListener('click', hide); setTimeout(hide, 1600);
-  document.getElementById('yr').textContent = '© ' + new Date().getFullYear() + ' ELG MAX';
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const $ = id => document.getElementById(id);
+  const CFG = window.ELG_CFG || {};
+  const DB = CFG.url ? CFG.url.replace(/\/+$/, '') + '/rest/v1/' : '';
+  const H = {apikey: CFG.key, 'Content-Type': 'application/json'};
+  let clients = DEF_CLIENTS, contact = {whatsapp:'201003904042', phone:'01003904042', email:'info@elgmax.com'};
+  let lang = 'ar';
+  try { lang = localStorage.getItem('elg_lang') || (/^ar/i.test(navigator.language || 'ar') ? 'ar' : 'en'); } catch (e) {}
+  if (/[?&#]lang=en/.test(location.href)) lang = 'en';
+  if (/[?&#]lang=ar/.test(location.href)) lang = 'ar';
 
-  document.getElementById('cf').addEventListener('submit', e => {
+  const initials = s => String(s || '').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+  function drawClients() {
+    const L = lang;
+    $('cls').innerHTML = clients.map(c => {
+      const n = (L === 'en' ? c.name_en : c.name_ar) || c.name_ar || c.name_en;
+      const d = (L === 'en' ? c.desc_en : c.desc_ar) || '';
+      const lg = c.logo_url ? `<img src="${esc(c.logo_url)}" alt="" loading="lazy">` : esc(initials(c.name_en || c.name_ar));
+      const inner = `<span class="lg">${lg}</span><b>${esc(n)}</b>${d ? `<small>${esc(d)}</small>` : ''}`;
+      return `<li>${c.website ? `<a href="${esc(c.website)}" style="text-decoration:none;display:contents">${inner}</a>` : inner}</li>`;
+    }).join('');
+  }
+  function render() {
+    const t = T[lang];
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    document.querySelectorAll('[data-t]').forEach(el => { const v = t[el.dataset.t]; if (typeof v === 'string') el.textContent = v; });
+    $('lang').textContent = t.langBtn;
+    $('tags').innerHTML = t.tags.map(x => `<li>${esc(x)}</li>`).join('');
+    $('svcs').innerHTML = SV.map(s => { const x = s[lang]; return `<article class="svc${s.hl ? ' hl' : ''}"><svg viewBox="0 0 44 44" aria-hidden="true">${ico[s.i]}</svg><h3>${x[0]}</h3><p>${x[1]}</p><ul>${x[2].map(y => `<li>${y}</li>`).join('')}</ul></article>`; }).join('');
+    $('steps').innerHTML = ST.map(s => `<li><h3>${s[lang][0]}</h3><p>${s[lang][1]}</p></li>`).join('');
+    $('pts').innerHTML = PT.map(s => `<div><h3>${s[lang][0]}</h3><p>${s[lang][1]}</p></div>`).join('');
+    const cur = $('ft').selectedIndex;
+    $('ft').innerHTML = t.types.map(x => `<option>${esc(x)}</option>`).join('');
+    if (cur > 0) $('ft').selectedIndex = cur;
+    drawClients();
+  }
+  function applyTheme(th) {
+    if (!th) return;
+    const r = document.documentElement.style, ok = v => /^#[0-9a-f]{3,8}$/i.test(v || '');
+    if (ok(th.bg)) r.setProperty('--bgd', th.bg);
+    if (ok(th.deep)) r.setProperty('--deep', th.deep);
+    if (ok(th.deep2)) r.setProperty('--deep2', th.deep2);
+    if (ok(th.accent)) r.setProperty('--acc', th.accent);
+    if (ok(th.cyan)) r.setProperty('--cy', th.cyan);
+    const fonts = [th.fontAr, th.fontHead, th.fontEn].filter(f => /^[A-Za-z0-9 ]{2,40}$/.test(f || ''));
+    if (th.fontAr) r.setProperty('--fb', `"${th.fontAr}"`);
+    if (th.fontHead) r.setProperty('--fh', `"${th.fontHead}"`);
+    if (th.fontEn) r.setProperty('--fe', `"${th.fontEn}"`);
+    if (fonts.length) $('gf').href = 'https://fonts.googleapis.com/css2?' + [...new Set(fonts)].map(f => 'family=' + f.replace(/ /g, '+') + ':wght@400;600;700;800').join('&') + '&display=swap';
+  }
+  function applyContact(c) {
+    if (!c) return;
+    contact = Object.assign(contact, c);
+    const wa = String(contact.whatsapp || '').replace(/\D/g, ''), ph = String(contact.phone || '');
+    const nice = ph.replace(/^(\d{4})(\d{3})(\d+)$/, '$1 $2 $3');
+    ['waL', 'waF'].forEach(id => $(id).href = 'https://wa.me/' + wa);
+    $('telL').href = 'tel:' + ph;
+    document.querySelectorAll('.ph').forEach(el => el.textContent = nice);
+    $('mailL').href = 'mailto:' + contact.email; $('mailT').textContent = contact.email;
+  }
+  async function load() {
+    if (!DB) return;
+    try {
+      const [s, c] = await Promise.all([
+        fetch(DB + 'site_settings?select=key,value', {headers: H}).then(r => r.ok ? r.json() : []),
+        fetch(DB + 'site_clients?select=name_ar,name_en,desc_ar,desc_en,logo_url,website&visible=eq.true&order=sort.asc,created_at.asc', {headers: H}).then(r => r.ok ? r.json() : null)
+      ]);
+      (s || []).forEach(x => { if (x.key === 'theme') applyTheme(x.value); if (x.key === 'contact') applyContact(x.value); });
+      if (Array.isArray(c) && c.length) { clients = c; drawClients(); }
+    } catch (e) { /* الموقع بيشتغل بالبيانات الافتراضية */ }
+  }
+
+  $('lang').addEventListener('click', () => { lang = lang === 'ar' ? 'en' : 'ar'; try { localStorage.setItem('elg_lang', lang); } catch (e) {} render(); });
+
+  $('cf').addEventListener('submit', async e => {
     e.preventDefault();
-    const v = id => document.getElementById(id).value.trim();
-    const body = `الاسم: ${v('cn')}\nالشركة: ${v('cc')}\nنوع البرنامج: ${v('ct')}\n\n${v('cm')}`;
-    const url = 'https://wa.me/201003904042?text=' + encodeURIComponent('طلب برنامج من موقع ELG MAX\n' + body);
-    let w = null; try { w = window.open(url, '_blank'); } catch (x) {}
-    if (!w) { try { window.location.href = url; } catch (x) {} }
-    document.getElementById('cnote').textContent = 'لو واتساب مافتحش، كلّمنا على 01003904042 أو info@elgmax.com';
+    const t = T[lang], v = id => $(id).value.trim(), note = $('fnote'), b = $('fb');
+    const lead = {name: v('fn'), phone: v('fp'), company: v('fc'), activity: v('fa'), program: $('ft').value, message: v('fm')};
+    const msg = `${t.waMsg}\n${t.lName}: ${lead.name}\n${t.lPhone}: ${lead.phone}\n${t.lCompany}: ${lead.company}\n${t.lActivity}: ${lead.activity}\n${t.lType}: ${lead.program}${lead.message ? '\n\n' + lead.message : ''}`;
+    const url = 'https://wa.me/' + String(contact.whatsapp).replace(/\D/g, '') + '?text=' + encodeURIComponent(msg);
+    const w = window.open('', '_blank'); // يتفتح قبل الانتظار علشان المتصفح مايمنعوش
+    b.disabled = true; note.className = 'note'; note.textContent = t.fSaving;
+    let saved = false;
+    if (DB) {
+      try { const r = await fetch(DB + 'site_leads', {method: 'POST', headers: Object.assign({Prefer: 'return=minimal'}, H), body: JSON.stringify(lead)}); saved = r.ok; } catch (x) {}
+    }
+    if (w) w.location.href = url; else location.href = url;
+    note.className = 'note ' + (saved || !DB ? 'ok' : 'bad');
+    note.textContent = saved ? (w ? t.fOk : t.fOkWa) : (DB ? t.fErr : t.fOkWa);
+    if (saved) $('cf').reset();
+    b.disabled = false;
   });
+
+  $('yr').textContent = '© ' + new Date().getFullYear() + ' ELG MAX';
+  const sp = $('sp'), hide = () => sp.classList.add('out');
+  sp.addEventListener('click', hide); setTimeout(hide, 1500);
+  render(); load();
 }
 </script>
 </body>

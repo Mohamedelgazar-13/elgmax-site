@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>لوحة تحكم ELG MAX</title>
+<link rel="icon" href="icon.png">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f1f5f9;--ink:#0b1120;--mut:#64748b;--line:#e2e8f0;--deep:#0b1120;--cy:#0284c7;--acc:#fbbf24;--bad:#b91c1c;--ok:#047857}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.6 "IBM Plex Sans Arabic",Tahoma,Arial,sans-serif}
+header{background:var(--deep);color:#fff;padding:0 max(3vw,16px);display:flex;align-items:center;gap:14px;min-height:60px;flex-wrap:wrap}
+header img{border-radius:9px}
+header b{font:800 18px Arial,sans-serif;direction:ltr}
+header .sp{margin-inline-start:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header a,header button{color:#fff}
+main{max-width:1180px;margin:0 auto;padding:22px max(3vw,16px) 60px}
+h2{font-size:22px;margin:0 0 14px}
+.card{background:#fff;border-radius:16px;padding:20px;border:1px solid var(--line)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.tabs button{min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font:inherit;font-weight:600;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--deep);color:#fff;border-color:var(--deep)}
+.tabs .n{display:inline-block;min-width:22px;padding:0 6px;border-radius:999px;background:var(--acc);color:#1a1300;font-size:13px;margin-inline-start:6px}
+button.b{min-height:42px;padding:0 16px;border-radius:10px;border:0;background:var(--deep);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+button.b.l{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+button.b.r{background:#fff;color:var(--bad);border:1.5px solid #fecaca}
+button.b.g{background:#16a34a}
+button:disabled{opacity:.55;cursor:default}
+label{display:grid;gap:4px;font-size:14px;font-weight:600;color:#334155}
+input,select,textarea{font:inherit;font-size:16px;border:1.5px solid #cbd5e1;border-radius:10px;padding:8px 11px;min-height:44px;background:#fff;color:var(--ink);width:100%}
+input[type=color]{padding:3px;height:44px}
+input[type=checkbox]{width:22px;height:22px;min-height:0}
+:focus-visible{outline:3px solid var(--cy);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:700px){.g2,.g3{grid-template-columns:minmax(0,1fr)}}
+.msg{padding:10px 14px;border-radius:10px;margin:10px 0;font-weight:600}
+.msg.ok{background:#dcfce7;color:var(--ok)}.msg.bad{background:#fee2e2;color:var(--bad)}
+.list{display:grid;gap:10px}
+.it{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:14px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px}
+.it.off{opacity:.55}
+.lg{width:64px;height:64px;border-radius:14px;background:#eef2f7;display:grid;place-items:center;overflow:hidden;font:800 20px Arial,sans-serif;color:var(--cy)}
+.lg img{width:100%;height:100%;object-fit:contain;background:#fff}
+.it b{font-size:17px}.it small{color:var(--mut);display:block}
+.lead{grid-template-columns:minmax(0,1fr) auto}
+.st{font-size:13px;padding:2px 10px;border-radius:999px;background:#e0f2fe;color:#075985;font-weight:600}
+.st.new{background:#fef3c7;color:#92400e}.st.client{background:#dcfce7;color:#166534}.st.rejected{background:#f1f5f9;color:#64748b}
+dialog{border:0;border-radius:18px;padding:0;width:min(640px,94vw);box-shadow:0 20px 60px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(11,17,32,.55)}
+dialog form{padding:22px;display:grid;gap:12px}
+.pv{border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+.pv .a{padding:22px;color:#fff}
+.pv .a h3{margin:0 0 6px;font-size:26px}
+.pv .a span{display:inline-block;margin-top:10px;padding:8px 16px;border-radius:999px;font-weight:700}
+.pv .c{padding:14px 22px;display:flex;gap:10px;flex-wrap:wrap}
+.hint{color:var(--mut);font-size:14px;margin:4px 0 0}
+#login{max-width:420px;margin:40px auto;display:grid;gap:14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <img src="icon.png" alt="" width="36" height="36"><b>ELG MAX</b><span>لوحة التحكم</span>
+  <div class="sp"><a href="./" target="_blank">فتح الموقع ↗</a><span id="who"></span><button class="b l" id="out" hidden style="min-height:36px;color:var(--ink)">خروج</button></div>
+</header>
+<main>
+  <div id="cfgErr" class="msg bad" hidden>لسه ماتحطش رابط Supabase في ملف config.js — قول لـ Claude يحطه.</div>
+
+  <form id="login" class="card" hidden>
+    <h2>تسجيل الدخول</h2>
+    <label for="le">الإيميل<input id="le" type="email" value="info@elgmax.com" autocomplete="username" required dir="ltr"></label>
+    <label for="lp">كلمة السر<input id="lp" type="password" autocomplete="current-password" required dir="ltr"></label>
+    <button class="b" id="lb">دخول</button>
+    <div id="lmsg"></div>
+  </form>
+
+  <section id="app" hidden>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="clients" aria-selected="true">العملاء</button>
+      <button role="tab" data-tab="leads">طلبات التسجيل <span class="n" id="nNew">0</span></button>
+      <button role="tab" data-tab="theme">الألوان والخطوط</button>
+      <button role="tab" data-tab="contact">بيانات التواصل</button>
+    </div>
+    <div id="amsg"></div>
+
+    <div data-pane="clients">
+      <div class="row" style="justify-content:space-between;margin-bottom:12px"><h2 style="margin:0">العملاء اللي بيظهروا في الموقع</h2><button class="b" id="addC">+ عميل جديد</button></div>
+      <div class="list" id="cList"></div>
+    </div>
+
+    <div data-pane="leads" hidden>
+      <div class="row" style="justify-content:space-between;margin-bottom:12px">
+        <h2 style="margin:0">طلبات التسجيل من الموقع</h2>
+        <select id="lf" style="width:auto"><option value="">كل الطلبات</option><option value="new">جديد</option><option value="contacted">اتواصلنا</option><option value="client">بقى عميل</option><option value="rejected">مرفوض</option></select>
+      </div>
+      <div class="list" id="lList"></div>
+    </div>
+
+    <div data-pane="theme" hidden class="card">
+      <h2>الألوان والخطوط</h2>
+      <div class="g3">
+        <label for="tBg">خلفية الأقسام الغامقة<input type="color" id="tBg"></label>
+        <label for="tDeep">لون الشريط والزراير<input type="color" id="tDeep"></label>
+        <label for="tDeep2">لون الكروت الغامقة<input type="color" id="tDeep2"></label>
+        <label for="tAcc">اللون المميز (الذهبي)<input type="color" id="tAcc"></label>
+        <label for="tCy">اللون التاني (السماوي)<input type="color" id="tCy"></label>
+      </div>
+      <div class="g3" style="margin-top:12px">
+        <label for="fAr">خط الكلام العربي<select id="fAr"></select></label>
+        <label for="fHead">خط العناوين العربي<select id="fHead"></select></label>
+        <label for="fEn">الخط الإنجليزي<select id="fEn"></select></label>
+      </div>
+      <p class="hint">المعاينة تحت بتتغير على طول — والتغيير بيظهر في الموقع بعد «حفظ».</p>
+      <div class="pv" id="pv">
+        <div class="a" id="pvA"><h3 id="pvH">برامج إدارة على مقاس شركتك</h3><div id="pvP">في ELG MAX بنصمم أنظمة ERP وتقارير مالية — Business software built around you.</div><span id="pvB">سجّل شركتك</span></div>
+        <div class="c" id="pvC"></div>
+      </div>
+      <div class="row" style="margin-top:14px"><button class="b" id="tSave">حفظ الألوان والخطوط</button><button class="b l" id="tReset" type="button">رجوع للألوان الأصلية</button></div>
+    </div>
+
+    <div data-pane="contact" hidden class="card">
+      <h2>بيانات التواصل</h2>
+      <div class="g3">
+        <label for="cWa">رقم الواتساب (بكود الدولة)<input id="cWa" dir="ltr" placeholder="201003904042"></label>
+        <label for="cPh">رقم التليفون<input id="cPh" dir="ltr"></label>
+        <label for="cEm">الإيميل<input id="cEm" dir="ltr" type="email"></label>
+      </div>
+      <p class="hint">رقم الواتساب بيتكتب بكود مصر من غير صفر ولا +، زي 201003904042.</p>
+      <button class="b" id="cSave" style="margin-top:10px">حفظ</button>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <form method="dialog" id="cForm">
+    <h2 id="dT" style="margin:0">عميل جديد</h2>
+    <div class="row">
+      <div class="lg" id="dLogo" style="width:84px;height:84px"></div>
+      <div style="display:grid;gap:6px">
+        <label for="dFile" class="b l" style="display:inline-flex;align-items:center;min-height:42px;padding:0 14px;border-radius:10px;border:1.5px solid var(--line);cursor:pointer">رفع لوجو<input id="dFile" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden></label>
+        <button type="button" class="b r" id="dRm" style="min-height:36px">شيل اللوجو</button>
+      </div>
+    </div>
+    <div class="g2">
+      <label for="dNa">الاسم بالعربي<input id="dNa" required maxlength="120"></label>
+      <label for="dNe">الاسم بالإنجليزي<input id="dNe" maxlength="120" dir="ltr"></label>
+      <label for="dDa">الوصف بالعربي<input id="dDa" maxlength="200"></label>
+      <label for="dDe">الوصف بالإنجليزي<input id="dDe" maxlength="200" dir="ltr"></label>
+      <label for="dW">موقع العميل (اختياري)<input id="dW" dir="ltr" placeholder="https://"></label>
+      <label for="dS">الترتيب (الأصغر الأول)<input id="dS" type="number" value="100"></label>
+    </div>
+    <label for="dV" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="dV" checked> يظهر في الموقع</label>
+    <div id="dMsg"></div>
+    <div class="row"><button class="b" id="dSave" value="save">حفظ</button><button class="b l" type="button" id="dCancel">إلغاء</button><button class="b r" type="button" id="dDel" style="margin-inline-start:auto">حذف العميل</button></div>
+  </form>
+</dialog>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const CFG = window.ELG_CFG || {};
+  const say = (el, txt, ok) => { $(el).innerHTML = txt ? `<div class="msg ${ok ? 'ok' : 'bad'}">${esc(txt)}</div>` : ''; if (txt && ok) setTimeout(() => { $(el).innerHTML = ''; }, 3500); };
+  const errTxt = e => { const m = String((e && (e.message || e.error_description)) || e || ''); return /Invalid login/i.test(m) ? 'الإيميل أو كلمة السر غلط' : /row-level|permission|42501/i.test(m) ? 'الحساب ده مش مسموحله يعدّل (لازم info@elgmax.com)' : m; };
+  if (!CFG.url) { $('cfgErr').hidden = false; return; }
+  const sb = supabase.createClient(CFG.url, CFG.key);
+  const DEF = {bg:'#060913', deep:'#0b1120', deep2:'#111b33', accent:'#fbbf24', cyan:'#38bdf8', fontAr:'IBM Plex Sans Arabic', fontHead:'Readex Pro', fontEn:'Inter'};
+  const AR_FONTS = ['IBM Plex Sans Arabic','Cairo','Tajawal','Almarai','Readex Pro','Noto Kufi Arabic','Noto Sans Arabic','El Messiri','Changa','Rubik','Harmattan','Baloo Bhaijaan 2'];
+  const EN_FONTS = ['Inter','Montserrat','Poppins','Roboto','Open Sans','Lato','Raleway','Manrope','Outfit','Plus Jakarta Sans','Rubik','Space Grotesk'];
+  let clients = [], leads = [], edit = null, newLogo = undefined;
+
+  /* ---------- دخول ---------- */
+  async function boot() {
+    const { data } = await sb.auth.getSession();
+    const u = data.session && data.session.user;
+    $('login').hidden = !!u; $('app').hidden = !u; $('out').hidden = !u;
+    $('who').textContent = u ? u.email : '';
+    if (u) { loadClients(); loadLeads(); loadSettings(); }
+  }
+  $('login').addEventListener('submit', async e => {
+    e.preventDefault(); $('lb').disabled = true; say('lmsg', '');
+    const { error } = await sb.auth.signInWithPassword({ email: $('le').value.trim(), password: $('lp').value });
+    $('lb').disabled = false;
+    if (error) return say('lmsg', errTxt(error));
+    boot();
+  });
+  $('out').onclick = async () => { await sb.auth.signOut(); boot(); };
+
+  /* ---------- تابات ---------- */
+  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
+    document.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-selected', x === b));
+    document.querySelectorAll('[data-pane]').forEach(p => p.hidden = p.dataset.pane !== b.dataset.tab);
+  });
+
+  /* ---------- العملاء ---------- */
+  const ini = s => String(s || '').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+  const logoHtml = (url, name) => url ? `<img src="${esc(url)}" alt="">` : esc(ini(name));
+  async function loadClients() {
+    const { data, error } = await sb.from('site_clients').select('*').order('sort').order('created_at');
+    if (error) return say('amsg', errTxt(error));
+    clients = data || [];
+    $('cList').innerHTML = clients.length ? clients.map((c, i) => `<div class="it${c.visible ? '' : ' off'}"><div class="lg">${logoHtml(c.logo_url, c.name_en || c.name_ar)}</div><div><b>${esc(c.name_ar)}</b> <span dir="ltr">${esc(c.name_en)}</span><small>${esc(c.desc_ar)}</small><small dir="ltr" style="text-align:start">${esc(c.desc_en)}</small>${c.visible ? '' : '<small>مخفي من الموقع</small>'}</div><div class="row"><button class="b l" data-up="${i}" title="لفوق" aria-label="لفوق">▲</button><button class="b l" data-dn="${i}" title="لتحت" aria-label="لتحت">▼</button><button class="b" data-ed="${i}">تعديل</button></div></div>`).join('') : '<div class="card">مفيش عملاء لسه — اضغط «عميل جديد».</div>';
+  }
+  $('cList').addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.ed) return openClient(clients[+b.dataset.ed]);
+    const i = +(b.dataset.up || b.dataset.dn), j = b.dataset.up !== undefined ? i - 1 : i + 1;
+    if (j < 0 || j >= clients.length) return;
+    const arr = clients.slice(); [arr[i], arr[j]] = [arr[j], arr[i]];
+    b.disabled = true;
+    const ups = arr.map((c, k) => sb.from('site_clients').update({ sort: (k + 1) * 10 }).eq('id', c.id));
+    const res = await Promise.all(ups); const bad = res.find(r => r.error);
+    if (bad) say('amsg', errTxt(bad.error)); loadClients();
+  });
+  function openClient(c, pre) {
+    edit = c || null; newLogo = undefined; say('dMsg', '');
+    const v = c || Object.assign({ name_ar:'', name_en:'', desc_ar:'', desc_en:'', website:'', sort: (clients.length + 1) * 10, visible: true, logo_url:'' }, pre || {});
+    $('dT').textContent = c ? 'تعديل عميل' : 'عميل جديد';
+    $('dNa').value = v.name_ar; $('dNe').value = v.name_en; $('dDa').value = v.desc_ar; $('dDe').value = v.desc_en;
+    $('dW').value = v.website || ''; $('dS').value = v.sort; $('dV').checked = !!v.visible;
+    $('dLogo').innerHTML = logoHtml(v.logo_url, v.name_en || v.name_ar); $('dDel').hidden = !c; $('dFile').value = '';
+    $('dlg').showModal();
+  }
+  $('addC').onclick = () => openClient(null);
+  $('dCancel').onclick = () => $('dlg').close();
+  $('dFile').onchange = () => {
+    const f = $('dFile').files[0]; if (!f) return;
+    if (f.size > 2 * 1024 * 1024) { $('dFile').value = ''; return say('dMsg', 'الصورة أكبر من 2 ميجا — صغّرها الأول'); }
+    newLogo = f; $('dLogo').innerHTML = `<img src="${URL.createObjectURL(f)}" alt="">`;
+  };
+  $('dRm').onclick = () => { newLogo = null; $('dLogo').innerHTML = esc(ini($('dNe').value || $('dNa').value)); };
+  $('cForm').addEventListener('submit', async e => {
+    e.preventDefault(); $('dSave').disabled = true; say('dMsg', '');
+    try {
+      const row = { name_ar: $('dNa').value.trim(), name_en: $('dNe').value.trim(), desc_ar: $('dDa').value.trim(), desc_en: $('dDe').value.trim(), website: $('dW').value.trim(), sort: parseInt($('dS').value, 10) || 100, visible: $('dV').checked };
+      if (row.website && !/^https?:\/\//i.test(row.website)) row.website = 'https://' + row.website;
+      if (newLogo) {
+        const ext = (newLogo.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const path = 'logos/' + Date.now() + '-' + Math.random().toString(36).slice(2, 7) + '.' + ext;
+        const up = await sb.storage.from('site').upload(path, newLogo, { contentType: newLogo.type, upsert: false });
+        if (up.error) throw up.error;
+        row.logo_url = sb.storage.from('site').getPublicUrl(path).data.publicUrl;
+      } else if (newLogo === null) row.logo_url = '';
+      const r = edit ? await sb.from('site_clients').update(row).eq('id', edit.id) : await sb.from('site_clients').insert(row);
+      if (r.error) throw r.error;
+      $('dlg').close(); say('amsg', 'اتحفظ ✅ — هيظهر في الموقع على طول', true); loadClients();
+    } catch (x) { say('dMsg', errTxt(x)); } finally { $('dSave').disabled = false; }
+  });
+  $('dDel').onclick = async () => {
+    if (!edit || !confirm('حذف «' + edit.name_ar + '» من الموقع نهائياً؟ (لو عايز تخفيه بس، شيل علامة «يظهر في الموقع»)')) return;
+    const r = await sb.from('site_clients').delete().eq('id', edit.id);
+    if (r.error) return say('dMsg', errTxt(r.error));
+    $('dlg').close(); say('amsg', 'اتحذف', true); loadClients();
+  };
+
+  /* ---------- طلبات التسجيل ---------- */
+  const ST = { new:'جديد', contacted:'اتواصلنا', client:'بقى عميل', rejected:'مرفوض' };
+  const waNum = p => { let d = String(p || '').replace(/\D/g, ''); if (d.startsWith('00')) d = d.slice(2); if (d.startsWith('0')) d = '20' + d.slice(1); return d; };
+  async function loadLeads() {
+    const { data, error } = await sb.from('site_leads').select('*').order('created_at', { ascending: false }).limit(500);
+    if (error) return say('amsg', errTxt(error));
+    leads = data || []; drawLeads();
+  }
+  function drawLeads() {
+    $('nNew').textContent = leads.filter(l => l.status === 'new').length;
+    const f = $('lf').value, list = leads.filter(l => !f || l.status === f);
+    $('lList').innerHTML = list.length ? list.map(l => { const i = leads.indexOf(l), d = new Date(l.created_at); return `<div class="it lead"><div><b>${esc(l.company || l.name)}</b> <span class="st ${esc(l.status)}">${esc(ST[l.status] || l.status)}</span><small>${esc(l.name)} · <span dir="ltr">${esc(l.phone)}</span> · ${esc(l.activity)}</small><small>${esc(l.program)}${l.message ? ' — ' + esc(l.message) : ''}</small><small dir="ltr" style="text-align:start">${d.toLocaleString('ar-EG')}</small></div><div class="row"><a class="b g" style="display:inline-flex;align-items:center;min-height:42px;padding:0 14px;border-radius:10px;text-decoration:none;color:#fff;background:#16a34a" href="https://wa.me/${waNum(l.phone)}" target="_blank" rel="noopener">واتساب</a><select data-st="${i}" style="width:auto">${Object.keys(ST).map(k => `<option value="${k}"${k === l.status ? ' selected' : ''}>${ST[k]}</option>`).join('')}</select><button class="b" data-mk="${i}">إضافة كعميل</button><button class="b r" data-rm="${i}">حذف</button></div></div>`; }).join('') : '<div class="card">مفيش طلبات.</div>';
+  }
+  $('lf').onchange = drawLeads;
+  $('lList').addEventListener('change', async e => {
+    const s = e.target.closest('[data-st]'); if (!s) return;
+    const l = leads[+s.dataset.st], r = await sb.from('site_leads').update({ status: s.value }).eq('id', l.id);
+    if (r.error) return say('amsg', errTxt(r.error)); l.status = s.value; drawLeads();
+  });
+  $('lList').addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.mk) { const l = leads[+b.dataset.mk]; await sb.from('site_leads').update({ status: 'client' }).eq('id', l.id); l.status = 'client'; drawLeads(); return openClient(null, { name_ar: l.company || l.name, desc_ar: l.activity }); }
+    if (b.dataset.rm) { const l = leads[+b.dataset.rm]; if (!confirm('حذف طلب «' + (l.company || l.name) + '» نهائياً؟')) return; const r = await sb.from('site_leads').delete().eq('id', l.id); if (r.error) return say('amsg', errTxt(r.error)); loadLeads(); }
+  });
+
+  /* ---------- الألوان والخطوط + التواصل ---------- */
+  const fill = (id, arr) => { $(id).innerHTML = arr.map(f => `<option>${esc(f)}</option>`).join(''); };
+  fill('fAr', AR_FONTS); fill('fHead', AR_FONTS); fill('fEn', EN_FONTS);
+  const TH = { tBg:'bg', tDeep:'deep', tDeep2:'deep2', tAcc:'accent', tCy:'cyan', fAr:'fontAr', fHead:'fontHead', fEn:'fontEn' };
+  const getTheme = () => { const o = {}; Object.keys(TH).forEach(id => o[TH[id]] = $(id).value); return o; };
+  const setTheme = t => Object.keys(TH).forEach(id => { const v = t[TH[id]] || DEF[TH[id]]; const el = $(id); if (el.tagName === 'SELECT' && ![...el.options].some(o => o.value === v)) el.insertAdjacentHTML('beforeend', `<option>${esc(v)}</option>`); el.value = v; });
+  const loaded = new Set();
+  function preview() {
+    const t = getTheme();
+    [t.fontAr, t.fontHead, t.fontEn].forEach(f => { if (loaded.has(f)) return; loaded.add(f); const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=' + f.replace(/ /g, '+') + ':wght@400;700;800&display=swap'; document.head.appendChild(l); });
+    $('pvA').style.background = `radial-gradient(circle at 70% 40%, ${t.deep2}, ${t.bg} 75%)`;
+    $('pvH').style.fontFamily = `"${t.fontHead}", sans-serif`; $('pvP').style.fontFamily = `"${t.fontAr}", "${t.fontEn}", sans-serif`;
+    $('pvB').style.background = t.accent; $('pvB').style.color = '#1a1300';
+    $('pvC').innerHTML = [['الشريط', t.deep], ['الكروت', t.deep2], ['المميز', t.accent], ['السماوي', t.cyan]].map(x => `<span style="display:inline-flex;align-items:center;gap:6px"><i style="width:22px;height:22px;border-radius:6px;background:${x[1]};display:inline-block;border:1px solid #cbd5e1"></i>${x[0]}</span>`).join('') + `<span style="font-family:'${t.fontEn}',sans-serif;direction:ltr">English text — ${esc(t.fontEn)}</span>`;
+  }
+  Object.keys(TH).forEach(id => $(id).addEventListener('input', preview));
+  async function loadSettings() {
+    const { data } = await sb.from('site_settings').select('key,value');
+    const m = {}; (data || []).forEach(x => m[x.key] = x.value);
+    setTheme(Object.assign({}, DEF, m.theme || {})); preview();
+    const c = m.contact || {}; $('cWa').value = c.whatsapp || '201003904042'; $('cPh').value = c.phone || '01003904042'; $('cEm').value = c.email || 'info@elgmax.com';
+  }
+  async function saveSetting(key, value, btn) {
+    $(btn).disabled = true;
+    const r = await sb.from('site_settings').upsert({ key, value, updated_at: new Date().toISOString() });
+    $(btn).disabled = false;
+    say('amsg', r.error ? errTxt(r.error) : 'اتحفظ ✅ — افتح الموقع وهتلاقي التغيير', !r.error);
+  }
+  $('tSave').onclick = () => saveSetting('theme', getTheme(), 'tSave');
+  $('tReset').onclick = () => { setTheme(DEF); preview(); };
+  $('cSave').onclick = () => saveSetting('contact', { whatsapp: $('cWa').value.replace(/\D/g, ''), phone: $('cPh').value.trim(), email: $('cEm').value.trim() }, 'cSave');
+
+  boot();
+})();
+</script>
+</body>
+</html>
