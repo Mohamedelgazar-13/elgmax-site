@@ -21,7 +21,7 @@
   var OLD_BIG = '#egmax-splash .egm-logo,.elgmark,.elgbig,#splash #sp1 > svg,#splash #sp1 > .big,#splash #sp1 > .line,#splash #sp1 > .sptag';
   var OLD_SMALL = 'span.elg,.elgtxt';
   var OLD_IMG = 'img[alt="ELG"],img[alt="ELG MAX"],img.brandlogo';
-  var MARKS = '.elg-new,.elg-login-logo,.elg-pw,' + OLD_SMALL + ',' + OLD_IMG;
+  var MARKS = '.elg-co,.elg-new,.elg-login-logo,.elg-pw,' + OLD_SMALL + ',' + OLD_IMG;
 
   function css(t) { var s = document.createElement('style'); s.textContent = t; (document.head || document.documentElement).appendChild(s); }
   /* بيتحط فوراً (الملف في الـ head) علشان اللوجو القديم مايبانش ولا لحظة */
@@ -35,6 +35,7 @@
     '.elg-sm{height:1.9em;width:auto;vertical-align:middle;border-radius:6px;display:inline-block}' +
     '#elg-sp{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at center,#111b33,#060913);transition:opacity .5s,visibility .5s;cursor:pointer}' +
     '#elg-sp.out{opacity:0;visibility:hidden}' +
+    '.elg-co{display:inline-flex;align-items:center;margin-inline-start:10px;vertical-align:middle;line-height:0;flex:none}.elg-co img{width:auto!important;max-width:160px!important;border-radius:8px;display:block}' +
     '.elg-login-logo{display:block;margin:0 auto 14px;text-align:center;line-height:0}' +
     '.elg-login-logo img{max-width:min(240px,70%);height:auto;border-radius:12px}' +
     '.elg-pw{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 8px;font:600 12px/1.2 Arial,sans-serif;color:#94a3b8;text-decoration:none;direction:ltr}' +
@@ -118,8 +119,28 @@
     if (best && !best.querySelector(MARKS)) best.appendChild(badge());
   }
 
+  /* 5) لوجو ELG MAX جنب لوجو العميل جوه البرنامج (القائمة الجانبية أو الشريط اللي فوق) */
+  function beside() {
+    if (O.beside === false) return;
+    var hosts = document.querySelectorAll('aside,header,nav,.sidebar,.side,#side,#sidebar,.brand,.sbrand,.topbar,[class*="sidebar"],[class*="brand"]');
+    [].forEach.call(hosts, function (h) {
+      if (!visible(h) || h.closest('#splash,.splash,#egmax-splash,#elg-sp,#login,[id*="login"],.login,dialog,.modal')) return;
+      [].forEach.call(h.querySelectorAll('img'), function (im) {
+        if (/\belg-/.test(im.className) || im.closest('.elg-pw,.elg-login-logo') || !visible(im)) return;
+        var r = im.getBoundingClientRect();
+        if (r.top > 170 || r.height < 18 || r.height > 160 || r.width < 18) return;
+        var box = im.parentElement, box2 = box && box.parentElement;
+        if (!box || box.querySelector('.elg-co') || (box2 && box2.querySelector('.elg-co'))) return;
+        if (box.querySelector(MARKS) || (box2 && box2 !== h.parentElement && box2.querySelector('.elg-co'))) return;
+        var a = document.createElement('a'); a.className = 'elg-co'; a.href = SITE; a.target = '_blank'; a.rel = 'noopener'; a.title = 'ELG MAX';
+        var e = img(IMG.logo, 'elg-new'); e.style.height = Math.max(26, Math.min(48, Math.round(r.height * 0.8))) + 'px';
+        a.appendChild(e); im.insertAdjacentElement('afterend', a);
+      });
+    });
+  }
+
   var t = 0;
-  function run() { try { replaceOld(); login(); footer(); } catch (e) {} }
+  function run() { try { replaceOld(); login(); footer(); beside(); } catch (e) {} }
   function scan() { clearTimeout(t); t = setTimeout(run, 150); }
   function start() {
     run();
