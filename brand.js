@@ -65,6 +65,7 @@
     });
     // صور اللوجو القديمة
     [].forEach.call(document.querySelectorAll(OLD_IMG), function (el) {
+      if (/\belg-(ban|sm|new)\b/.test(el.className) || el.closest('.elg-login-logo,.elg-pw')) return;
       if (el.getAttribute('src') === IMG.logo) return;
       el.src = IMG.logo; el.style.display = ''; el.removeAttribute('hidden');
     });
