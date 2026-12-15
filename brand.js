@@ -26,11 +26,11 @@
   function css(t) { var s = document.createElement('style'); s.textContent = t; (document.head || document.documentElement).appendChild(s); }
   /* بيتحط فوراً (الملف في الـ head) علشان اللوجو القديم مايبانش ولا لحظة */
   css(
-    OLD_BIG + '{visibility:hidden!important}' +
-    OLD_SMALL + '{visibility:hidden}' +
-    '.elg-done{visibility:visible!important}' +
+    '#egmax-splash .egm-logo{visibility:hidden!important}' +
+    OLD_BIG.split(',').filter(function (x) { return x.indexOf('egm-logo') < 0; }).join(',') + '{display:none!important}' +
+    OLD_SMALL + '{display:none!important}' +
     '#egmax-splash .egm-stage{position:relative}' +
-    '.elg-ban{display:block;width:min(620px,86vw);max-width:100%;height:auto;margin:0 auto;border-radius:16px;box-shadow:0 0 45px rgba(56,189,248,.25)}' +
+    '.elg-ban{display:block!important;width:min(620px,86vw)!important;max-width:100%!important;max-height:none!important;height:auto!important;object-fit:contain;margin:0 auto;border-radius:16px;box-shadow:0 0 45px rgba(56,189,248,.25)}' +
     '#egmax-splash .elg-ban{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3}' +
     '.elg-sm{height:1.9em;width:auto;vertical-align:middle;border-radius:6px;display:inline-block}' +
     '#elg-sp{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at center,#111b33,#060913);transition:opacity .5s,visibility .5s;cursor:pointer}' +
@@ -47,21 +47,21 @@
 
   /* 1) استبدال اللوجوهات القديمة */
   function replaceOld() {
-    // الكبيرة (شاشات الافتتاح): الصورة الجديدة مكان القديمة
+    // الكبيرة (شاشات الافتتاح): الصورة الجديدة مكان القديمة (القديمة مستخبية بالـ CSS)
     [].forEach.call(document.querySelectorAll(OLD_BIG), function (el) {
-      if (el.dataset.elg) return; el.dataset.elg = '1';
-      if (el.matches('#egmax-splash .egm-logo')) { el.parentNode.appendChild(img(IMG.banner, 'elg-ban elg-new elg-done')); return; }
-      if (el.matches('#splash #sp1 > .line,#splash #sp1 > .sptag')) { el.style.display = 'none'; return; }
-      el.style.display = 'none';
-      el.parentNode.insertBefore(img(IMG.banner, 'elg-ban elg-new elg-done'), el);
+      if (el.matches('#splash #sp1 > .line,#splash #sp1 > .sptag')) return;
+      var prev = el.matches('#egmax-splash .egm-logo') ? el.parentNode.querySelector('.elg-ban') : el.previousElementSibling;
+      if (prev && prev.classList && prev.classList.contains('elg-ban')) return;
+      var im = img(IMG.banner, 'elg-ban elg-new');
+      if (el.matches('#egmax-splash .egm-logo')) el.parentNode.appendChild(im); else el.parentNode.insertBefore(im, el);
     });
-    // الصغيرة (كلمة ELG في الدخول/القائمة/الفوتر): اللوجو الجديد
+    // الصغيرة (كلمة ELG في الدخول/القائمة/الفوتر): اللوجو الجديد جنبها (والقديمة مستخبية)
     [].forEach.call(document.querySelectorAll(OLD_SMALL), function (el) {
-      if (el.dataset.elg) return; el.dataset.elg = '1';
-      var big = el.classList.contains('big');
-      el.textContent = ''; el.style.background = 'none'; el.style.border = '0'; el.style.padding = '0'; el.style.boxShadow = 'none';
-      var i = img(big ? IMG.logo : IMG.logo, 'elg-sm'); if (big) i.style.height = '72px';
-      el.appendChild(i); el.classList.add('elg-done');
+      var prev = el.previousElementSibling;
+      if (prev && prev.classList && prev.classList.contains('elg-new')) return;
+      var big = el.classList.contains('big') || !!el.closest('#splash,.splash,.sp');
+      var im = img(big ? IMG.banner : IMG.logo, big ? 'elg-ban elg-new' : 'elg-sm elg-new');
+      el.parentNode.insertBefore(im, el);
     });
     // صور اللوجو القديمة
     [].forEach.call(document.querySelectorAll(OLD_IMG), function (el) {
