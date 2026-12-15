@@ -1,11 +1,14 @@
 /*
- * ELG MAX — هوية موحّدة لكل البرامج
- * كل برنامج بيحمّل الملف ده سطر واحد:
- *   <script src="https://cdn.jsdelivr.net/gh/Mohamedelgazar-13/elgmax-site@main/brand.js" defer></script>
- * أي تعديل هنا (اللوجو، الصور، شاشة الافتتاح) بيظهر في كل البرامج من غير ما نلمسها.
+ * ELG MAX — هوية موحّدة لكل البرامج (استبدال اللوجو القديم بالجديد)
+ * كل برنامج بيحمّل الملف ده سطر واحد في <head>:
+ *   <script src="https://cdn.jsdelivr.net/gh/Mohamedelgazar-13/elgmax-site@main/brand.js"></script>
+ * أي تعديل هنا (اللوجو، الصور) بيظهر في كل البرامج من غير ما نلمسها.
  *
- * إعدادات اختيارية في البرنامج قبل السطر ده:
- *   window.ELG_BRAND = { splash:false, login:false, footer:false };
+ * بيعمل إيه:
+ *  - أي لوجو ELG قديم في البرنامج (شاشة الافتتاح، الدخول، القائمة، الفوتر) بيتبدّل باللوجو الجديد — مش بيتضاف جنبه.
+ *  - لو البرنامج مفيهوش شاشة افتتاح أصلاً ← بيعمل واحدة بالصورة الجديدة.
+ *  - لو شاشة الدخول أو القائمة الجانبية مفيهاش لوجو ELG ← بيضيفه مرة واحدة.
+ * إعدادات اختيارية قبل السطر:  window.ELG_BRAND = { splash:false, login:false, footer:false };
  */
 (function () {
   if (window.__elgBrand) return; window.__elgBrand = 1;
@@ -14,49 +17,88 @@
   var SITE = 'https://elgmax.com';
   var IMG = { banner: B + 'banner.jpg', logo: B + 'logo.png', icon: B + 'icon.png' };
 
+  /* اللوجوهات القديمة اللي بتتبدّل */
+  var OLD_BIG = '#egmax-splash .egm-logo,.elgmark,.elgbig,#splash #sp1 > svg,#splash #sp1 > .big,#splash #sp1 > .line,#splash #sp1 > .sptag';
+  var OLD_SMALL = 'span.elg,.elgtxt';
+  var OLD_IMG = 'img[alt="ELG"],img[alt="ELG MAX"],img.brandlogo';
+  var MARKS = '.elg-new,.elg-login-logo,.elg-pw,' + OLD_SMALL + ',' + OLD_IMG;
+
   function css(t) { var s = document.createElement('style'); s.textContent = t; (document.head || document.documentElement).appendChild(s); }
+  /* بيتحط فوراً (الملف في الـ head) علشان اللوجو القديم مايبانش ولا لحظة */
   css(
+    OLD_BIG + '{visibility:hidden!important}' +
+    OLD_SMALL + '{visibility:hidden}' +
+    '.elg-done{visibility:visible!important}' +
+    '#egmax-splash .egm-stage{position:relative}' +
+    '.elg-ban{display:block;width:min(620px,86vw);max-width:100%;height:auto;margin:0 auto;border-radius:16px;box-shadow:0 0 45px rgba(56,189,248,.25)}' +
+    '#egmax-splash .elg-ban{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3}' +
+    '.elg-sm{height:1.9em;width:auto;vertical-align:middle;border-radius:6px;display:inline-block}' +
     '#elg-sp{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at center,#111b33,#060913);transition:opacity .5s,visibility .5s;cursor:pointer}' +
     '#elg-sp.out{opacity:0;visibility:hidden}' +
-    '#elg-sp img{width:min(620px,88vw);height:auto;border-radius:16px;box-shadow:0 0 45px rgba(56,189,248,.25)}' +
     '.elg-login-logo{display:block;margin:0 auto 14px;text-align:center;line-height:0}' +
     '.elg-login-logo img{max-width:min(240px,70%);height:auto;border-radius:12px}' +
-    '.elg-pw{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 8px;font:600 12px/1.2 Arial,sans-serif;color:#94a3b8;text-decoration:none;opacity:.9;direction:ltr}' +
-    '.elg-pw img{width:22px;height:22px;border-radius:6px;display:block}' +
-    '.elg-pw b{color:#38bdf8;font-weight:800}' +
+    '.elg-pw{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 8px;font:600 12px/1.2 Arial,sans-serif;color:#94a3b8;text-decoration:none;direction:ltr}' +
+    '.elg-pw img{width:22px;height:22px;border-radius:6px;display:block}.elg-pw b{color:#38bdf8;font-weight:800}' +
     '@media (prefers-reduced-motion:reduce){#elg-sp{transition:none}}'
   );
 
-  /* 1) شاشة الافتتاح */
+  function img(src, cls, alt) { var i = new Image(); i.src = src; i.className = cls; i.alt = alt || 'ELG MAX'; return i; }
+  function visible(el) { return !!(el && el.offsetParent !== null && el.getClientRects().length); }
+
+  /* 1) استبدال اللوجوهات القديمة */
+  function replaceOld() {
+    // الكبيرة (شاشات الافتتاح): الصورة الجديدة مكان القديمة
+    [].forEach.call(document.querySelectorAll(OLD_BIG), function (el) {
+      if (el.dataset.elg) return; el.dataset.elg = '1';
+      if (el.matches('#egmax-splash .egm-logo')) { el.parentNode.appendChild(img(IMG.banner, 'elg-ban elg-new elg-done')); return; }
+      if (el.matches('#splash #sp1 > .line,#splash #sp1 > .sptag')) { el.style.display = 'none'; return; }
+      el.style.display = 'none';
+      el.parentNode.insertBefore(img(IMG.banner, 'elg-ban elg-new elg-done'), el);
+    });
+    // الصغيرة (كلمة ELG في الدخول/القائمة/الفوتر): اللوجو الجديد
+    [].forEach.call(document.querySelectorAll(OLD_SMALL), function (el) {
+      if (el.dataset.elg) return; el.dataset.elg = '1';
+      var big = el.classList.contains('big');
+      el.textContent = ''; el.style.background = 'none'; el.style.border = '0'; el.style.padding = '0'; el.style.boxShadow = 'none';
+      var i = img(big ? IMG.logo : IMG.logo, 'elg-sm'); if (big) i.style.height = '72px';
+      el.appendChild(i); el.classList.add('elg-done');
+    });
+    // صور اللوجو القديمة
+    [].forEach.call(document.querySelectorAll(OLD_IMG), function (el) {
+      if (el.getAttribute('src') === IMG.logo) return;
+      el.src = IMG.logo; el.style.display = ''; el.removeAttribute('hidden');
+    });
+  }
+
+  /* 2) شاشة الافتتاح — بس لو البرنامج مفيهوش واحدة */
   function splash() {
     if (O.splash === false) return;
-    var old = document.getElementById('egmax-splash'); if (old) old.style.display = 'none';
+    if (document.querySelector('#egmax-splash,#splash,.splash,#sp,.sp')) return;
     var d = document.createElement('div'); d.id = 'elg-sp'; d.setAttribute('aria-hidden', 'true');
-    var im = new Image(); im.src = IMG.banner; im.alt = ''; d.appendChild(im);
+    var im = img(IMG.banner, 'elg-ban', ''); d.appendChild(im);
     var done = false, hide = function () { if (done) return; done = true; d.className = 'out'; setTimeout(function () { d.remove(); }, 600); };
     d.addEventListener('click', hide); im.onerror = hide;
-    (document.body || document.documentElement).appendChild(d);
+    document.body.appendChild(d);
     setTimeout(hide, O.splashMs || 1500);
   }
 
-  /* 2) لوجو شاشة الدخول */
-  function visible(el) { return !!(el && el.offsetParent !== null && el.getClientRects().length); }
+  /* 3) لوجو الدخول — بس لو مفيش لوجو ELG في صندوق الدخول */
   function login() {
     if (O.login === false) return;
     var pw = [].filter.call(document.querySelectorAll('input[type=password]'), visible);
-    if (pw.length !== 1) return;
+    if (pw.length !== 1 || pw[0].closest('dialog,[role=dialog],.modal')) return;
     var p = pw[0];
-    if (p.closest('dialog,[role=dialog],.modal')) return;
-    var box = p.closest('form,.login,.card,.box,[class*="login"],[id*="login"]') || (p.parentElement && p.parentElement.parentElement);
-    if (!box || box.querySelector('.elg-login-logo')) return;
-    var user = box.querySelector('input[type=text],input[type=email],input:not([type])');
-    if (!user) return;
-    var a = document.createElement('a'); a.className = 'elg-login-logo'; a.href = SITE; a.target = '_blank'; a.rel = 'noopener'; a.title = 'ELG MAX';
-    var im = new Image(); im.src = IMG.logo; im.alt = 'ELG MAX'; im.onerror = function () { a.remove(); }; a.appendChild(im);
+    var box = p.closest('form,.login,.lcard,.lbox,.card,.box,[class*="login"],[id*="login"]') || (p.parentElement && p.parentElement.parentElement);
+    if (!box || box.querySelector(MARKS)) return;
+    var host = box.closest('#login,[id*="login"],.login') || box;
+    if (host.querySelector(MARKS)) return;
+    if (!box.querySelector('input[type=text],input[type=email],input:not([type])')) return;
+    var a = document.createElement('a'); a.className = 'elg-login-logo'; a.href = SITE; a.target = '_blank'; a.rel = 'noopener';
+    var i = img(IMG.logo, ''); i.onerror = function () { a.remove(); }; a.appendChild(i);
     box.insertBefore(a, box.firstChild);
   }
 
-  /* 3) Powered by أسفل القائمة الجانبية */
+  /* 4) Powered by — بس لو القائمة الجانبية مفيهاش لوجو ELG */
   function badge() {
     var a = document.createElement('a'); a.className = 'elg-pw'; a.href = SITE; a.target = '_blank'; a.rel = 'noopener';
     a.innerHTML = '<img alt="" src="' + IMG.icon + '"><span>Powered by <b>ELG</b> MAX</span>';
@@ -68,19 +110,20 @@
     if (pw && visible(pw)) { pw.innerHTML = ''; pw.appendChild(badge()); return; }
     var H = window.innerHeight || 700, best = null;
     [].forEach.call(document.querySelectorAll('aside,nav,.sidebar,.side,#sidebar,#side,[class*="sidebar"]'), function (el) {
-      if (!visible(el) || best) return;
+      if (best || !visible(el)) return;
       var r = el.getBoundingClientRect();
       if (r.height >= H * 0.6 && r.width >= 140 && r.width <= 380) best = el;
     });
-    if (best) best.appendChild(badge());
+    if (best && !best.querySelector(MARKS)) best.appendChild(badge());
   }
 
   var t = 0;
-  function scan() { clearTimeout(t); t = setTimeout(function () { try { login(); footer(); } catch (e) {} }, 300); }
+  function run() { try { replaceOld(); login(); footer(); } catch (e) {} }
+  function scan() { clearTimeout(t); t = setTimeout(run, 150); }
   function start() {
+    run();
     try { splash(); } catch (e) {}
-    scan();
-    try { new MutationObserver(scan).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+    try { new MutationObserver(function () { try { replaceOld(); } catch (e) {} scan(); }).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
