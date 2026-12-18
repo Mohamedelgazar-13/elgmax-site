@@ -12,7 +12,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@200;300;400;500&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f3f6f8,#0d161b);--card:light-dark(#fff,#142028);--ink:light-dark(#121212,#e6edf0);--mute:light-dark(#66757d,#8fa1aa);--line:light-dark(#e2e9ed,#22323c);--pri:light-dark(#1f6f9f,#6cb2d4);--pri2:light-dark(#e3ecf0,#1a303c);--acc:light-dark(#e3120b,#ff6b5e);--acc2:light-dark(#fde8e7,#3a1c1a);--side:#0f222c;--sideInk:#c9d8df;--r:14px}
+:root{color-scheme:light dark;--bg:light-dark(#F4F6FA,#0F141B);--card:light-dark(#fff,#18202B);--ink:light-dark(#1F2937,#E5E7EB);--mute:light-dark(#6B7280,#9CA3AF);--line:light-dark(#E5E7EB,#2A3441);--pri:light-dark(#29A8E0,#5CC3EE);--pri2:light-dark(#E3F3FB,#163242);--acc:light-dark(#e3120b,#ff6b5e);--acc2:light-dark(#fde8e7,#3a1c1a);--side:var(--card);--sideInk:var(--ink);--r:14px}
+:root{--hv:light-dark(#F3F4F6,#222C38)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 [hidden]{display:none!important}
 *{box-sizing:border-box;min-width:0}
@@ -31,7 +32,7 @@ pre,.scroll{overflow-x:auto}
 
 <!-- ========== Gate: splash + login ========== -->
 <style>
-#gate{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:var(--side);color:#fff;padding:20px}
+#gate{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:radial-gradient(circle at 50% 35%,#1F8BC0,#0F172A 72%);color:#fff;padding:20px}
 #gate .stage{display:none;text-align:center;animation:fade .6s ease both}
 #gate .stage.on{display:block}
 @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -108,6 +109,20 @@ nav{flex:1;overflow-y:auto;padding:4px 10px 14px}
  #app.narrow .lchip,#app.narrow .gh span,#app.narrow .pm,#app.narrow .me div,#app.narrow .tools .t{display:revert}#app.narrow .brand .mini{display:none}
  #app.narrow .grp.open .kids{display:block}#app.narrow .gh{justify-content:flex-start}#app.narrow .tools{flex-direction:row}
 }
+
+/* ===== ELG MAX — شكل SportX: قائمة فاتحة + لوجو العميل ثم ELG MAX + Powered by ===== */
+aside{border-inline-start:1px solid var(--line)}
+.brand{flex-wrap:wrap;justify-content:center;border-bottom-color:var(--line)}.lchip{flex:1 1 100%;background:none;padding:0;text-align:center}.lchip img{max-width:170px;max-height:76px;width:auto;margin:auto;object-fit:contain}
+.brand .elg-co{display:block;line-height:0;margin:2px auto 0}.brand .elg-co img{height:40px;width:auto;max-width:150px;border-radius:8px;display:block}
+.brand .mini{color:var(--pri);border-color:var(--pri)}
+.tools button{background:var(--hv);border-color:var(--line);color:var(--mute)}.tools button:hover{background:var(--pri2);color:var(--pri)}
+.gh:hover{background:var(--hv)}.pm{border-color:var(--line)}.grp.cur>.gh{color:var(--pri)}
+.kids{border-inline-start-color:var(--line)}.kids a{color:var(--mute)}.kids a:hover{color:var(--ink)}
+.kids a.on{color:var(--pri);background:var(--pri2);font-weight:600}.kids a.on::before{background:var(--pri)}
+.me{border-top-color:var(--line)}.me .av{background:var(--pri)}.me small{color:var(--mute)}.me button{color:var(--mute)}
+.elg-pw{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 8px;border-top:1px solid var(--line);font:600 12px/1.2 Arial,sans-serif;color:#94a3b8;text-decoration:none;direction:ltr}
+.elg-pw img{width:22px;height:22px;border-radius:6px;display:block}.elg-pw b{color:#38bdf8;font-weight:800}
+#app.narrow .brand .elg-co img{height:24px;max-width:44px}#app.narrow .elg-pw span{display:none}
 </style>
 <div id="app" hidden>
   <aside id="side"></aside>
@@ -173,7 +188,7 @@ tfoot td{font-weight:400;border-top:1px solid var(--ink);border-bottom:0}
 .tag.r{background:var(--acc2);color:var(--acc)}
 .muted{color:var(--mute)}.red{color:var(--acc)}.blue{color:var(--pri)}
 .note{font-size:12.5px;color:var(--mute);margin-top:10px}
-#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--side);color:#fff;padding:10px 20px;border-radius:30px;font-size:14px;opacity:0;pointer-events:none;transition:.3s;z-index:60}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#1F2937;color:#fff;padding:10px 20px;border-radius:30px;font-size:14px;opacity:0;pointer-events:none;transition:.3s;z-index:60}
 #toast.on{opacity:1}
 dialog{border:0;border-radius:18px;padding:0;background:var(--card);color:var(--ink);width:min(520px,94vw)}
 dialog::backdrop{background:#0008}
@@ -433,10 +448,10 @@ function logout(){if(CLOUD&&TOK){rpc('elx_logout',{p_token:TOK}).catch(()=>{});T
 function renderSide(){
  const p=pref(),cur=PG[S.page]?.g?.id||(S.page.startsWith('g:')?S.page.slice(2):'');
  $('#app').classList.toggle('narrow',!p.wide);
- $('#side').innerHTML=`<div class=brand><div class=lchip><img class=logo src="${logo()}" alt="العسال"></div><div class=mini>ع</div></div>
+ $('#side').innerHTML=`<div class=brand><div class=lchip><img class=logo src="${logo()}" alt="العسال"></div><div class=mini>ع</div><a class="elg-co" href="https://elgmax.com" target="_blank" rel="noopener" title="ELG MAX"><img class="elg-new" src="https://cdn.jsdelivr.net/gh/Mohamedelgazar-13/elgmax-site@main/logo.png" alt="ELG MAX"></a></div>
  <div class=tools><button data-act=expand title="فرد كل القوائم">${ic('expand',16)}<span class=t>فرد الكل</span></button><button data-act=collapse title="جمع كل القوائم">${ic('collapse',16)}<span class=t>جمع الكل</span></button><button data-act=wide title="${p.wide?'تصغير عرض القائمة':'توسيع عرض القائمة'}">${ic('panel',16)}</button></div>
  <nav>${MENU.filter(g=>!g.admin||can('set')).map(g=>{const o=!!p.open[g.id];return`<div class="grp ${o?'open':''} ${cur===g.id?'cur':''}"><button class=gh data-g=${g.id} aria-expanded=${o} title="${g.t}">${ic(g.ic,21)}<span>${g.t}</span><i class=pm>${o?'−':'+'}</i></button><div class=kids>${g.kids.filter(k=>!k.perm||can(k.perm)).map(k=>`<a data-p=${k.id} class="${S.page===k.id?'on':''}" tabindex=0>${k.t}</a>`).join('')}</div></div>`}).join('')}</nav>
- <div class=me><div class=av>${esc(S.me.name[0])}</div><div>${esc(S.me.name)}<br><small>${ROLES[S.me.role]}</small></div><button data-act=pw title="تغيير كلمة المرور">${ic('gear',17)}</button><button data-act=logout title="خروج">${ic('out',18)}</button></div>`;
+ <div class=me><div class=av>${esc(S.me.name[0])}</div><div>${esc(S.me.name)}<br><small>${ROLES[S.me.role]}</small></div><button data-act=pw title="تغيير كلمة المرور">${ic('gear',17)}</button><button data-act=logout title="خروج">${ic('out',18)}</button></div><a class="elg-pw" href="https://elgmax.com" target="_blank" rel="noopener"><img alt="" src="https://cdn.jsdelivr.net/gh/Mohamedelgazar-13/elgmax-site@main/icon.png"><span>Powered by <b>ELG</b> MAX</span></a>`;
 }
 
 /* ---------- main ---------- */
