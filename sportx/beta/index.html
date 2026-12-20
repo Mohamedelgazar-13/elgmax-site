@@ -996,11 +996,12 @@ async function splitFileOpen() {
     const st = g => g.done ? `<span class="badge">${t('sfDone')}</span>` : !g.oldId ? `<span class="badge bad">${t('sfNoOld')}</span>` : g.missing.length ? `<span class="badge bad">${g.missing.length} ${t('sfMiss')}</span>` : `<span class="badge ok">✓ ${t('sfReady')}</span>`;
     $('#sfRes', ov).innerHTML = `<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><span class="badge pri">${t('sfSum').replace('{g}', G.length).replace('{l}', L).replace('{q}', Q)}</span><span class="badge ok">${t('sfReady')}: ${ready.length}</span>${miss.length ? `<span class="badge bad">${miss.length} ${t('sfMiss')}</span>` : ''}</div>
       <div class="scroll-x" style="max-height:48vh;overflow:auto"><table class="tbl small"><thead><tr><th>${t('sfOld')}</th><th>${t('name')}</th><th>${t('sfCodes')}</th><th>${t('sfTotal')}</th><th>${t('sfBal')}</th><th>${t('spCost')}</th><th>${t('sfState')}</th></tr></thead><tbody>
-      ${G.map(g => `<tr><td class="mono"><b>${esc(g.old)}</b>${g.edCode && g.edCode.toUpperCase() !== g.old.toUpperCase() ? `<div class="muted" style="font-size:11px">${t('rEdara')}: ${esc(g.edCode)}</div>` : ''}</td><td>${esc(g.name)}</td><td class="mono" style="font-size:11px">${g.lines.map(l => `<span style="${l.id ? '' : 'color:var(--bad)'}">${esc(l.code)}×${l.qty}</span>`).join(' ')}</td><td><b>${g.total}</b></td><td ${g.oldId && g.balance !== g.total ? `style="color:var(--bad)" title="${t('sfDiff')}"` : ''}>${g.oldId ? g.balance : '—'}</td><td>${g.cost}</td><td>${st(g)}</td></tr>`).join('')}
+      ${G.map(g => `<tr><td class="mono"><b>${esc(g.old)}</b>${g.edCode && g.edCode.toUpperCase() !== g.old.toUpperCase() ? `<div class="muted" style="font-size:11px">${t('rEdara')}: ${esc(g.edCode)}</div>` : ''}</td><td>${esc(g.name)}</td><td class="mono" style="font-size:11px">${g.lines.map(l => `<span style="${l.id ? '' : 'color:var(--bad)'}">${esc(l.code)}×${l.qty}</span>`).join(' ')}</td><td><b>${g.total}</b></td><td data-bal="${G.indexOf(g)}">${g.oldId ? (g.balance == null ? '…' : g.balance) : '—'}</td><td data-cost="${G.indexOf(g)}">${g.cost || (g.oldId ? '…' : '')}</td><td>${st(g)}</td></tr>`).join('')}
       </tbody></table></div>
       <p class="small muted">${t('sfShop')}</p>
       <div class="row" style="gap:8px;justify-content:flex-end;margin-top:8px"><span class="small muted" id="sfP"></span>${miss.length ? `<button class="btn" id="sfPush">${ic('upload')} ${t('sfPush')} (${miss.length})</button>` : ''}<button class="btn pri" id="sfRun" ${ready.length ? '' : 'disabled'}>${ic('check')} ${t('sfRun')} (${ready.length})</button></div>`;
     if (miss.length) $('#sfPush', ov).onclick = async () => { const r = await act(() => call('split.filePush', { codes: miss })); if (r.notInProgram) toast(r.notInProgram + ' ' + t('sfMiss'), 'bad'); check(); };
+    loadBal();
     $('#sfRun', ov).onclick = async () => {
       const W = $('#sfW', ov).value, WN = whName();
       if (!(await confirmBox(t('sfConfirm').replace('{n}', ready.length).replace('{w}', WN)))) return;
@@ -1015,6 +1016,20 @@ async function splitFileOpen() {
       if (errs.length) alert(errs.slice(0, 20).join('\n'));
       check();
     };
+  };
+  // الرصيد والتكلفة بيتحمّلوا بعد ما الجدول يظهر، على دفعات
+  let balRun = 0;
+  const loadBal = async () => {
+    const run = ++balRun, W = $('#sfW', ov).value, G = R.groups.filter(g => g.oldId && g.balance == null);
+    for (let i = 0; i < G.length; i += 20) {
+      if (run !== balRun || !document.body.contains(ov)) return;
+      const part = G.slice(i, i + 20);
+      let m = {}; try { m = await call('split.fileBal', { whId: W, ids: part.map(g => g.oldId) }); } catch (e) { return; }
+      part.forEach(g => { const x = m[g.oldId]; if (!x) return; g.balance = x.balance; if (x.cost) g.cost = x.cost;
+        const k = R.groups.indexOf(g), b = $(`[data-bal="${k}"]`, ov), c = $(`[data-cost="${k}"]`, ov);
+        if (b) { b.textContent = g.balance; if (g.balance !== g.total) { b.style.color = 'var(--bad)'; b.title = t('sfDiff'); } }
+        if (c) c.textContent = g.cost; });
+    }
   };
   const check = async () => {
     if (!rows.length) return;
