@@ -8,7 +8,10 @@
  *  - أي لوجو ELG قديم في البرنامج (شاشة الافتتاح، الدخول، القائمة، الفوتر) بيتبدّل باللوجو الجديد — مش بيتضاف جنبه.
  *  - لو البرنامج مفيهوش شاشة افتتاح أصلاً ← بيعمل واحدة بالصورة الجديدة.
  *  - لو شاشة الدخول أو القائمة الجانبية مفيهاش لوجو ELG ← بيضيفه مرة واحدة.
- * إعدادات اختيارية قبل السطر:  window.ELG_BRAND = { splash:false, login:false, footer:false };
+ *  - علامة عين جنب أي خانة كلمة مرور (إظهار/إخفاء) — إلا لو البرنامج عنده عين بتاعته.
+ * إعدادات اختيارية قبل السطر:  window.ELG_BRAND = { splash:false, login:false, footer:false, eye:false };
+ *   eyeOnly:true ← العين بس من غير أي لوجو (لصفحات فرعية زي شاشة التحليلات).
+ *   أي خانة عليها data-no-eye مش بتاخد عين.
  */
 (function () {
   if (window.__elgBrand) return; window.__elgBrand = 1;
@@ -22,10 +25,11 @@
   var OLD_SMALL = 'span.elg,.elgtxt';
   var OLD_IMG = 'img[alt="ELG"],img[alt="ELG MAX"],img.brandlogo';
   var MARKS = '.elg-co,.elg-new,.elg-login-logo,.elg-pw,' + OLD_SMALL + ',' + OLD_IMG;
+  var ONLY = O.eyeOnly === true;
 
   function css(t) { var s = document.createElement('style'); s.textContent = t; (document.head || document.documentElement).appendChild(s); }
   /* بيتحط فوراً (الملف في الـ head) علشان اللوجو القديم مايبانش ولا لحظة */
-  css(
+  if (!ONLY) css(
     '#egmax-splash .egm-logo{visibility:hidden!important}' +
     OLD_BIG.split(',').filter(function (x) { return x.indexOf('egm-logo') < 0; }).join(',') + '{display:none!important}' +
     OLD_SMALL + '{display:none!important}' +
@@ -87,7 +91,7 @@
   /* 3) لوجو الدخول — بس لو مفيش لوجو ELG في صندوق الدخول */
   function login() {
     if (O.login === false) return;
-    var pw = [].filter.call(document.querySelectorAll('input[type=password]'), visible);
+    var pw = [].filter.call(document.querySelectorAll('input[type=password],input[data-eye="elg"]'), visible);
     if (pw.length !== 1 || pw[0].closest('dialog,[role=dialog],.modal')) return;
     var p = pw[0];
     var box = p.closest('form,.login,.lcard,.lbox,.card,.box,[class*="login"],[id*="login"]') || (p.parentElement && p.parentElement.parentElement);
@@ -139,13 +143,111 @@
     });
   }
 
+
+  /* 6) علامة العين جنب خانة كلمة المرور (إظهار/إخفاء)
+     - الزرار بيتحط بعد الخانة مباشرة وبيتثبّت فوق آخرها (من غير ما نلف الخانة أو نغيّر مكانها في الصفحة).
+     - البرامج اللي عندها عين بتاعتها (data-eye أو زرار eye/إظهار جنب الخانة) مش بتاخد عين تانية.
+     - الخانة بترجع مخفية لوحدها عند الدخول (Enter/submit) أو لما شاشتها تختفي. */
+  var EYES = [], EYE_ON = O.eye !== false;
+  var SV = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">';
+  var ICO_SHOW = SV + '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  var ICO_HIDE = SV + '<path d="M10.6 5.1A10.9 10.9 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7c1.8 0 3.4-.5 4.8-1.3"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/></svg>';
+  var FOREIGN = /eye|عين|عدس|إظهار|اظهار|إخفاء|اخفاء|show|hide|reveal|toggle/i;
+  function en() { return /^en/i.test(document.documentElement.lang || '') || document.documentElement.dir === 'ltr' && !/^ar/i.test(document.documentElement.lang || ''); }
+  function lbl(on) { return en() ? (on ? 'Hide password' : 'Show password') : (on ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'); }
+  if (EYE_ON) css(
+    '.elg-eye{position:absolute;z-index:3;width:32px;height:32px;margin:0;padding:0;border:0;border-radius:8px;background:transparent;color:inherit;opacity:.6;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:0;box-shadow:none;min-width:0;min-height:0;transform:none}' +
+    '.elg-eye:hover{opacity:1;background:rgba(100,116,139,.14)}' +
+    '.elg-eye:focus-visible{opacity:1;outline:2px solid #29A8E0;outline-offset:1px}' +
+    '.elg-eye[aria-pressed="true"]{opacity:.95;color:#29A8E0}' +
+    '.elg-eye svg{width:20px;height:20px;display:block;pointer-events:none}' +
+    'input[data-eye="elg"]::-ms-reveal,input[data-eye="elg"]::-ms-clear{display:none}'
+  );
+  /* زرار عين تاني جنب الخانة (من البرنامج نفسه) */
+  function foreign(inp, mine) {
+    var a = inp.getAttribute('data-eye');
+    if (a && a !== 'elg') return true;
+    if (inp.closest('[data-no-eye]')) return true;
+    var p = inp.parentElement; if (!p) return true;
+    for (var i = 0; i < p.children.length; i++) {
+      var e = p.children[i]; if (e === inp || e === mine || e.classList.contains('elg-eye')) continue;
+      var c = typeof e.className === 'string' ? e.className : (e.getAttribute('class') || '');
+      if (!/^(BUTTON|SPAN|A|I|DIV|svg)$/i.test(e.tagName)) continue;
+      if (FOREIGN.test(c + ' ' + (e.getAttribute('title') || '') + ' ' + (e.getAttribute('aria-label') || '') + ' ' + (e.getAttribute('data-act') || '') + ' ' + (e.getAttribute('data-eye') || ''))) return true;
+    }
+    return false;
+  }
+  function setShown(x, on) {
+    if (on === (x.inp.type === 'text')) return;
+    x.inp.type = on ? 'text' : 'password';
+    x.b.innerHTML = on ? ICO_HIDE : ICO_SHOW;
+    var t = lbl(on); x.b.title = t; x.b.setAttribute('aria-label', t); x.b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+  function place(x) {
+    var inp = x.inp, b = x.b;
+    if (!visible(inp)) { b.style.display = 'none'; setShown(x, false); return; }
+    if (inp.nextElementSibling !== b) inp.insertAdjacentElement('afterend', b);
+    if (b.style.display) b.style.display = '';
+    var cs = getComputedStyle(inp), r = inp.getBoundingClientRect();
+    var sz = Math.max(22, Math.min(34, Math.round(r.height - 6))) + 'px';
+    if (b.style.width !== sz) b.style.width = b.style.height = sz;
+    sz = parseFloat(sz);
+    var o = b.getBoundingClientRect();
+    var ox = o.left - (parseFloat(b.style.left) || 0), oy = o.top - (parseFloat(b.style.top) || 0);
+    var dirv = cs.direction || ((inp.closest('[dir]') || {}).dir || ''), rtl = dirv === 'rtl', pad = 4 + (parseFloat(rtl ? cs.borderLeftWidth : cs.borderRightWidth) || 0);
+    var L = Math.round((rtl ? r.left + pad : r.right - pad - sz) - ox) + 'px';
+    var T = Math.round(r.top + (r.height - sz) / 2 - oy) + 'px';
+    if (b.style.left !== L) b.style.left = L;
+    if (b.style.top !== T) b.style.top = T;
+    if (!x.padded && cs.boxSizing === 'border-box') {
+      x.padded = 1;
+      var cur = parseFloat(rtl ? cs.paddingLeft : cs.paddingRight) || 0;
+      if (cur < sz + 6) inp.style[rtl ? 'paddingLeft' : 'paddingRight'] = (sz + 8) + 'px';
+    }
+  }
+  function addEye(inp) {
+    if (inp.type !== 'password' || !visible(inp) || foreign(inp)) return;
+    if (inp.getBoundingClientRect().width < 90) return;
+    inp.setAttribute('data-eye', 'elg');
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'elg-eye'; b.style.left = '0px'; b.style.top = '0px';
+    if (inp.id) b.setAttribute('aria-controls', inp.id);
+    var x = { inp: inp, b: b };
+    b.innerHTML = ICO_SHOW; var t = lbl(false); b.title = t; b.setAttribute('aria-label', t); b.setAttribute('aria-pressed', 'false');
+    b.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    b.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      var had = document.activeElement === inp || document.activeElement === b;
+      setShown(x, inp.type === 'password');
+      if (had || document.activeElement === document.body) { try { inp.focus(); var n = inp.value.length; inp.setSelectionRange(n, n); } catch (er) {} }
+    });
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') setShown(x, false); }, true);
+    if (inp.form) inp.form.addEventListener('submit', function () { setShown(x, false); }, true);
+    try { if (window.ResizeObserver) new ResizeObserver(function () { place(x); }).observe(inp); } catch (er) {}
+    EYES.push(x); place(x);
+  }
+  function eyes() {
+    if (!EYE_ON) return;
+    EYES = EYES.filter(function (x) {
+      if (!x.inp.isConnected || foreign(x.inp, x.b)) { x.b.remove(); if (x.inp.isConnected && x.inp.getAttribute('data-eye') === 'elg') { setShown(x, false); x.inp.removeAttribute('data-eye'); } return false; }
+      return true;
+    });
+    EYES.forEach(place);
+    [].forEach.call(document.querySelectorAll('input[type=password]:not([data-eye])'), addEye);
+  }
+
   var t = 0;
-  function run() { try { replaceOld(); login(); footer(); beside(); } catch (e) {} }
+  function run() { if (!ONLY) { try { replaceOld(); login(); footer(); beside(); } catch (e) {} } try { eyes(); } catch (e) {} }
   function scan() { clearTimeout(t); t = setTimeout(run, 150); }
   function start() {
     run();
-    try { splash(); } catch (e) {}
-    try { new MutationObserver(function () { try { replaceOld(); } catch (e) {} scan(); }).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+    if (!ONLY) { try { splash(); } catch (e) {} }
+    try { new MutationObserver(function () { if (!ONLY) { try { replaceOld(); } catch (e) {} } scan(); }).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+    if (EYE_ON) {
+      window.addEventListener('resize', scan);
+      document.addEventListener('transitionend', scan, true); document.addEventListener('animationend', scan, true);
+      window.addEventListener('load', scan);
+      setInterval(function () { if (EYES.length) try { EYES.forEach(place); } catch (e) {} }, 900);
+    }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
