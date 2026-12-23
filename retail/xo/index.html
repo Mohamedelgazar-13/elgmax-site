@@ -1318,8 +1318,7 @@ function menuAll(open) { Array.prototype.forEach.call(document.querySelectorAll(
 function menuHub() { lsSet('erp_hub', lsGet('erp_hub', '') === '1' ? '' : '1'); menuState(); toast(lsGet('erp_hub', '') === '1' ? 'الضغط على القائمة الرئيسية هيعرض البنود كمربعات' : 'الضغط على القائمة الرئيسية هيفتحها وبس'); }
 function menuGrp(id) {
   var g = document.querySelector('#menu .mg[data-g="' + id + '"]'); if (!g) return;
-  if (lsGet('erp_hub', '') === '1') { menuAll(false); g.classList.add('open'); return hubPage(id); }
-  g.classList.toggle('open');
+  return hubPage(id);
 }
 function hubPage(id) {
   var g = MGROUPS.filter(function (x) { return x.id === id; })[0]; if (!g) return;
@@ -1373,8 +1372,12 @@ buildMenu = function () {
   var first = menu.querySelector('.mg');
   if (first) first.insertAdjacentHTML('beforebegin', h); else { var t = menu.querySelector('.mtools'); if (t) t.insertAdjacentHTML('afterend', h); }
   try { menuState(); } catch (e) { }
+  /* menu: the group name opens its tiles screen; the + button opens the items under it */
+  Array.prototype.forEach.call(menu.querySelectorAll('.mgh'), function (b) { if (!b.querySelector('.pm')) b.insertAdjacentHTML('beforeend', '<span class="pm" title="\u0641\u062a\u062d \u0627\u0644\u0628\u0646\u0648\u062f"></span>'); });
+  if (!menu._pm) { menu._pm = 1; menu.addEventListener('click', function (e) { var pm = e.target.closest && e.target.closest('.mgh .pm'); if (!pm) return; e.preventDefault(); e.stopPropagation(); pm.closest('.mg').classList.toggle('open'); }, true); }
+  if (!document.getElementById('xoPmCss')) { var st = document.createElement('style'); st.id = 'xoPmCss'; st.textContent = '#menu .mgh .chev{display:none}#menu .mgh .pm{margin-inline-start:auto;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border:1px solid rgba(148,163,184,.55);border-radius:6px;font-size:15px;line-height:1;flex-shrink:0}#menu .mgh .pm::before{content:"+"}#menu .mg.open .mgh .pm::before{content:"\\2212"}body.mini #menu .mgh .pm{display:none}'; document.head.appendChild(st); }
 };
-function xoGrp(id) { var g = document.querySelector('#menu .mg[data-g="xo_' + id + '"]'); if (g) g.classList.add('open'); xoDept(id, ''); }
+function xoGrp(id) { xoDept(id, ''); }
 function xoDept(id, k) {
   var d = XOD.filter(function (x) { return x.id === id; })[0]; if (!d) return;
   document.body.classList.remove('nav'); markMenu(k ? 'xo:' + id + ':' + k : '');
@@ -1394,8 +1397,8 @@ function xoOpen(id, k, j) {
 (function () { var st = document.createElement('style'); st.textContent = '.xochips{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 14px}.xochips button{border-radius:20px;padding:6px 14px;font-size:13px;border:1px solid var(--bd);background:var(--card);color:var(--tx);cursor:pointer;font-family:inherit}.xochips button.on{background:var(--p);color:#fff;border-color:var(--p)}h3.xosec{margin:18px 0 10px;font-weight:600;font-size:15px}'; document.head.appendChild(st); })();
 
 
-/* ===== \u0623\u0644\u0648\u0627\u0646 \u0648\u0631\u0633\u0648\u0645\u0627\u062a \u0627\u0644\u0637\u0631\u0627\u0648\u064a: \u0623\u064a\u0642\u0648\u0646\u0627\u062a 3D \u0648\u0645\u0631\u0628\u0639\u0627\u062a \u0645\u0644\u0648\u0646\u0629 ===== */
-/* \u0623\u064a\u0642\u0648\u0646\u0627\u062a \u062b\u0644\u0627\u062b\u064a\u0629 \u0627\u0644\u0623\u0628\u0639\u0627\u062f \u0632\u064a \u0627\u0644\u0637\u0631\u0627\u0648\u064a (Microsoft Fluent Emoji 3D \u2014 \u0631\u062e\u0635\u0629 MIT) \u2014 \u0644\u0648 \u0645\u0627\u062a\u062d\u0645\u0651\u0644\u062a\u0634 \u064a\u0631\u062c\u0639 \u0644\u0644\u0625\u064a\u0645\u0648\u062c\u064a \u0627\u0644\u0639\u0627\u062f\u064a */
+/* ===== \u0623\u064a\u0642\u0648\u0646\u0627\u062a 3D \u0648\u0645\u0631\u0628\u0639\u0627\u062a \u0645\u0644\u0648\u0646\u0629 ===== */
+/* \u0623\u064a\u0642\u0648\u0646\u0627\u062a \u062b\u0644\u0627\u062b\u064a\u0629 \u0627\u0644\u0623\u0628\u0639\u0627\u062f (Microsoft Fluent Emoji 3D \u2014 \u0631\u062e\u0635\u0629 MIT) \u2014 \u0644\u0648 \u0645\u0627\u062a\u062d\u0645\u0651\u0644\u062a\u0634 \u064a\u0631\u062c\u0639 \u0644\u0644\u0625\u064a\u0645\u0648\u062c\u064a \u0627\u0644\u0639\u0627\u062f\u064a */
 var X3CDN=function(h){return 'https:'+String.fromCharCode(47,47)+h;};
 function x3List(e){var cps=Array.from(String(e)).map(function(c){return c.codePointAt(0).toString(16);}),nf=cps.filter(function(x){return x!=='fe0f';});
  return [X3CDN('cdn.jsdelivr.net/npm/@lobehub/fluent-emoji-3d@1.1.0/assets/')+nf.join('-')+'.webp',X3CDN('registry.npmmirror.com/@lobehub/fluent-emoji-3d/1.1.0/files/assets/')+nf.join('-')+'.webp',X3CDN('cdn.jsdelivr.net/gh/shuding/fluentui-emoji-unicode/assets/')+nf.join('-')+'_3d.png',X3CDN('cdn.jsdelivr.net/gh/shuding/fluentui-emoji-unicode/assets/')+cps.join('-')+'_3d.png'];}

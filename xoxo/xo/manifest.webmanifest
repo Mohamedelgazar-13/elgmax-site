@@ -1,0 +1,11 @@
+{
+  "name": "ELG MAX ERP",
+  "short_name": "ELG ERP",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f6f9fb",
+  "theme_color": "#1593b8",
+  "icons": [{ "src": "assets/img/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

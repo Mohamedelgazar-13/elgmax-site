@@ -10107,6 +10107,25 @@ window.addEventListener('load', function init() {
   document.addEventListener('scroll', function (e) { if (box && !box.contains(e.target)) close(false); }, true);
   window.addEventListener('hashchange', function () { close(false); });
 })();
+
+/* ===== أيقونات 3D ومربعات ملونة ===== */
+/* أيقونات ثلاثية الأبعاد (Microsoft Fluent Emoji 3D — رخصة MIT) — لو ماتحمّلتش يرجع للإيموجي العادي */
+var X3CDN=function(h){return 'https:'+String.fromCharCode(47,47)+h;};
+function x3List(e){var cps=Array.from(String(e)).map(function(c){return c.codePointAt(0).toString(16);}),nf=cps.filter(function(x){return x!=='fe0f';});
+ return [X3CDN('cdn.jsdelivr.net/npm/@lobehub/fluent-emoji-3d@1.1.0/assets/')+nf.join('-')+'.webp',X3CDN('registry.npmmirror.com/@lobehub/fluent-emoji-3d/1.1.0/files/assets/')+nf.join('-')+'.webp',X3CDN('cdn.jsdelivr.net/gh/shuding/fluentui-emoji-unicode/assets/')+nf.join('-')+'_3d.png',X3CDN('cdn.jsdelivr.net/gh/shuding/fluentui-emoji-unicode/assets/')+cps.join('-')+'_3d.png'];}
+function x3Next(img){var L=x3List(img.getAttribute('data-e')),i=(+img.getAttribute('data-i')||0)+1;if(i<L.length){img.setAttribute('data-i',i);img.src=L[i];}else{var sp=document.createElement('span');sp.className='x3t';sp.textContent=img.getAttribute('data-e');img.parentNode.replaceChild(sp,img);}}
+function X3(e,px,cls){return '<img class="x3 '+(cls||'')+'" alt="" loading="lazy" decoding="async" width="'+px+'" height="'+px+'" data-e="'+e+'" data-i="0" src="'+x3List(e)[0]+'" onerror="x3Next(this)">';}
+var X3RE=/\p{Extended_Pictographic}/u;
+/* أي أيقونة إيموجي في الأماكن دي بتتحول لأيقونة 3D */
+function x3Scan(rules){rules.forEach(function(r){document.querySelectorAll(r[0]).forEach(function(el){if(el.getAttribute('data-x3'))return;var t=el.textContent.trim();if(!t||el.children.length||!X3RE.test(t)||t.length>12)return;el.setAttribute('data-x3','1');el.innerHTML=X3(t,r[1]);});});}
+function x3Watch(rules){var pend=false,run=function(){pend=false;try{x3Scan(rules);}catch(e){}};var mo=new MutationObserver(function(){if(!pend){pend=true;(window.requestAnimationFrame||setTimeout)(run);}});mo.observe(document.documentElement,{childList:true,subtree:true});run();}
+
+var XEQ={alert:'⚠️',archive:'🗄️',bank:'🏦',bell:'🔔',book:'📒',box:'📦',clock:'⏰',coins:'💰',cutter:'✂️',dashboard:'📊',doc:'📄',finance:'💵',globe:'🌐',grid:'🗂️',home:'🏠',hr:'🧑‍💼',inbox:'📥',layers:'🔄',doccycle:'🔄',link:'🔗',lock:'🔒',maintenance:'🛠️',masters:'🗂️',palette:'🎨',pin:'📌',planning:'🗓️',pricing:'💲',printer:'🖨️',production:'🏭',purchasing:'🚚',receipt:'🧾',reel:'🧻',reports:'📈',sales:'🛒',scale:'⚖️',security:'🛡️',settings:'⚙️',stores:'🏬',table:'📋',transfer:'🔁',upload:'📤',user:'👤'};
+var icon0_x3=icon;icon=function(k,sw){return icon0_x3(k,sw).replace('<svg ','<svg data-ic="'+k+'" ');};
+function x3Fac(){document.querySelectorAll('.tile .ti svg[data-ic], #side .mi svg[data-ic], #side .mh svg[data-ic], #side .mod svg[data-ic]').forEach(function(sv){var e=XEQ[sv.getAttribute('data-ic')];if(!e)return;var sp=document.createElement('span');sp.className='x3e';sp.textContent=e;sv.parentNode.replaceChild(sp,sv);});}
+(function(){var pend=false,mo=new MutationObserver(function(){if(!pend){pend=true;setTimeout(function(){pend=false;try{x3Fac();}catch(e){}},0);}});mo.observe(document.documentElement,{childList:true,subtree:true});})();
+x3Watch([['.tile .ti .x3e',46],['#side .x3e',19]]);
+(function(){var st=document.createElement('style');st.textContent=':root{--x3c:var(--pri)}.tile{transition:transform .15s,box-shadow .15s,border-color .15s}.tile:hover{transform:translateY(-3px);box-shadow:0 12px 28px rgba(16,24,40,.1);border-color:color-mix(in srgb,var(--tc,var(--x3c)) 45%,transparent)}.tile .ti{width:70px;height:70px;border-radius:20px;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 30% 25%,color-mix(in srgb,var(--tc,var(--x3c)) 30%,#fff),color-mix(in srgb,var(--tc,var(--x3c)) 10%,#fff) 70%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 8px 18px color-mix(in srgb,var(--tc,var(--x3c)) 18%,transparent)}.tile .ti img.x3{width:46px;height:46px;filter:drop-shadow(0 6px 8px rgba(0,0,0,.22));transition:transform .2s}.tile:hover .tile .ti img.x3{transform:scale(1.1) rotate(-4deg)}img.x3{display:inline-block;vertical-align:middle;object-fit:contain}.tile .ti .x3e,#side .x3e{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}#side .x3e{width:22px}#side .x3e img.x3{width:19px;height:19px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.2))}.tiles.sm .tile .ti{width:62px;height:62px}.tiles.sm .tile .ti img.x3{width:40px;height:40px}';document.head.appendChild(st);})();
 </script>
 
   <script>

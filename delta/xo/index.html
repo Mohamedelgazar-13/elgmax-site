@@ -2745,9 +2745,12 @@ function nav9(){const list=$('#nav .nlist');if(!list)return;
   h+=`<div class="ng ${o?'open':''}" data-g="${g}"><div class="nh" title="${esc(d.n)}" onclick="dGrp9('${d.id}')"><span class="ni">${d.e}</span><span class="nt">${esc(d.n)}</span><span class="npm" onclick="event.stopPropagation();dTog9('${g}')">${o?'−':'+'}</span></div><div class="nb">${b}</div></div>`;});
  const first=list.querySelector('.ng');if(first)first.insertAdjacentHTML('beforebegin',h);else list.insertAdjacentHTML('beforeend',h);
  const inp=$('#nav .nsearch input');if(inp)inp.addEventListener('input',()=>$('#nav').classList.toggle('q9',!!inp.value.trim()));
- markNav();}
+ markNav();npm9();}
 function dTog9(g){if(OPENG.has(g))OPENG.delete(g);else OPENG.add(g);saveOpen();applyOpen();}
-function dGrp9(id){const g='d9_'+id;if(!OPENG.has(g)){OPENG.add(g);saveOpen();applyOpen();}go('dept:'+id);}
+/* الضغط على اسم القسم يفتح شاشة المربعات، وفتح البنود تحته بزرار + بس */
+function dGrp9(id){go('dept:'+id);}
+toggleGroup=function(g){go('grp:'+g);};
+function npm9(){$$('#nav .ng').forEach(n=>{const pm=n.querySelector('.nh .npm');if(!pm||n.dataset.g.indexOf('d9_')===0)return;pm.onclick=function(e){e.stopPropagation();dTog9(n.dataset.g);};});}
 function dChips9(d,cur){return `<div class="dchips">${dTypes9(d).length?`<button class="${cur==='t'?'on':''}" onclick="go('flow:${d.id}')">متابعة الدورة المستندية</button>`:''}${DK9.filter(x=>dItems9(d,x[0]).length).map(x=>`<button class="${cur===x[0]?'on':''}" onclick="go('dept:${d.id}:${x[0]}')">${x[1]}</button>`).join('')}<button class="${!cur?'on':''}" onclick="go('dept:${d.id}')">الكل</button></div>`;}
 function pageDept9(id,k){const i=DEPT9.findIndex(x=>x.id===id),d=DEPT9[i];if(!d||!dOn9(d))return pageHome();const col=GCOL[(i+2)%GCOL.length];
  const tile=p=>`<div class="tile" style="--tc:${col}" onclick="go('${p}')"><div class="ti">${PICON[p]||d.e}</div><div class="tn">${esc(label(p))}</div></div>`;
@@ -2811,8 +2814,8 @@ function stageStrip9(){const d=D.doc,T=ST.B.docTypes[d.type]||{};if(isNote(d.typ
  if(host)host.insertAdjacentHTML('beforebegin',`<div class="card" id="stg9">${html}</div>`);else $('#main').insertAdjacentHTML('beforeend',`<div class="card" id="stg9">${html}</div>`);
  }catch(e){console.log(e);}};})();
 
-/* ===== ألوان ورسومات الطراوي: أيقونات 3D ومربعات ملونة ===== */
-/* أيقونات ثلاثية الأبعاد زي الطراوي (Microsoft Fluent Emoji 3D — رخصة MIT) — لو ماتحمّلتش يرجع للإيموجي العادي */
+/* ===== أيقونات 3D ومربعات ملونة ===== */
+/* أيقونات ثلاثية الأبعاد (Microsoft Fluent Emoji 3D — رخصة MIT) — لو ماتحمّلتش يرجع للإيموجي العادي */
 var X3CDN=function(h){return 'https:'+String.fromCharCode(47,47)+h;};
 function x3List(e){var cps=Array.from(String(e)).map(function(c){return c.codePointAt(0).toString(16);}),nf=cps.filter(function(x){return x!=='fe0f';});
  return [X3CDN('cdn.jsdelivr.net/npm/@lobehub/fluent-emoji-3d@1.1.0/assets/')+nf.join('-')+'.webp',X3CDN('registry.npmmirror.com/@lobehub/fluent-emoji-3d/1.1.0/files/assets/')+nf.join('-')+'.webp',X3CDN('cdn.jsdelivr.net/gh/shuding/fluentui-emoji-unicode/assets/')+nf.join('-')+'_3d.png',X3CDN('cdn.jsdelivr.net/gh/shuding/fluentui-emoji-unicode/assets/')+cps.join('-')+'_3d.png'];}

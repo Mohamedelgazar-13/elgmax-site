@@ -462,8 +462,8 @@ body[data-theme="sportx"] .side .nav .ico{opacity:.9}
 .s47-g{display:flex;align-items:center;gap:9px;color:#8ea69a;font-size:12px;font-weight:600;letter-spacing:.2px;padding:10px 10px 6px;margin-top:4px;border-radius:9px;cursor:pointer;user-select:none}
 .s47-g:hover{color:#e5efe8;background:rgba(255,255,255,.04)}
 .s47-g .t{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.s47-g .car{display:inline-flex;transition:transform .18s}.s47-g .car svg{width:14px;height:14px}
-.s47-g.open .car{transform:rotate(180deg)}
+.s47-g .car{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border:1px solid rgba(148,163,184,.55);border-radius:6px;font-size:15px;line-height:1;flex-shrink:0;cursor:pointer}.s47-g .car svg{display:none}.s47-g .car::before{content:'+'}
+.s47-g.open .car::before{content:'\2212'}
 .s47-g.open{color:#e5efe8}
 .s47-items{overflow:hidden;padding-inline-start:4px}
 .side .nav.s47-hide{display:none!important}
@@ -5147,7 +5147,7 @@ function buildSide47(){
       var t=el.textContent.trim(),gi=S47.groups.length;
       var h=document.createElement("div");h.className="s47-g";h.title=t;h.innerHTML=ic47(GR47[t]||"file")+'<span class="t">'+t+'</span><span class="car">'+ic47("chev")+'</span>';
       var box=document.createElement("div");box.className="s47-items";
-      h.onclick=function(){if(S47.tiles){showTiles47(gi);return;}h.classList.toggle("open");};
+      h.onclick=function(e){if(e.target.closest(".car")){h.classList.toggle("open");return;}showTiles47(gi);};/* اسم المجموعة يفتح شاشة المربعات، والبنود بزرار + بس */
       list.appendChild(h);list.appendChild(box);cur={t:t,h:h,box:box,icon:GR47[t]||"file",color:GC47[gi%GC47.length]};S47.groups.push(cur);return;
     }
     if(el.classList&&el.classList.contains("nav")){
@@ -5499,7 +5499,7 @@ function xoBuild47(){var list=document.querySelector('.side .s47-list');if(!list
  XO47.depts.forEach(function(d){var h=document.createElement('div');h.className='s47-g open xo-d';h.setAttribute('data-xo',d.id);h.title=d.n;
   h.innerHTML=ic47(d.ic)+'<span class="t">'+d.n+'</span><span class="car">'+ic47('chev')+'</span>';
   var box=document.createElement('div');box.className='s47-items xo-box';
-  h.onclick=function(e){if(e.target.closest('.car')){h.classList.toggle('open');return;}h.classList.add('open');xoDept47(d.id,'');};
+  h.onclick=function(e){if(e.target.closest('.car')){h.classList.toggle('open');return;}xoDept47(d.id,'');};
   frag.appendChild(h);frag.appendChild(box);d.h=h;d.box=box;});
  if(first)list.insertBefore(frag,first);else list.appendChild(frag);
  /* روابط الكاشير وشاشات الانتظار (روابط خارجية) بتنتقل لقسم المبيعات */
@@ -5527,8 +5527,8 @@ function xoTrack47(id){var d=XO47.depts.filter(function(x){return x.id===id;})[0
 (function(){var t=setInterval(function(){if(document.querySelector('.side[data-v47] .s47-list')&&typeof ic47==='function'){clearInterval(t);try{xoBuild47();}catch(e){console.log(e);}}},300);})();
 </script>
 <script>
-/* ===== ألوان ورسومات الطراوي: أيقونات 3D ومربعات ملونة ===== */
-/* أيقونات ثلاثية الأبعاد زي الطراوي (Microsoft Fluent Emoji 3D — رخصة MIT) — لو ماتحمّلتش يرجع للإيموجي العادي */
+/* ===== أيقونات 3D ومربعات ملونة ===== */
+/* أيقونات ثلاثية الأبعاد (Microsoft Fluent Emoji 3D — رخصة MIT) — لو ماتحمّلتش يرجع للإيموجي العادي */
 var X3CDN=function(h){return 'https:'+String.fromCharCode(47,47)+h;};
 function x3List(e){var cps=Array.from(String(e)).map(function(c){return c.codePointAt(0).toString(16);}),nf=cps.filter(function(x){return x!=='fe0f';});
  return [X3CDN('cdn.jsdelivr.net/npm/@lobehub/fluent-emoji-3d@1.1.0/assets/')+nf.join('-')+'.webp',X3CDN('registry.npmmirror.com/@lobehub/fluent-emoji-3d/1.1.0/files/assets/')+nf.join('-')+'.webp',X3CDN('cdn.jsdelivr.net/gh/shuding/fluentui-emoji-unicode/assets/')+nf.join('-')+'_3d.png',X3CDN('cdn.jsdelivr.net/gh/shuding/fluentui-emoji-unicode/assets/')+cps.join('-')+'_3d.png'];}
