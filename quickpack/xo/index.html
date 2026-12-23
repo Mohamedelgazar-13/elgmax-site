@@ -1694,7 +1694,7 @@ var TABLES = {
     F_('basic', 'الأساسي', 'Basic salary', 'money'), F_('allow', 'البدلات', 'Allowances', 'money'), F_('insSalary', 'أجر التأمين', 'Insured salary', 'money'),
     F_('dayRate', 'أجر اليومية', 'Daily rate', 'money'), F_('otRate', 'معامل الإضافي', 'OT multiplier', 'num'), F_('hourRate', 'تكلفة ساعة التشغيل (اختياري)', 'Hourly cost (optional)', 'money'),
     F_('nid', 'الرقم القومي', 'National ID'), F_('phone', 'التليفون', 'Phone'), F_('bank', 'حساب البنك', 'Bank account'),
-    F_('status', 'الحالة', 'Status', 'sel', { opts: ['ACTIVE', 'LEAVE', 'SUSPENDED', 'LEFT'], optAr: ['على رأس العمل', 'إجازة', 'موقوف', 'ترك العمل'] }),
+    F_('status', 'الحالة', 'Status', 'sel', { opts: ['ACTIVE', 'LEAVE', 'SUSPENDED', 'INACTIVE', 'LEFT'], optAr: ['يعمل', 'إجازة', 'موقوف', 'لا يعمل', 'ترك العمل'], optEn: ['Working', 'On leave', 'Suspended', 'Not working', 'Left'] }),
     F_('position', 'الوظيفة في الهيكل', 'Position', 'ref', { ref: 'Positions' }), F_('fpId', 'رقم البصمة', 'Fingerprint ID'),
     F_('insNo', 'الرقم التأميني', 'Insurance no.'), F_('insDate', 'تاريخ الاشتراك في التأمينات', 'Insurance start', 'date'), F_('totalWage', 'الأجر الشامل', 'Total wage', 'money'),
     F_('transport', 'بدل انتقال شهري ثابت', 'Monthly transport', 'money'), F_('birthDate', 'تاريخ الميلاد', 'Birth date', 'date'),
@@ -2438,6 +2438,15 @@ var WF = {
   flow: function (t) { var f = this.type(t).flow; if (f === 'STORE' && String(U.setting('STORE_APPROVAL', '0')) === '1') f = 'STORE2'; return FLOWS[f]; },
   /** مدير القسم المعتمد للإذن: الإنتاج لأذون الإنتاج، والمخازن لباقي الأذون */
   mgrRole: function (t) { var dt = this.type(t); return dt.mgr || (dt.mod === 'production' ? 'prodMgr' : 'storeMgr'); },
+  /** مسئولين مراحل الدورة المستندية (من شاشة «مسئولي المراحل»): { نوع المستند: { save | الإجراء: { u: [يوزرات], r: [أدوار] } } }
+      لو المرحلة ليها مسئولين متحددين: هما بس (والأدمن) اللي يعملوها — لو مش متحددة: الأدوار والصلاحيات العادية */
+  owners: function () {
+    var raw = U.setting('STAGE_OWNERS', ''), o = {};
+    if (raw && typeof raw === 'object') return raw;
+    try { o = JSON.parse(String(raw || '{}')) || {}; } catch (e) { o = {}; } return o;
+  },
+  owner: function (type, act) { var o = (this.owners()[type] || {})[act]; return o && ((o.u || []).length || (o.r || []).length) ? o : null; },
+  ownerOk: function (user, ow) { return user.isAdmin || (ow.u || []).indexOf(user.username) >= 0 || ((ow.r || []).length && AUTH.has(user, ow.r.join(','))); },
   stepRoles: function (t, step) {
     var dt = this.type(t);
     if (step.role === '@creator') return dt.creator;
@@ -2450,8 +2459,8 @@ var WF = {
     var out = [], fl = this.flow(doc.type), self = this, sod = String(U.setting('SOD', '1')) === '1';
     fl.forEach(function (st) {
       if (st.s !== doc.status) return;
-      var roles = self.stepRoles(doc.type, st);
-      if (!AUTH.stepOk(user, doc.type, st, roles)) return;
+      var roles = self.stepRoles(doc.type, st), ow = self.owner(doc.type, st.act);
+      if (ow ? !self.ownerOk(user, ow) : !AUTH.stepOk(user, doc.type, st, roles)) return;
       // فصل المهام: من أنشأ المستند لا يعتمده (عدا خطوة التقديم/التنفيذ الأولى)
       if (sod && st.role !== '@creator' && doc.createdBy === user.username && !user.isAdmin) return;
       out.push(st.act);
@@ -2544,7 +2553,8 @@ var WF = {
   /** حفظ مستند (إنشاء/تعديل) */
   save: function (user, doc, lines) {
     var dt = this.type(doc.type), isNew = !doc.id, old = isNew ? null : DB.get('Docs', doc.id);
-    if (isNew) { if (!AUTH.has(user, dt.creator)) throw new Error('ERR_PERM'); }
+    var owS = this.owner(doc.type, 'save');
+    if (isNew) { if (owS ? !this.ownerOk(user, owS) : !AUTH.has(user, dt.creator)) throw new Error('ERR_PERM'); }
     else { if (!old) throw new Error('ERR_NOTFOUND'); if (!this.canEdit(user, old)) throw new Error('ERR_LOCKED'); }
     var redo = !isNew && this.editAfterSubmit(old), redoStock = redo && old.status === 'EXECUTED' && dt.stock, oldLines = redoStock ? this.lines(old.id) : null;
     if (redoStock) INV.reverse(old, oldLines);   // تعديل بعد التنفيذ: نلغي الحركة القديمة الأول (لو البكرة اتصرفت بعده بيرفض)
@@ -4204,7 +4214,7 @@ var HR = {
   ACTIONS: {
     HIRE: 'تعيين', CONTRACT: 'تجديد عقد', TRANSFER: 'نقل', PROMOTE: 'ترقية', RAISE: 'علاوة/زيادة', LEAVE: 'إجازة', ABSENCE: 'غياب',
     PENALTY: 'جزاء', BONUS: 'مكافأة', ADVANCE: 'سلفة', ADVANCE_DED: 'خصم قسط سلفة', SUSPEND: 'إيقاف', RESIGN: 'استقالة', TERMINATE: 'إنهاء خدمة',
-    INCENTIVE: 'حافز', TRANSPORT: 'انتقالات', MISSION: 'مأمورية', ALLOWANCE: 'بدل إضافي', OT: 'ساعات إضافي (يدوي)', DEDUCT: 'خصم آخر', RETURN: 'عودة للعمل'
+    INCENTIVE: 'حافز', TRANSPORT: 'انتقالات', MISSION: 'مأمورية', ALLOWANCE: 'بدل إضافي', OT: 'ساعات إضافي (يدوي)', DEDUCT: 'خصم آخر', RETURN: 'عودة للعمل', STOP: 'لا يعمل (توقف عن العمل)'
   },
   /** حدود أجر الاشتراك التأميني حسب السنة: {"2026":[2700,16700],"2027":[3200,19300]} */
   insLimits: function (year) {
@@ -4226,6 +4236,7 @@ var HR = {
       var p = {};
       if (a.action === 'TERMINATE' || a.action === 'RESIGN') p.status = 'LEFT';
       if (a.action === 'SUSPEND') p.status = 'SUSPENDED';
+      if (a.action === 'STOP') p.status = 'INACTIVE';   // لا يعمل — بيرجع «يعمل» بمؤثر «عودة للعمل»
       if (a.action === 'RETURN') p.status = 'ACTIVE';
       if (a.action === 'HIRE') { p.status = 'ACTIVE'; p.hireDate = a.date; }
       if (a.action === 'RAISE' && U.n(a.amount)) p.basic = U.n(e.basic) + U.n(a.amount);
@@ -4421,10 +4432,11 @@ var REP = {
       var back = ['REJECTED', 'RETURNED'].indexOf(d.status) >= 0, done = ci < 0 && !back;
       var steps = fl.map(function (st, i) { return { act: st.act, to: st.to, roles: WF.stepRoles(d.type, st), state: back ? (i === 0 ? 'cur' : 'todo') : done ? 'done' : i < ci ? 'done' : i === ci ? 'cur' : 'todo' }; });
       var cur = back ? fl[0] : fl[ci], roles = back ? '@creator' : cur ? WF.stepRoles(d.type, cur) : '';
+      var owC = !back && cur ? WF.owner(d.type, cur.act) : null;
       var my = []; try { my = WF.actions(user, d).filter(function (x) { return ['cancel', 'price'].indexOf(x) < 0; }); } catch (e) {}
       var age = U.days(d.updatedAt || d.createdAt || d.date);
       return { id: d.id, type: d.type, mod: dt.mod, no: d.no, date: d.date, status: d.status, party: d.party, partyType: dt.party, batch: d.batch, net: U.n(d.net), createdBy: d.createdBy,
-        steps: steps, curAct: cur ? cur.act : '', waitingRoles: roles, waitingUsers: roles ? who(roles, d) : [], age: age, late: age > sla, sla: sla, back: back, myActions: my, mine: my.length > 0 || (back && d.createdBy === user.username) };
+        steps: steps, curAct: cur ? cur.act : '', waitingRoles: owC ? (owC.r || []).join(',') : roles, waitingUsers: owC ? (owC.u || []).map(function (un) { var uu = users.filter(function (x) { return x.username === un; })[0]; return uu ? (uu.name || un) : un; }).concat((owC.r || []).length ? who(owC.r.join(','), d) : []) : roles ? who(roles, d) : [], age: age, late: age > sla, sla: sla, back: back, myActions: my, mine: my.length > 0 || (back && d.createdBy === user.username) };
     }).sort(function (a, b) { return (b.mine - a.mine) || (b.age - a.age); });
   },
   /** (8) تحليل كل وردية على حدة */
@@ -4856,6 +4868,8 @@ function route_(user, a, p) {
     /* النسخ الاحتياطي والمسح */
     case 'admin.backup': return ADMIN.backup(user, p.label);
     case 'admin.reset': return ADMIN.reset(user, p.mode, p.confirm);
+    case 'stageowners.get': AUTH.require(user, 'admin'); return { owners: WF.owners(), users: DB.all('Users').filter(function (u) { return u.active !== false && u.active !== 'FALSE'; }).map(function (u) { return { username: u.username, name: u.name, roles: u.roles }; }) };
+    case 'stageowners.save': AUTH.require(user, 'admin'); return STAGEOWN_SAVE_(user, p.owners);   // مسئولي مراحل الدورة المستندية لكل نوع مستند
     case 'custfix.preview': return CUSTFIX.preview(user, p.rows);   // تصحيح أكواد العملاء من ملف Excel مرفوع — معاينة
     case 'custfix.save': return CUSTFIX.apply(user, p.confirm, p.rows);
     case 'audit.list': AUTH.require(user, 'admin,cfo,mgmt'); return DB.all('AuditLog').slice(-500).map(strip_).reverse();
@@ -4877,7 +4891,7 @@ function meta_(user) {
   var pub = {}; ['COMPANY_NAME', 'SO_START_NO', 'COMPANY_NAME_EN', 'VAT_PCT', 'DEF_TONGUE', 'DEF_EXTRA', 'WASTE_TOL_PCT', 'ISSUE_TOL_PCT', 'SLA_DAYS', 'CURRENCY', 'LOGO_URL', 'ROLL_WIDTHS', 'ROLL_STEP', 'MAX_REEL_WIDTH', 'STORE_APPROVAL', 'MIN_TRIM', 'CORR_MIN_LEN', 'CORR_MAX_LEN', 'PRT_MIN_WID', 'PRT_MAX_WID', 'PRT_MAX_LEN', 'PRT_MAX_H', 'GATE_STRICT', 'SOD', 'LOCK_DATE', 'WHT_PCT', 'OPEN_DATE', 'CASH_NEG', 'CREW_SPLIT', 'SCALE_BAUD', 'SCALE_MODE', 'MENU_ORDER', 'HR_REQ_DOCS', 'HR_WEEKLY_OFF', 'EVAL_OBJ_W', 'OT_AFTER_HOURS'].forEach(function (k) { pub[k] = U.setting(k, ''); });
   DB.all('Settings').forEach(function (r) { if (/^(INCENT_|WASTE_TOL_|PRICE_KWH|PRICE_DIESEL|MACH_HOUR_)/.test(String(r.key))) pub[r.key] = r.value; });
   var tables = {}; for (var t in TABLES) if (!TABLES[t].sys) tables[t] = { ar: TABLES[t].ar, en: TABLES[t].en, key: TABLES[t].key, mod: TABLES[t].mod, fields: TABLES[t].fields, edit: AUTH.has(user, TABLE_EDIT[t] || 'admin') };
-  return { app: APP, user: user, modules: AUTH.modules(user), roles: ROLES, MODULES: MODULES, tables: tables, doctypes: DOCTYPES, flows: FLOWS, status: STATUS, linesets: LINESETS,
+  return { app: APP, user: user, modules: AUTH.modules(user), roles: ROLES, MODULES: MODULES, tables: tables, doctypes: DOCTYPES, flows: FLOWS, stageOwners: WF.owners(), status: STATUS, linesets: LINESETS,
     perm: { areas: AUTH.PERM_AREAS, roleArea: AUTH.ROLE_AREA, modAreas: AUTH.MOD_AREAS, roleUsers: AUTH.ROLE_USERS }, qcChecks: QC_CHECKS,
     classTypes: CLASS_TYPES, itemTypes: ITEM_TYPES, whTypes: WH_TYPES, owners: OWNERS, hrActions: HR.ACTIONS, settings: pub, masters: masters, today: U.today() };
 }
@@ -5041,6 +5055,16 @@ function offSnapshot_(user) {
     out.ctx = PLAN.ctx(); out.widths = PLAN.widths(); out.tpl = DB.all('MfgTemplates').map(strip_);
   }
   return out;
+}
+
+/** حفظ مسئولي المراحل في الإعدادات (STAGE_OWNERS) — بيتشال أي مرحلة فاضية */
+function STAGEOWN_SAVE_(user, ow) {
+  var clean = {};
+  Object.keys(ow || {}).forEach(function (t) { if (!DOCTYPES[t]) return; Object.keys(ow[t] || {}).forEach(function (a) { var x = ow[t][a] || {}, u = (x.u || []).filter(String), r = (x.r || []).filter(function (k) { return ROLES[k]; }); if (u.length || r.length) { (clean[t] = clean[t] || {})[a] = { u: u, r: r }; } }); });
+  var v = JSON.stringify(clean);
+  if (DB.get('Settings', 'STAGE_OWNERS')) DB.update('Settings', 'STAGE_OWNERS', { value: v }); else DB.insert('Settings', { key: 'STAGE_OWNERS', value: v, note: 'مسئولي مراحل الدورة المستندية (تسجيل / اعتماد / مراجعة / ترحيل) لكل نوع مستند' });
+  DB.reset(); audit_(user.username, 'STAGE_OWNERS', 'Settings', 'STAGE_OWNERS', { types: Object.keys(clean).length });
+  return { ok: true, owners: clean };
 }
 
 /**
@@ -8298,7 +8322,11 @@ var HRX = {
     return { total: act.length, left: left, turnover: act.length ? U.r(acts.filter(function (a) { return a.action === 'RESIGN' || a.action === 'TERMINATE'; }).length / act.length * 100, 1) : 0, planned: planned,
       byDept: cnt(act, 'dept'), byContract: cnt(act, 'contract'), byGender: cnt(act, 'gender'), byShift: cnt(act, 'shift'), byAge: cnt(act, age), byService: cnt(act, svc), byLevel: cnt(act, function (e) { var x = e.position ? DB.get('Positions', e.position) : null; return x ? x.level : ''; }),
       months: months, penalties: acts.filter(function (a) { return a.action === 'PENALTY'; }).length, leaves: acts.filter(function (a) { return a.action === 'LEAVE'; }).length,
-      absentPct: att.length ? U.r(absent / att.length * 100, 1) : 0, otHours: U.r(U.sum(att, 'ot'), 1), docsMissing: docsMissing, notes: notes };
+      absentPct: att.length ? U.r(absent / att.length * 100, 1) : 0, otHours: U.r(U.sum(att, 'ot'), 1), docsMissing: docsMissing, notes: notes,
+      // حالة الموظف (من المؤثرات): يعمل / إجازة / موقوف / لا يعمل / ترك — بالعدد والإدارة، وآخر حركات تغيير الحالة
+      byStatus: cnt(all, function (e) { return e.status || 'ACTIVE'; }), working: all.filter(function (e) { return !e.status || e.status === 'ACTIVE'; }).length,
+      statusByDept: (function () { var m = {}; all.forEach(function (e) { var d = e.dept || '—', st = e.status || 'ACTIVE'; m[d] = m[d] || {}; m[d][st] = (m[d][st] || 0) + 1; }); return m; })(),
+      statusMoves: DB.all('HRActions', function (a) { return ['HIRE', 'SUSPEND', 'STOP', 'RESIGN', 'TERMINATE', 'RETURN'].indexOf(a.action) >= 0; }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); }).slice(0, 15).map(function (a) { var e = DB.get('Employees', a.emp) || {}; return { date: a.date, emp: a.emp, name: e.name || '', action: a.action, details: a.details || '' }; }) };
   }
 };
 
@@ -8944,7 +8972,7 @@ var I18N = {
   sampleN: ['عدد العينة', 'Sample pcs'], paperType: ['نوع الورق', 'Paper type'], maker: ['اسم المورد', 'Supplier (maker)'], width: ['المقاس سم', 'Width cm'], fromPhase: ['استلام من مرحلة', 'From phase'], priceType: ['نوع التسعير', 'Pricing'], coreKg: ['منها كور كجم', 'of which core kg'], sampleKg: ['وزن العينة كجم', 'Sample kg'], runTag: ['التشغيلة', 'Run'], rollWidth: ['عرض البكرة', 'Reel width'], startPhase: ['يبدأ من مرحلة', 'Starts at phase'], stockImport: ['استيراد الجرد / الأرصدة', 'Import stock count'], attachments: ['المرفقات', 'Attachments'], auxMat: ['الخامات المساعدة: المخطط قصاد المنصرف', 'Auxiliary materials: planned vs issued'],
   upload: ['رفع ملف / صورة', 'Upload file / photo'], camera: ['📷 تصوير', '📷 Camera'], available: ['متاح', 'Available'], shortage: ['عجز', 'Shortage'], chargeType: ['البند', 'Charge'], carrier: ['الطرف (شركة النقل) — اختياري', 'Payee (carrier) — optional'], planVsIssued: ['المخطط قصاد المنصرف لكل طبقة', 'Planned vs issued per layer'],
   issuedL: ['المنصرف', 'Issued'], returnedL: ['المرتجع', 'Returned'], consumedL: ['المستهلك', 'Consumed'], remainL: ['المتبقي تحت التشغيل', 'Left in WIP'], returnRemain: ['↩ مرتجع المتبقي للمخزن', '↩ Return remainder to store'], moveRemain: ['↪ تحويل المتبقي لباتش تاني', '↪ Move remainder to another batch'], scope: ['نطاق البيع', 'Sale scope'], glAccount: ['حساب مقابل (اختياري)', 'Offset account (optional)'], refDoc: ['من مستند', 'From document'],
-  soPrint: ['طباعة أوامر التشغيل', 'Print production orders'], engineer: ['عناية المهندس', 'Sales engineer'], saleKind: ['نوع البيع', 'Sale kind'], creditDays: ['فترة الائتمان (يوم)', 'Credit days'], taxable: ['خاضع لضريبة القيمة المضافة', 'Subject to VAT'],
+  soPrint: ['طباعة أوامر التشغيل', 'Print production orders'], engineer: ['عناية المهندس', 'Sales engineer'], stageOwnersT: ['مسئولي مراحل الدورة المستندية', 'Document stage owners'], saleKind: ['نوع البيع', 'Sale kind'], creditDays: ['فترة الائتمان (يوم)', 'Credit days'], taxable: ['خاضع لضريبة القيمة المضافة', 'Subject to VAT'],
   treasury: ['الخزينة والبنوك', 'Treasury & banks'], cheques: ['حافظة الشيكات', 'Cheque register'], bankRec: ['التسوية البنكية', 'Bank reconciliation'], openingT: ['الأرصدة الافتتاحية', 'Opening balances'], openCmpT: ['مقارنة الأرصدة الافتتاحية بملف القيود', 'Opening balances vs journal'],
   analysisT: ['تحليل القوائم المالية', 'Financial analysis'], dataTools: ['نسخ احتياطي ومسح البيانات', 'Backup & reset data'], method: ['طريقة القبض/الدفع', 'Method'], chequeNo: ['رقم الشيك', 'Cheque no'],
   chequeBank: ['بنك الشيك', 'Cheque bank'], chequeDue: ['تاريخ استحقاق الشيك', 'Cheque due date'], toCashBank: ['إلى خزينة/بنك', 'To cash/bank'], fees: ['عمولة بنكية', 'Bank fee'], chequeRef: ['الشيك', 'Cheque'],
@@ -9688,7 +9716,7 @@ function icon(k, sw) { if (k === 'doccycle') k = IC.layers ? 'layers' : 'inbox';
 var RT_IC = { dashboard: 'dashboard', inbox: 'inbox', doccycle: 'layers', batches: 'layers', runs: 'link', soprint: 'printer', boxstyles: 'box', printforms: 'printer', pricing: 'pricing', profit: 'reports', toncosts: 'coins', custav: 'pricing',
   stock: 'box', reels: 'reel', stockimport: 'upload', prints: 'printer', incomplete: 'alert', prodboard: 'dashboard', stagerep: 'pin', prodarchive: 'archive', floor: 'production', sfg: 'stores', incentives: 'coins', wastebal: 'scale',
   treasury: 'finance', cheques: 'receipt', bankrec: 'bank', opening: 'book', analysis: 'reports', pipeline: 'layers', shifts: 'clock', salesan: 'reports', puran: 'reports', batchcosts: 'coins', gate: 'security',
-  hractions: 'hr', attendance: 'clock', payroll: 'coins', appearance: 'palette', menuorder: 'menu', screenperms: 'lock', userperms: 'lock', dailyrep: 'printer', datatools: 'upload', guide: 'book', tb: 'reports', income: 'reports' };
+  hractions: 'hr', attendance: 'clock', payroll: 'coins', appearance: 'palette', menuorder: 'menu', screenperms: 'lock', stageowners: 'lock', userperms: 'lock', dailyrep: 'printer', datatools: 'upload', guide: 'book', tb: 'reports', income: 'reports' };
 function plainLbl(x) { return String(x || '').replace(/^[^\p{L}\p{N}(]+/u, ''); }   // من غير الإيموجي اللي في أول الاسم (الأيقونة الرفيعة مكانه)
 function routeIcon(r) {
   r = String(r || ''); var p = r.split('/');
@@ -9722,7 +9750,7 @@ var MENU = {
   pricing: [R('pricing', 'pricingT'), R('profit', 'profitT'), R('toncosts', 'tonCostsT'), R('custav', 'custAvT'), TB('PriceTiers'), TB('PaperPrices'), TB('TonCosts')],
   reports: [R('analysis', 'analysisT'), R('dailyrep', 'dailyRep'), R('stagerep', 'stageRep'), R('pipeline', 'pipeline'), R('incomplete', 'incomplete'), R('shifts', 'shifts'), R('salesan', 'salesAn'), R('puran', 'purAn'), R('batchcosts', 'batchCosts'), R('wastebal', 'wasteBalT'), R('prints', 'printsT'), R('controls', 'controls'), R('audit', 'audit')],
   masters: [TB('Classes'), TB('Customers'), TB('Suppliers'), TB('Items'), TB('Departments'), TB('CostCenters'), TB('Warehouses'), TB('PaperTypes'), TB('Makers'), TB('Lists'), TB('Employees')],
-  settings: [R('appearance', 'appearance'), R('menuorder', 'menuOrderT'), R('userperms', 'userPermsT'), R('screenperms', 'screenPermsT'), R('datatools', 'dataTools'), TB('Settings'), TB('Users')]
+  settings: [R('appearance', 'appearance'), R('menuorder', 'menuOrderT'), R('userperms', 'userPermsT'), R('screenperms', 'screenPermsT'), R('stageowners', 'stageOwnersT'), R('datatools', 'dataTools'), TB('Settings'), TB('Users')]
 };
 /* ترتيب أقسام القائمة الجانبية (الإعدادات ← ترتيب القائمة) */
 function menuOrder() { var all = Object.keys(MENU), o = String((S.meta.settings || {}).MENU_ORDER || '').split(',').filter(function (k) { return MENU[k]; }); all.forEach(function (k) { if (o.indexOf(k) < 0) o.push(k); }); return o; }
@@ -9748,7 +9776,7 @@ function docLevel(type) {
   return best;
 }
 /* كل إدارة 3 أجزاء: ➕ الإضافات (البيانات الأساسية) · ⚙️ العمليات · 📊 التقارير — الشاشة بتتصنف تلقائي (القائمة الجانبية وصفحة الإدارة) */
-var KIND_ADD = ['boxstyles', 'printforms', 'appearance', 'menuorder', 'userperms', 'screenperms', 'datatools', 'toncosts', 'hrpack', 'orgchart'];
+var KIND_ADD = ['stageowners', 'boxstyles', 'printforms', 'appearance', 'menuorder', 'userperms', 'screenperms', 'datatools', 'toncosts', 'hrpack', 'orgchart'];
 var KIND_OPS = ['treasury', 'cheques', 'bankrec', 'opening', 'stockimport', 'batches', 'runs', 'floor', 'prodboard', 'sfg', 'gate', 'attendance', 'payroll', 'hractions', 'incentives', 'pricing', 'soprint', 'doccycle', 'hrdocs', 'hrimport', 'fingerprint', 'penalties', 'roster', 'payslip', 'evals'];
 function itemKind(it) {
   if (/^table\//.test(it.r)) return 'add';
@@ -10188,14 +10216,22 @@ ROUTES.table = function (c, tn) {
   function setGroup(k) { IG = ITEM_GROUPS.filter(function (g) { return g.k === k; })[0] || ITEM_GROUPS[0]; LS.set('itemsTab', IG.k);
     listF = IG.list.map(function (x) { return byK[x]; }).filter(Boolean); fields = IG.form ? IG.form.map(function (x) { return byK[x]; }).filter(Boolean) : allF; }
   if (tn === 'Items') setGroup(LS.get('itemsTab', 'RAW'));
-  c.innerHTML = '<div class="card">' + (tn === 'Items' ? '<div class="toolbar" id="igTabs" style="flex-wrap:wrap;gap:6px;margin-bottom:8px"></div>' : '') + '<div class="toolbar"><input class="in" id="tq" placeholder="' + t('search') + '" style="max-width:280px">' + (tn === 'Items' ? '<label class="chk small" id="igFgB" style="display:none"><input type="checkbox" id="igFgBc"> ' + tt('اعرض أصناف الباتشات كمان', 'Show batch items too') + '</label>' : '') + '<span class="sp"></span>' +
+  c.innerHTML = '<div class="card">' + (tn === 'Items' ? '<div class="toolbar" id="igTabs" style="flex-wrap:wrap;gap:6px;margin-bottom:8px"></div>' : '') + (tn === 'Employees' ? '<div class="toolbar" id="empSt" style="flex-wrap:wrap;gap:6px;margin-bottom:8px"></div>' : '') + '<div class="toolbar"><input class="in" id="tq" placeholder="' + t('search') + '" style="max-width:280px">' + (tn === 'Items' ? '<label class="chk small" id="igFgB" style="display:none"><input type="checkbox" id="igFgBc"> ' + tt('اعرض أصناف الباتشات كمان', 'Show batch items too') + '</label>' : '') + '<span class="sp"></span>' +
     (def.edit ? '<button class="btn p" id="tAdd">+ ' + t('add') + '</button><button class="btn" id="tImp">' + t('import') + '</button>' : '') + '<button class="btn" id="tExp">' + t('export') + '</button></div><div id="tBody"></div></div>';
   function cols() {
-    var cs = listF.map(function (f) { return { l: fieldLabel(f), k: f.k, n: f.t === 'num' || f.t === 'money', f: function (r) { return fmtField(f, r[f.k]); }, raw: function (r) { return r[f.k]; } }; });
+    var cs = listF.map(function (f) { return { l: fieldLabel(f), k: f.k, n: f.t === 'num' || f.t === 'money', f: tn === 'Employees' && f.k === 'status' ? function (r) { var k = r.status || 'ACTIVE'; return '<span class="pill" style="background:' + (EST_C[k] || '#64748b') + '22;color:' + (EST_C[k] || '#64748b') + ';font-weight:700">' + esc(fmtField(f, k)) + '</span>'; } : function (r) { return fmtField(f, r[f.k]); }, raw: function (r) { return r[f.k]; } }; });
     if (tn === 'Reels') cs.push({ l: t('balance'), k: 'balance', n: 1, f: function (r) { return fmt(r.balance); } });
     return cs;
   }
-  function inGroup(r) { if (!IG || !IG.types) return true; if (IG.types.indexOf(r.type) < 0) return false; if (IG.k === 'FG' && !fgBatch && r.batch) return false; return true; }
+  /* العاملين: فلتر بالحالة (يعمل / إجازة / موقوف / لا يعمل / ترك) + عمود الحالة ملون — الحالة بتتغير من المؤثرات */
+  var EST = tn === 'Employees' ? LS.get('empStatus', 'ACTIVE') : null, EST_C = { ACTIVE: '#16a34a', LEAVE: '#0284c7', SUSPENDED: '#d97706', INACTIVE: '#64748b', LEFT: '#dc2626' };
+  if (tn === 'Employees' && byK.status && listF.indexOf(byK.status) < 0) listF = listF.slice(0, 8).concat([byK.status]);
+  function empTabs() {
+    var tb = $('#empSt'); if (!tb) return; var opts = byK.status.opts, ar = byK.status.optAr || opts, cnt = {}; rows.forEach(function (r) { var k = r.status || 'ACTIVE'; cnt[k] = (cnt[k] || 0) + 1; });
+    tb.innerHTML = ['ALL'].concat(opts).map(function (k, i) { var lb = k === 'ALL' ? tt('الكل', 'All') : (S.lang === 'en' ? ((byK.status.optEn || opts)[i - 1]) : ar[i - 1]); return '<button class="btn sm' + (k === EST ? ' p' : '') + '" data-est="' + k + '" style="' + (k !== 'ALL' && k !== EST ? 'border-color:' + EST_C[k] + ';color:' + EST_C[k] : '') + '">' + esc(lb) + ' <span class="pill" style="margin-inline-start:4px">' + (k === 'ALL' ? rows.length : (cnt[k] || 0)) + '</span></button>'; }).join('');
+    $$('[data-est]', tb).forEach(function (b) { b.onclick = function () { EST = b.dataset.est; LS.set('empStatus', EST); empTabs(); draw(); }; });
+  }
+  function inGroup(r) { if (EST && EST !== 'ALL' && (r.status || 'ACTIVE') !== EST) return false; if (!IG || !IG.types) return true; if (IG.types.indexOf(r.type) < 0) return false; if (IG.k === 'FG' && !fgBatch && r.batch) return false; return true; }
   function tabs() {
     var tb = $('#igTabs'); if (!tb) return;
     tb.innerHTML = ITEM_GROUPS.map(function (g) { var nn = rows.filter(function (r) { return !g.types || (g.types.indexOf(r.type) >= 0 && !(g.k === 'FG' && r.batch)); }).length; return '<button class="btn sm' + (g.k === IG.k ? ' p' : '') + '" data-ig="' + g.k + '">' + esc(S.lang === 'en' ? g.en : g.ar) + ' <span class="pill" style="margin-inline-start:4px">' + nn + '</span></button>'; }).join('');
@@ -10235,7 +10271,7 @@ ROUTES.table = function (c, tn) {
     $$('[data-ac]', m).forEach(function (inp) { var rt = inp.dataset.ac; attachAC(inp, function () { return optList(rt); }); });
   }
   function load(refreshMeta) {
-    api('table.list', { t: tn }).then(function (r) { rows = r; tabs(); draw(); if (refreshMeta) reloadMeta(); }).catch(function (e) { $('#tBody').innerHTML = '<div class="red">' + esc(errText(e)) + '</div>'; });
+    api('table.list', { t: tn }).then(function (r) { rows = r; tabs(); empTabs(); draw(); if (refreshMeta) reloadMeta(); }).catch(function (e) { $('#tBody').innerHTML = '<div class="red">' + esc(errText(e)) + '</div>'; });
   }
   $('#tq').oninput = draw;
   if ($('#igFgBc')) $('#igFgBc').onchange = function () { fgBatch = this.checked; draw(); };
@@ -11102,7 +11138,7 @@ function docEditor(c, R0) {
     var ci = chain.map(function (x) { return x.s; }).indexOf(stt); if (ci < 0 && d.id && !bad) ci = chain.length;   // خلص دورته
     var ap = (R0.approvals || []).filter(function (x) { return x.action; });
     function lastAp(act) { return ap.filter(function (x) { return x.action === act; }).slice(-1)[0]; }
-    function rolesOf(st) { var r = st.role === '@creator' ? dt.creator : st.role === '@approver' ? dt.approver : st.role === '@mgr' ? (dt.mgr || (dt.mod === 'production' ? 'prodMgr' : 'storeMgr')) : st.role; return String(r || '').split(',').map(function (k) { k = k.trim(); return L(S.meta.roles[k] || { ar: k }); }).join(' / '); }
+    function rolesOf(st) { var ow0 = ((S.meta.stageOwners || {})[type] || {})[st.act]; if (ow0 && ((ow0.u || []).length || (ow0.r || []).length)) return (ow0.u || []).concat((ow0.r || []).map(function (k) { return L(S.meta.roles[k] || { ar: k }); })).join(' / '); var r = st.role === '@creator' ? dt.creator : st.role === '@approver' ? dt.approver : st.role === '@mgr' ? (dt.mgr || (dt.mod === 'production' ? 'prodMgr' : 'storeMgr')) : st.role; return String(r || '').split(',').map(function (k) { k = k.trim(); return L(S.meta.roles[k] || { ar: k }); }).join(' / '); }
     function card(no, title, state, who, btnLbl, fn, hint, force) {
       var on = fn && (state === 'cur' || force), bd = state === 'done' ? '#16a34a' : state === 'cur' ? 'var(--pri)' : 'var(--line, #e5e7eb)';
       return '<div class="stc" style="flex:1;min-width:190px;border:1.5px solid ' + bd + ';border-radius:12px;padding:10px 12px;background:var(--card,#fff)">' +
@@ -13285,8 +13321,19 @@ ROUTES.hrhome = function (c) {
     var bars = function (o) { return hBars(Object.keys(o || {}).map(function (k) { return { l: lbl[k] || nameOf('Departments', k) || nameOf('Shifts', k) || k, v: o[k] }; }).sort(function (a, b) { return b.v - a.v; })); };
     var tone = { ok: 'ok', warn: 'warn', bad: 'err' };
     var last = D.months.length ? D.months[D.months.length - 1] : null;
-    c.querySelector('#hhB').innerHTML = '<div class="grid g6" style="margin-bottom:14px">' +
-      hrKpi(tt('عدد الموظفين', 'Headcount'), fmt(D.total), D.planned ? tt('المخطط ', 'Planned ') + fmt(D.planned) : '') +
+    /* حالة الموظفين (من المؤثرات): كروت بالعدد — تدوس على الحالة تفتح العاملين متفلترين عليها */
+    var STL = { ACTIVE: [tt('يعمل', 'Working'), '#16a34a'], LEAVE: [tt('إجازة', 'On leave'), '#0284c7'], SUSPENDED: [tt('موقوف', 'Suspended'), '#d97706'], INACTIVE: [tt('لا يعمل', 'Not working'), '#64748b'], LEFT: [tt('ترك العمل', 'Left'), '#dc2626'] };
+    var ACTL = { HIRE: tt('تعيين', 'Hire'), SUSPEND: tt('إيقاف', 'Suspend'), STOP: tt('لا يعمل', 'Stop'), RESIGN: tt('استقالة', 'Resign'), TERMINATE: tt('إنهاء خدمة', 'Terminate'), RETURN: tt('عودة للعمل', 'Return') };
+    var BS = D.byStatus || {}, allN = Object.keys(BS).reduce(function (s0, k) { return s0 + BS[k]; }, 0);
+    var stHtml = '<div class="card" style="margin-bottom:14px"><h3>' + tt('حالة الموظفين (من المؤثرات)', 'Employee status (from HR actions)') + ' <span class="small muted">' + tt('الإجمالي ', 'Total ') + fmt(allN) + '</span></h3><div style="display:flex;gap:10px;flex-wrap:wrap">' +
+      Object.keys(STL).map(function (k) { return '<a href="#/table/Employees" data-hst="' + k + '" style="flex:1;min-width:130px;text-decoration:none;border:1.5px solid ' + STL[k][1] + ';border-radius:12px;padding:10px 14px;color:inherit"><div class="small" style="color:' + STL[k][1] + ';font-weight:800">' + STL[k][0] + '</div><div style="font-size:26px;font-weight:800">' + fmt(BS[k] || 0) + '</div><div class="small muted">' + (allN ? fmt((BS[k] || 0) / allN * 100, 1) + '%' : '') + '</div></a>'; }).join('') + '</div>';
+    var SD = D.statusByDept || {}, dks = Object.keys(SD).sort(function (a, b) { return nameOf('Departments', a).localeCompare(nameOf('Departments', b)); });
+    if (dks.length) stHtml += '<div style="overflow:auto;margin-top:10px"><table class="t"><thead><tr><th>' + tt('الإدارة', 'Department') + '</th>' + Object.keys(STL).map(function (k) { return '<th style="color:' + STL[k][1] + '">' + STL[k][0] + '</th>'; }).join('') + '<th>' + tt('الإجمالي', 'Total') + '</th></tr></thead><tbody>' +
+      dks.map(function (d) { var r = SD[d], tot = Object.keys(r).reduce(function (s0, k) { return s0 + r[k]; }, 0); return '<tr><td>' + esc(nameOf('Departments', d) || d) + '</td>' + Object.keys(STL).map(function (k) { return '<td class="n">' + (r[k] ? fmt(r[k]) : '') + '</td>'; }).join('') + '<td class="n b">' + fmt(tot) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    if ((D.statusMoves || []).length) stHtml += '<h4 style="margin-top:12px">' + tt('آخر تغييرات الحالة', 'Latest status changes') + '</h4>' + table([{ l: t('date'), k: 'date' }, { l: tt('الموظف', 'Employee'), k: 'name', f: function (x) { return esc(x.emp + ' — ' + x.name); } }, { l: tt('المؤثر', 'Action'), k: 'action', f: function (x) { return esc(ACTL[x.action] || x.action); } }], D.statusMoves);
+    stHtml += '</div>';
+    c.querySelector('#hhB').innerHTML = stHtml + '<div class="grid g6" style="margin-bottom:14px">' +
+      hrKpi(tt('يعمل', 'Working'), fmt(D.working != null ? D.working : D.total), (D.planned ? tt('المخطط ', 'Planned ') + fmt(D.planned) + ' — ' : '') + tt('على القوة ', 'on payroll ') + fmt(D.total)) +
       hrKpi(tt('تكلفة الأجور آخر شهر', 'Last month wage cost'), last ? money(last.cost) : '—', last ? last.period : '', 'k2') +
       hrKpi(tt('نسبة الغياب', 'Absence rate'), fmt(D.absentPct, 1) + '%', tt('من أول السنة', 'year to date'), 'k3') +
       hrKpi(tt('ساعات إضافي', 'Overtime hours'), fmt(D.otHours, 1), tt('من أول السنة', 'year to date')) +
@@ -13301,6 +13348,7 @@ ROUTES.hrhome = function (c) {
       '<div class="card"><h3>' + tt('حسب السن', 'By age') + '</h3>' + bars(D.byAge) + '</div>' +
       '<div class="card"><h3>' + tt('حسب المستوى الوظيفي', 'By level') + '</h3>' + bars(D.byLevel) + '</div>' +
       '<div class="card"><h3>' + tt('حسب النوع', 'By gender') + '</h3>' + bars(D.byGender) + '</div></div>';
+    $$('[data-hst]', c).forEach(function (a0) { a0.onclick = function () { LS.set('empStatus', a0.dataset.hst); }; });
   }).catch(fail);
 };
 
@@ -14543,6 +14591,35 @@ ROUTES.userperms = function (c) {
     draw();
   }).catch(fail);
 };
+/* ---------- مسئولي مراحل الدورة المستندية: لكل نوع مستند ولكل مرحلة (تسجيل / اعتماد / مراجعة / ترحيل ...) تحدد اليوزرات أو الوظايف المسئولة ---------- */
+ROUTES.stageowners = function (c) {
+  var en = S.lang === 'en'; setTitle(en ? 'Document stage owners' : 'مسئولي مراحل الدورة المستندية');
+  api('stageowners.get', {}).then(function (R) {
+    var OW = JSON.parse(JSON.stringify(R.owners || {})), US = R.users || [], RK = Object.keys(S.meta.roles).filter(function (k) { return k !== 'admin'; });
+    function chain(ty) { var dt = S.meta.doctypes[ty], fk = dt.flow === 'STORE' && n((S.meta.settings || {}).STORE_APPROVAL) ? 'STORE2' : dt.flow, fl = S.meta.flows[fk] || [], out = [], cur = 'DRAFT', g = 0; while (g++ < 12) { var st = fl.filter(function (x) { return x.s === cur; })[0]; if (!st || out.some(function (x) { return x.s === st.s; })) break; out.push(st); cur = st.to; } return out; }
+    function defRoles(ty, st) { var dt = S.meta.doctypes[ty], r = st.role === '@creator' ? dt.creator : st.role === '@approver' ? dt.approver : st.role === '@mgr' ? (dt.mgr || (dt.mod === 'production' ? 'prodMgr' : 'storeMgr')) : st.role; return String(r || '').split(',').map(function (k) { k = k.trim(); return L(S.meta.roles[k] || { ar: k }); }).join(' / '); }
+    function cell(ty, act, defTxt) { var o = (OW[ty] || {})[act] || {}, sel = (o.u || []).map(function (u) { var x = US.filter(function (y) { return y.username === u; })[0]; return '👤 ' + esc(x ? (x.name || u) : u); }).concat((o.r || []).map(function (k) { return '👥 ' + esc(L(S.meta.roles[k] || { ar: k })); }));
+      return '<td><button class="btn sm' + (sel.length ? ' p' : '') + '" data-so="' + ty + '|' + act + '" style="text-align:start;white-space:normal;min-width:150px">' + (sel.length ? sel.join('<br>') : '<span class="muted small">' + (en ? 'default: ' : 'الافتراضي: ') + esc(defTxt) + '</span>') + '</button></td>'; }
+    var MODS = ['sales', 'purchasing', 'planning', 'stores', 'production', 'security', 'finance', 'hr', 'maintenance'], cur = LS.get('soMod', 'sales');
+    function draw() {
+      var types = Object.keys(S.meta.doctypes).filter(function (t) { return S.meta.doctypes[t].mod === cur && !S.meta.doctypes[t].hidden; });
+      var h = '<div class="small muted" style="margin-bottom:8px">' + (en ? 'For each document type and stage, choose who is responsible (users and/or jobs). Only they (and the admin) can do that stage. Empty = default by jobs and permissions.' : 'لكل نوع مستند ولكل مرحلة اختار المسئول (يوزرات و/أو وظايف). هما بس (والأدمن) اللي يقدروا يعملوا المرحلة دي، وزرارها هيظهر لهم في كروت المراحل تحت الإذن. لو فاضية: الافتراضي بالوظايف والصلاحيات.') + '</div>';
+      h += '<div class="seg" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">' + MODS.map(function (m) { return '<button class="btn sm' + (m === cur ? ' p' : '') + '" data-som="' + m + '">' + esc(L(S.meta.MODULES[m] || { ar: m })) + '</button>'; }).join('') + '</div>';
+      h += '<div style="overflow:auto"><table class="t"><thead><tr><th>' + (en ? 'Document' : 'المستند') + '</th><th>1 ' + (en ? 'Registration' : 'التسجيل') + '</th><th colspan="5">' + (en ? 'Cycle stages' : 'مراحل الدورة') + '</th></tr></thead><tbody>' +
+        types.map(function (ty) { var ch = chain(ty); return '<tr><td><b>' + esc(docName(ty)) + '</b></td>' + cell(ty, 'save', L(S.meta.roles[S.meta.doctypes[ty].creator] || { ar: S.meta.doctypes[ty].creator })) + ch.map(function (st, i) { return cell(ty, st.act, defRoles(ty, st)).replace('<td>', '<td><div class="small b" style="margin-bottom:3px">' + (i + 2) + ' ' + esc(t(st.act)) + '</div>'); }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+      h += '<div class="toolbar" style="margin-top:10px"><span class="sp"></span><button class="btn p" id="soSave">' + t('save') + '</button></div>';
+      c.innerHTML = '<div class="card">' + h + '</div>';
+      $$('[data-som]', c).forEach(function (b) { b.onclick = function () { cur = b.dataset.som; LS.set('soMod', cur); draw(); }; });
+      $$('[data-so]', c).forEach(function (b) { b.onclick = function () { var pr = b.dataset.so.split('|'), tt0 = pr[0], act = pr[1], o = (OW[tt0] || {})[act] || { u: [], r: [] };
+        modal(docName(tt0) + ' — ' + (act === 'save' ? (en ? 'Registration' : 'التسجيل') : t(act)), '<div class="grid g2"><div><h4>' + (en ? 'Users' : 'اليوزرات') + '</h4>' + US.filter(function (u) { return String(u.roles || '').indexOf('admin') < 0; }).map(function (u) { return '<label class="chk" style="display:block"><input type="checkbox" data-su="' + esc(u.username) + '"' + ((o.u || []).indexOf(u.username) >= 0 ? ' checked' : '') + '> ' + esc(u.name || u.username) + ' <span class="small muted">' + esc(u.username) + '</span></label>'; }).join('') + '</div><div><h4>' + (en ? 'Jobs (everyone with the job)' : 'الوظايف (أي حد عنده الوظيفة)') + '</h4>' + RK.map(function (k) { return '<label class="chk" style="display:block"><input type="checkbox" data-sr="' + k + '"' + ((o.r || []).indexOf(k) >= 0 ? ' checked' : '') + '> ' + esc(L(S.meta.roles[k])) + '</label>'; }).join('') + '</div></div>',
+          [{ t: en ? 'Clear (default)' : 'مسح (الافتراضي)', fn: function () { if (OW[tt0]) delete OW[tt0][act]; draw(); } }, { t: t('cancel') }, { t: en ? 'OK' : 'تمام', cls: 'p', fn: function (bg) { var u = $$('[data-su]', bg).filter(function (x) { return x.checked; }).map(function (x) { return x.dataset.su; }), r = $$('[data-sr]', bg).filter(function (x) { return x.checked; }).map(function (x) { return x.dataset.sr; }); OW[tt0] = OW[tt0] || {}; if (u.length || r.length) OW[tt0][act] = { u: u, r: r }; else delete OW[tt0][act]; draw(); } }], { w: 640 });
+      }; });
+      $('#soSave').onclick = function () { api('stageowners.save', { owners: OW }).then(function (r) { OW = r.owners; S.meta.stageOwners = r.owners; toast(t('saved'), 'ok'); draw(); }).catch(fail); };
+    }
+    draw();
+  }).catch(fail);
+};
+
 </script>
 
 </body>
