@@ -1185,82 +1185,97 @@
     renderNav();
   }
   /* ───── هوية الشركة (لون / خط / شعار) ───── */
-  const FONTS = { "IBM Plex Sans Arabic": "IBM+Plex+Sans+Arabic:wght@200;300;400;500", "Cairo": "Cairo:wght@300;400;500", "Tajawal": "Tajawal:wght@300;400;500", "Noto Kufi Arabic": "Noto+Kufi+Arabic:wght@300;400;500", "Almarai": "Almarai:wght@300;400;700" };
-  const DEFAULT_COLOR = "#1593b8";
+  const FONTS = { "Cairo": "Cairo:wght@400;500;600;700", "IBM Plex Sans Arabic": "IBM+Plex+Sans+Arabic:wght@300;400;500;600", "Tajawal": "Tajawal:wght@300;400;500;700", "Noto Kufi Arabic": "Noto+Kufi+Arabic:wght@300;400;500;600", "Almarai": "Almarai:wght@300;400;700" };
+  const DEFAULT_COLOR = "#29A8E0", DEFAULT_FONT = "Cairo";
   function mix(hex, to, t) {
     const h = hex.replace("#", ""), c = [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16));
     return "#" + c.map((v, i) => Math.round(v + (to[i] - v) * t).toString(16).padStart(2, "0")).join("");
   }
   function applyBranding(b) {
     b = b || {};
-    const r = document.documentElement.style;
+    const r = document.documentElement.style, H = document.documentElement;
     const c = /^#[0-9a-f]{6}$/i.test(b.color || "") ? b.color : DEFAULT_COLOR;
-    r.setProperty("--brand", c); r.setProperty("--brand-ink", mix(c, [0, 0, 0], 0.28));
-    r.setProperty("--brand-soft", mix(c, [255, 255, 255], 0.9)); r.setProperty("--brand-line", mix(c, [255, 255, 255], 0.72));
+    r.setProperty("--brand", c); r.setProperty("--brand-ink", mix(c, [0, 0, 0], 0.25));
+    const dk = (localStorage.getItem("elg_mode") || b.mode) === "dark", base = dk ? [24, 32, 43] : [255, 255, 255];
+    r.setProperty("--brand-soft", mix(c, base, dk ? 0.78 : 0.88)); r.setProperty("--brand-line", mix(c, base, dk ? 0.6 : 0.65));
+    r.setProperty("--sec", /^#[0-9a-f]{6}$/i.test(b.secondary || "") ? b.secondary : "#6B7280");
+    r.setProperty("--r", (b.radius != null ? b.radius : 12) + "px");
+    if (!localStorage.getItem("elg_fs")) r.setProperty("--fs", (b.fsize || 15) + "px");
+    H.dataset.mode = localStorage.getItem("elg_mode") || b.mode || "light";
+    H.dataset.sb = ["light", "brand", "dark"].includes(b.sidebar) ? b.sidebar : "light";
     const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.content = c;
-    const f = FONTS[b.font] ? b.font : "IBM Plex Sans Arabic";
-    if (!document.getElementById("font-" + f.replace(/\W/g, ""))) {
-      const l = document.createElement("link"); l.rel = "stylesheet"; l.id = "font-" + f.replace(/\W/g, "");
-      l.href = "https://fonts.googleapis.com/css2?family=" + FONTS[f] + "&display=swap"; document.head.appendChild(l);
-    }
-    r.setProperty("--font", '"' + f + '"');
+    const f = FONTS[b.font] ? b.font : DEFAULT_FONT;
+    loadFont(f); r.setProperty("--font", '"' + f + '"');
     const bt = $(".sb-brand"); if (!bt) return;
     const name = S.company?.name || "ELG MAX";
+    renderElgFoot(b.elgLogo || null);
+    bt.classList.toggle("big", !!b.logo);
     bt.innerHTML = (b.logo ? `<img class="sb-logo" src="${b.logo}" alt="">` : `<svg viewBox="0 0 64 64" width="28" height="28"><path d="M32 6l22 13v26L32 58 10 45V19z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`) + `<span class="sb-brand-text">${esc(S.company ? name : "ELG MAX")}</span>`;
   }
   const savedBranding = () => S.company?.settings?.branding || {};
 
-  const PALETTE = [["#1593b8", "أزرق مائي"], ["#0b6f8d", "بترولي"], ["#2563eb", "أزرق ملكي"], ["#4f46e5", "نيلي"], ["#7c3aed", "بنفسجي"], ["#b5188b", "فوشيا"], ["#e11d48", "وردي غامق"], ["#dc2626", "أحمر"], ["#ea580c", "برتقالي"], ["#d97706", "عنبري"], ["#65a30d", "أخضر ليموني"], ["#16a34a", "أخضر"], ["#0d9488", "فيروزي"], ["#475569", "رمادي أزرق"], ["#1f2937", "فحمي"], ["#8b5e34", "بني"]];
-  const FONT_NOTE = { "IBM Plex Sans Arabic": "رسمي وهادئ", "Cairo": "عصري وواضح", "Tajawal": "خفيف ومناسب للجداول", "Noto Kufi Arabic": "كوفي هندسي", "Almarai": "مستدير وودود" };
-  const loadFont = f => { const id = "font-" + f.replace(/\W/g, ""); if (!document.getElementById(id)) { const l = document.createElement("link"); l.rel = "stylesheet"; l.id = id; l.href = "https://fonts.googleapis.com/css2?family=" + FONTS[f] + "&display=swap"; document.head.appendChild(l); } };
+  const PRESETS = { sportx: ["#29A8E0", "#6B7280"], elg: ["#0F2A4A", "#C9A227"], emerald: ["#059669", "#334155"], violet: ["#7C3AED", "#64748B"], rose: ["#E11D48", "#475569"], orange: ["#EA580C", "#57534E"], teal: ["#0D9488", "#1E293B"], black: ["#111827", "#6B7280"] };
+  const PRE_NAME = { sportx: "سبورت إكس", elg: "ELG", emerald: "زمردي", violet: "بنفسجي", rose: "وردي", orange: "برتقالي", teal: "تركواز", black: "أسود" };
+  const FONT_NOTE = { "Cairo": "الخط الافتراضي، واضح وعصري", "IBM Plex Sans Arabic": "رسمي وهادئ", "Tajawal": "خفيف ومناسب للجداول", "Noto Kufi Arabic": "كوفي هندسي", "Almarai": "مستدير وودود" };
+  const loadFont = f => { const id = "font-" + f.replace(/\W/g, ""); if (FONTS[f] && !document.getElementById(id)) { const l = document.createElement("link"); l.rel = "stylesheet"; l.id = id; l.href = "https://fonts.googleapis.com/css2?family=" + FONTS[f] + "&display=swap"; document.head.appendChild(l); } };
   function brandingPage() {
     setCrumb("الإعدادات", "بيانات الشركة والهوية");
-    const b = { ...savedBranding() }; let logo = b.logo || null, color = /^#[0-9a-f]{6}$/i.test(b.color || "") ? b.color : DEFAULT_COLOR, font = FONTS[b.font] ? b.font : "IBM Plex Sans Arabic";
+    const b = { ...savedBranding() }; let logo = b.logo || null, sb = b.sidebar || "light", elg = b.elgLogo || null;
+    let T = { preset: b.preset || "sportx", color: /^#[0-9a-f]{6}$/i.test(b.color || "") ? b.color : DEFAULT_COLOR, secondary: b.secondary || "#6B7280", mode: b.mode || "light", radius: b.radius != null ? b.radius : 12, fsize: b.fsize || 15, font: FONTS[b.font] ? b.font : DEFAULT_FONT };
     Object.keys(FONTS).forEach(loadFont);
     $("#view").innerHTML = `<h2>بيانات الشركة والهوية</h2><p class="sub">${esc(S.company?.name || "")}، التغييرات تظهر مباشرة على الشاشة، ولا تُحفظ إلا بزر الحفظ.</p>
       <div class="brand-grid">
         <div class="card brand-col">
-          <h3>اللون الرئيسي</h3>
-          <div class="swatches" id="bSw">${PALETTE.map(c => `<button type="button" class="sw" data-c="${c[0]}" title="${c[1]}" style="background:${c[0]}"></button>`).join("")}</div>
-          <div class="row-actions" style="gap:10px"><label style="flex:none">لون مخصص<input id="bColor" type="color" style="height:42px;width:70px;padding:3px"></label><label style="flex:1">كود اللون<input id="bHex" dir="ltr" maxlength="7" placeholder="#1593b8"></label></div>
+          <h3>الألوان الجاهزة</h3>
+          <div class="pre-sw" id="bPre">${Object.keys(PRESETS).map(k => `<span class="psw" data-k="${k}"><i><b style="background:${PRESETS[k][0]}"></b><b style="background:${PRESETS[k][1]}"></b></i>${PRE_NAME[k]}</span>`).join("")}</div>
+          <div class="brand-4">
+            <label>اللون الأساسي<input id="bColor" type="color" style="height:42px;padding:3px"></label>
+            <label>اللون الثانوي<input id="bSec" type="color" style="height:42px;padding:3px"></label>
+            <label>الوضع<div class="mode-sw" id="bMode"><button type="button" data-m="light">فاتح</button><button type="button" data-m="dark">داكن</button></div></label>
+            <label class="sld">استدارة الزوايا: <b id="rv"></b><input id="bRad" type="range" min="0" max="22"></label>
+          </div>
+          <label class="sld" style="max-width:320px">حجم الخط: <b id="fv"></b><input id="bFs" type="range" min="12" max="19"></label>
           <h3>نمط الخط</h3>
           <div class="fonts" id="bFonts">${Object.keys(FONTS).map(f => `<button type="button" class="fcard" data-f="${f}" style="font-family:'${f}'"><b>${f}</b><span>أهلاً بك في ELG MAX — فاتورة بيع رقم ١٢٣٤ بقيمة ٨٥٠٫٥٠ ج.م</span><small>${FONT_NOTE[f] || ""}</small></button>`).join("")}</div>
-          <h3>الشعار</h3>
-          <label class="drop" id="bDrop"><input id="bLogo" type="file" accept="image/*" hidden><div id="bLogoPrev"></div><span>اضغط لاختيار صورة الشعار (PNG أو JPG)، ويفضّل خلفية شفافة</span></label>
+          <h3>لون القائمة الجانبية</h3>
+          <div class="sb-pick" id="bSb">${[["light", "فاتحة", "var(--card)"], ["brand", "بلون الهوية", "linear-gradient(180deg,var(--brand),var(--brand-ink))"], ["dark", "داكنة", "#14222b"]].map(x => `<button type="button" class="sbp" data-sb="${x[0]}"><i style="background:${x[2]}"></i>${x[1]}</button>`).join("")}</div>
+          <h3>الشعارات</h3>
+          <div class="g2b">
+            <label class="drop" id="bDrop"><input id="bLogo" type="file" accept="image/*" hidden><div id="bLogoPrev"></div><span>شعار الشركة العميلة (PNG أو JPG)</span></label>
+            <label class="drop"><input id="bElg" type="file" accept="image/*" hidden><div id="bElgPrev"></div><span>شعار ELG (يظهر أسفل القائمة)</span></label>
+          </div>
           <div class="row-actions"><button id="bSave" class="btn primary">حفظ</button><button id="bReset" class="btn ghost">رجوع للافتراضي</button><button id="bRmLogo" class="btn ghost">إزالة الشعار</button></div>
-          <div id="bMsg" class="sub" style="margin:0"></div>
         </div>
         <div class="card brand-col"><h3>معاينة</h3>
           <div class="prev"><div class="prev-top"><span class="prev-logo"></span><b>${esc(S.company?.name || "اسم الشركة")}</b></div>
             <div class="prev-body"><div class="kpi" style="min-width:0"><div class="k">مبيعات الشهر</div><div class="v">٨٥٠٬٥٠٠</div></div>
-              <div class="row-actions" style="margin:12px 0"><button class="btn primary" type="button">حفظ</button><button class="btn" type="button">إلغاء</button><span class="tag approved">معتمد</span><span class="tag pending">مسودة</span></div>
+              <div class="row-actions" style="margin:12px 0"><button class="btn primary" type="button">حفظ</button><button class="btn sec" type="button">ثانوي</button><button class="btn" type="button">إلغاء</button><span class="tag approved">معتمد</span><span class="tag pending">مسودة</span></div>
               <table><thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th></tr></thead><tbody><tr><td>صنف تجريبي</td><td>2</td><td>200</td></tr><tr><td>صنف آخر</td><td>5</td><td>75</td></tr></tbody></table></div></div>
         </div>
       </div>`;
-    const cur = () => ({ color, font, ...(logo ? { logo } : {}) });
+    const cur = () => ({ color: T.color, secondary: T.secondary, mode: T.mode, radius: T.radius, fsize: T.fsize, font: T.font, preset: T.preset, sidebar: sb, ...(logo ? { logo } : {}), ...(elg ? { elgLogo: elg } : {}) });
     const sync = () => {
-      applyBranding(cur()); $("#bColor").value = color; $("#bHex").value = color;
-      document.querySelectorAll(".sw").forEach(x => x.classList.toggle("on", x.dataset.c.toLowerCase() === color.toLowerCase()));
-      document.querySelectorAll(".fcard").forEach(x => x.classList.toggle("on", x.dataset.f === font));
-      $("#bLogoPrev").innerHTML = logo ? `<img src="${logo}" style="max-height:64px;max-width:200px">` : "";
+      applyBranding(cur()); $("#bColor").value = T.color; $("#bSec").value = T.secondary; $("#bRad").value = T.radius; $("#rv").textContent = T.radius; $("#bFs").value = T.fsize; $("#fv").textContent = T.fsize;
+      document.querySelectorAll(".psw").forEach(x => x.classList.toggle("on", x.dataset.k === T.preset));
+      document.querySelectorAll("#bMode button").forEach(x => x.classList.toggle("on", x.dataset.m === T.mode));
+      document.querySelectorAll(".fcard").forEach(x => x.classList.toggle("on", x.dataset.f === T.font));
+      document.querySelectorAll(".sbp").forEach(x => x.classList.toggle("on", x.dataset.sb === sb));
+      $("#bLogoPrev").innerHTML = logo ? `<img src="${logo}" style="max-height:64px;max-width:200px">` : ""; $("#bElgPrev").innerHTML = elg ? `<img src="${elg}" style="max-height:40px;max-width:120px">` : "";
       const pl = document.querySelector(".prev-logo"); if (pl) pl.innerHTML = logo ? `<img src="${logo}" style="height:26px">` : `<svg viewBox="0 0 64 64" width="24" height="24"><path d="M32 6l22 13v26L32 58 10 45V19z" fill="none" stroke="currentColor" stroke-width="3"/></svg>`;
+      renderElgFoot(elg);
     };
-    document.querySelectorAll(".sw").forEach(x => (x.onclick = () => { color = x.dataset.c; sync(); }));
-    document.querySelectorAll(".fcard").forEach(x => (x.onclick = () => { font = x.dataset.f; sync(); }));
-    $("#bColor").oninput = e => { color = e.target.value; sync(); };
-    $("#bHex").oninput = e => { let v = e.target.value.trim(); if (v && v[0] !== "#") v = "#" + v; if (/^#[0-9a-f]{6}$/i.test(v)) { color = v; sync(); $("#bHex").value = v; } };
-    $("#bLogo").onchange = e => {
-      const file = e.target.files[0]; if (!file) return;
-      const img = new Image(), url = URL.createObjectURL(file);
-      img.onload = () => {
-        const k = Math.min(1, 240 / Math.max(img.width, img.height)), cv = document.createElement("canvas");
-        cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
-        cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
-        logo = cv.toDataURL("image/png"); URL.revokeObjectURL(url); sync();
-      }; img.src = url;
-    };
+    document.querySelectorAll(".psw").forEach(x => (x.onclick = () => { const k = x.dataset.k; T.preset = k; T.color = PRESETS[k][0]; T.secondary = PRESETS[k][1]; sync(); }));
+    $("#bColor").oninput = e => { T.color = e.target.value; T.preset = ""; sync(); };
+    $("#bSec").oninput = e => { T.secondary = e.target.value; T.preset = ""; sync(); };
+    $("#bRad").oninput = e => { T.radius = +e.target.value; sync(); };
+    $("#bFs").oninput = e => { T.fsize = +e.target.value; sync(); };
+    document.querySelectorAll("#bMode button").forEach(x => (x.onclick = () => { T.mode = x.dataset.m; localStorage.removeItem("elg_mode"); sync(); }));
+    document.querySelectorAll(".fcard").forEach(x => (x.onclick = () => { T.font = x.dataset.f; sync(); }));
+    document.querySelectorAll(".sbp").forEach(x => (x.onclick = () => { sb = x.dataset.sb; sync(); }));
+    const readImg = (inp, set) => { inp.onchange = e => { const file = e.target.files[0]; if (!file) return; const img = new Image(), url = URL.createObjectURL(file); img.onload = () => { const k = Math.min(1, 240 / Math.max(img.width, img.height)), cv = document.createElement("canvas"); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height); set(cv.toDataURL("image/png")); URL.revokeObjectURL(url); sync(); }; img.src = url; }; };
+    readImg($("#bLogo"), v => (logo = v)); readImg($("#bElg"), v => (elg = v));
     $("#bRmLogo").onclick = () => { logo = null; sync(); };
-    $("#bReset").onclick = () => { color = DEFAULT_COLOR; font = "IBM Plex Sans Arabic"; logo = null; sync(); };
+    $("#bReset").onclick = () => { T = { preset: "sportx", color: DEFAULT_COLOR, secondary: "#6B7280", mode: "light", radius: 12, fsize: 15, font: DEFAULT_FONT }; sb = "light"; logo = null; sync(); };
     $("#bSave").onclick = async () => {
       const nb = cur();
       if (!DEMO) {
@@ -1271,6 +1286,11 @@
       toast("تم حفظ الهوية ✓"); applyBranding(nb);
     };
     sync(); renderNav();
+  }
+  function renderElgFoot(src) {
+    const f = $(".sb-foot"); if (!f) return; let w = f.querySelector(".pw-elg");
+    if (!w) { w = document.createElement("div"); w.className = "pw-elg"; f.prepend(w); }
+    w.innerHTML = src ? `<span>Powered by</span><img src="${src}" alt="ELG">` : "";
   }
 
   function renderSwitch() {

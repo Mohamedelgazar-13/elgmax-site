@@ -2,14 +2,14 @@
 (function () {
   "use strict";
   const $ = (s, r = document) => r.querySelector(s);
-  const P = { lang: localStorage.getItem("elg_lang") || "ar", fs: localStorage.getItem("elg_fs") || "md", font: localStorage.getItem("elg_font") || "", dens: localStorage.getItem("elg_dens") || "cozy" };
-  const FONTS = { "IBM Plex Sans Arabic": "IBM+Plex+Sans+Arabic:wght@200;300;400;500", "Cairo": "Cairo:wght@300;400;600", "Tajawal": "Tajawal:wght@300;400;500", "Almarai": "Almarai:wght@300;400;700", "Noto Kufi Arabic": "Noto+Kufi+Arabic:wght@300;400;500", "Inter": "Inter:wght@300;400;500" };
-  const FS = { sm: "13.5px", md: "15px", lg: "17px", xl: "19px" };
+  const P = { lang: localStorage.getItem("elg_lang") || "ar", fs: localStorage.getItem("elg_fs") || "", font: localStorage.getItem("elg_font") || "", dens: localStorage.getItem("elg_dens") || "cozy" };
+  const FONTS = { "Cairo": "Cairo:wght@400;600;700", "IBM Plex Sans Arabic": "IBM+Plex+Sans+Arabic:wght@300;400;500;600", "Cairo": "Cairo:wght@300;400;600", "Tajawal": "Tajawal:wght@300;400;500", "Almarai": "Almarai:wght@300;400;700", "Noto Kufi Arabic": "Noto+Kufi+Arabic:wght@300;400;500", "Inter": "Inter:wght@300;400;500" };
+  const FS = { sm: "13px", md: "15px", lg: "17px", xl: "19px" };
 
   function apply() {
     const h = document.documentElement;
     h.lang = P.lang; h.dir = P.lang === "en" ? "ltr" : "rtl";
-    h.style.setProperty("--fs", FS[P.fs] || FS.md);
+    if (P.fs && FS[P.fs]) h.style.setProperty("--fs", FS[P.fs]);
     h.dataset.dens = P.dens; h.dataset.tile = P.tile;
     if (P.font && FONTS[P.font]) {
       const id = "ufont-" + P.font.replace(/\W/g, "");
@@ -18,7 +18,7 @@
     } else h.style.removeProperty("--ufont");
   }
   P.tile = localStorage.getItem("elg_tile") || "wide";
-  const save = () => { localStorage.setItem("elg_lang", P.lang); localStorage.setItem("elg_fs", P.fs); localStorage.setItem("elg_font", P.font); localStorage.setItem("elg_dens", P.dens); localStorage.setItem("elg_tile", P.tile); };
+  const save = () => { localStorage.setItem("elg_lang", P.lang); P.fs ? localStorage.setItem("elg_fs", P.fs) : localStorage.removeItem("elg_fs"); localStorage.setItem("elg_font", P.font); localStorage.setItem("elg_dens", P.dens); localStorage.setItem("elg_tile", P.tile); };
 
   /* ───── الترجمة (عربي ← إنجليزي) ───── */
   const D = {
@@ -90,8 +90,8 @@
     box = document.createElement("div"); box.id = "dispPanel"; box.className = "disp-panel";
     const seg = (key, opts) => `<div class="seg-row" data-k="${key}">${opts.map(o => `<button data-v="${o[0]}" class="${P[key] === o[0] ? "on" : ""}">${o[1]}</button>`).join("")}</div>`;
     box.innerHTML = `<b>المظهر</b><label>اللغة</label>${seg("lang", [["ar", "عربي"], ["en", "English"]])}
-      <label>حجم الخط</label>${seg("fs", [["sm", "صغير"], ["md", "متوسط"], ["lg", "كبير"], ["xl", "أكبر"]])}
-      <label>نوع الخط</label><select id="dpFont" class="sel"><option value="">الافتراضي</option>${Object.keys(FONTS).map(f => `<option ${P.font === f ? "selected" : ""}>${f}</option>`).join("")}</select>
+      <label>حجم الخط</label>${seg("fs", [["", "تلقائي"], ["sm", "صغير"], ["md", "متوسط"], ["lg", "كبير"], ["xl", "أكبر"]])}
+      <label>نوع الخط</label><select id="dpFont" class="sel"><option value="">الافتراضي (Cairo)</option>${Object.keys(FONTS).map(f => `<option ${P.font === f ? "selected" : ""}>${f}</option>`).join("")}</select>
       <label>شكل بطاقات الشاشات</label>${seg("tile", [["square", "مربعات"], ["round", "دائري"], ["wide", "عريضة"], ["glass", "زجاجي"]])}
       <label>الكثافة</label>${seg("dens", [["cozy", "مريح"], ["compact", "مضغوط"]])}`;
     document.body.appendChild(box);
