@@ -9781,9 +9781,12 @@ ROUTES.mod = function (c, m) {
   var cur = LS.get('modTab-' + m, ''); if (tabs.indexOf(cur) < 0) cur = kinds.indexOf('ops') >= 0 ? 'ops' : tabs[0];
   h += '<div class="seg modtabs" style="margin:4px 0 14px;display:flex;gap:6px;flex-wrap:wrap">' + tabs.map(function (k) { var lb = (KIND_LBL[k] || TL[k])[en ? 1 : 0]; return '<button class="btn' + (k === cur ? ' p' : '') + '" data-mtab="' + k + '" style="font-size:15px;padding:8px 18px">' + esc(lb) + (G[k] ? ' <span class="pill" style="margin-inline-start:6px">' + G[k].length + '</span>' : '') + '</button>'; }).join('') + '</div>';
   function tilesOf(list) { return '<div class="tiles sm sh-' + LS.get('tileShape', 'card') + '">' + list.map(function (it) { return '<a class="tile" href="#/' + it.r + '" style="--tc:' + col + '"><span class="ti">' + icon(routeIcon(it.r), 1.4) + '</span><span class="tn">' + esc(plainLbl(it.l())) + '</span></a>'; }).join('') + '</div>'; }
+  /* مربع «متابعة الدورة المستندية» للإدارة دي — في الكل وفي العمليات */
+  var cycTile = hasCyc ? '<a class="tile" href="#/doccycle/' + m + '" style="--tc:' + col + '"><span class="ti">' + icon('doccycle', 1.4) + '</span><span class="tn">' + (en ? 'Document cycle tracking' : 'متابعة الدورة المستندية') + '</span></a>' : '';
+  function withCyc(html) { return cycTile ? html.replace('<div class="tiles sm sh-' + LS.get('tileShape', 'card') + '">', '$&' + cycTile) : html; }
   if (cur === 'cycle') h += '<div id="modCyc"></div>';
-  else if (cur === 'all') kinds.forEach(function (k) { h += '<div class="tsec">' + esc(KIND_LBL[k][en ? 1 : 0]) + '</div>' + tilesOf(G[k]); });
-  else h += tilesOf(G[cur] || []);
+  else if (cur === 'all') { if (hasCyc) h += '<div class="tsec">' + esc(TL.cycle[en ? 1 : 0]) + '</div><div class="tiles sm sh-' + LS.get('tileShape', 'card') + '">' + cycTile + '</div>'; kinds.forEach(function (k) { h += '<div class="tsec">' + esc(KIND_LBL[k][en ? 1 : 0]) + '</div>' + tilesOf(G[k]); }); }
+  else h += cur === 'ops' ? withCyc(tilesOf(G[cur] || [])) : tilesOf(G[cur] || []);
   if (!tabs.length) h += '<div class="empty">' + (en ? 'No screens' : 'مفيش شاشات') + '</div>';
   c.innerHTML = h; bindShapes(c, function () { ROUTES.mod(c, m); });
   $$('[data-mtab]', c).forEach(function (b) { b.onclick = function () { LS.set('modTab-' + m, b.dataset.mtab); ROUTES.mod(c, m); }; });
