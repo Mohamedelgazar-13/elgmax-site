@@ -2112,8 +2112,8 @@ function buildMenu(){
     /* الشاشات نفسها مستخبية، بتظهر بس وانت بتدور في البحث */
     DKIND.forEach(k=>deptItems(d,k[0]).forEach(m=>{ h+=mi(m,gk,col,'dx'); }));
   });
-  G.forEach((g,gi)=>{ if(!g.n||DEPT_GRPS.indexOf(g.n)>-1) return; const c=closed[g.n]?1:0, col=GRPCOL[gi%GRPCOL.length];
-    h+=`<div class="grp ${c?'closed':''}" style="--gc:${col}" data-g="${gi}" data-n="${esc(g.n)}" title="${esc(g.n)}" onclick="go('grp:${gi}')"><span class="gi">${E3(GRPICON[g.n]||'📁',20)}</span><span class="gt">${esc(g.n)}</span><span class="car" onclick="event.stopPropagation();toggleGrp(this.parentNode)">${c?'+':'−'}</span></div>`;
+  G.forEach((g,gi)=>{ if(!g.n||DEPT_GRPS.indexOf(g.n)>-1) return; const c=closed[g.n]===0?0:1, col=GRPCOL[gi%GRPCOL.length];
+    h+=`<div class="grp ${c?'closed':''}" style="--gc:${col}" data-g="${gi}" data-n="${esc(g.n)}" title="${esc(g.n)}" onclick="go('grp:${gi}')"><span class="gi">${E3(GRPICON[g.n]||'📁',20)}</span><span class="gt">${esc(g.n)}</span><span class="car" onclick="event.stopPropagation();deptTog(this.parentNode)">${c?'+':'−'}</span></div>`;
     g.it.forEach(m=>{ h+=mi(m,gi,col,c?'gh':''); }); });
   h+='</nav><a class="elg-pw" href="https:\/\/elgmax.com" target="_blank" rel="noopener"><img alt="" src="https:\/\/cdn.jsdelivr.net/gh/Mohamedelgazar-13/elgmax-site@main/icon.png"><span>Powered by <b>ELG</b> MAX</span></a><div class="sgrip" title="اسحب لتغيير عرض القائمة"></div>';
   $('#side').innerHTML=h; sideMode(); sideGrip();

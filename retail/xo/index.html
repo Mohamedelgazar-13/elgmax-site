@@ -1427,7 +1427,7 @@ x3Watch([['#menu .ie',20],['#main .hub .tile .ti',46]]);
 
 function markMenu(k) {
   Array.prototype.forEach.call(document.querySelectorAll('#menu a.mi'), function (a) { a.classList.toggle('on', a.getAttribute('data-k') === k); });
-  var a = k && document.querySelector('#menu a.mi[data-k="' + k + '"]'), g = a && a.closest ? a.closest('.mg') : null; if (g) g.classList.add('open');
+  var a = k && document.querySelector('#menu a.mi[data-k="' + k + '"]'), g = a && a.closest ? a.closest('.mg') : null;
 }
 function go(k) { var m = MENU.filter(function (x) { return x[0] === k; })[0]; if (!m) return; document.body.classList.remove('nav'); markMenu(k); try { var r = m[3](); if (r && r.catch) r.catch(err); } catch (e) { err(e); } }
 function buildApp() {

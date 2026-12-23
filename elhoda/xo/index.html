@@ -5236,7 +5236,7 @@ var _loadPageDataV47=loadPageData;
 loadPageData=function(id,force){if(id==="home")setTimeout(loadDash47,0);return _loadPageDataV47(id,force);};
 var _showPageV47=showPage;
 showPage=function(id,el){var r=_showPageV47.apply(this,arguments);if($("s47tiles")&&id!=="s47tiles")$("s47tiles").style.display=id==="s47tiles"?"block":"none";
-  var a=el||document.querySelector('.side .nav[data-page="'+id+'"]');var g=a?grpOf47(a):null;if(g&&!S47.tiles)g.h.classList.add("open");
+  var a=el||document.querySelector('.side .nav[data-page="'+id+'"]');var g=a?grpOf47(a):null;
   if(id==="home")setTimeout(loadDash47,0);return r;};
 (function(){var go=function(){buildSide47();deco47();dashShell47();};if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",go);else go();
   setTimeout(function(){if($("home")&&$("home").style.display!=="none")loadDash47();},2500);})();

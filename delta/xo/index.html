@@ -2406,7 +2406,7 @@ function pageGroup(gk){const G=visibleMenu(),k=G.findIndex(x=>x.g===gk),g=G[k];i
  if(p==='owner'||p==='home'||p.startsWith('grp:'))NAVTOK++;
  if(p==='owner'){if(!canPage('owner')){toast('اللوحة دي لصاحب الشركة','e');return;}ST.page=p;markNav();const m=document.querySelector('nav');if(m)m.classList.remove('open');return pageOwner();}
  if(p==='home'||p.startsWith('grp:')){ST.page=p;markNav();const m=document.querySelector('nav');if(m)m.classList.remove('open');return p==='home'?pageHome():pageGroup(p.slice(4));}
- const r=gx.apply(this,arguments);const g=groupOf(curKey(ST.page||''));if(g&&!OPENG.has(g)){OPENG.add(g);saveOpen();}applyOpen();return r;};
+ const r=gx.apply(this,arguments);applyOpen();return r;};
  // أول ما المستخدم يفتح البرنامج: كل القوائم مقفولة (+)
  const s0=start;start=function(){OPENG=new Set();saveOpen();const r=s0.apply(this,arguments);if(tilesOn())setTimeout(()=>go('home'),0);return r;};})();
 sideMode();
@@ -2766,7 +2766,7 @@ PT.dept='';
   if(d){const c=$('#main .card');if(c&&!$('#main .dchips'))c.insertAdjacentHTML('afterbegin',`<div class="bar"><h2>🔄 متابعة الدورة المستندية — ${esc(d.n)}</h2><button onclick="go('dept:${d.id}')">↩ ${esc(d.n)}</button></div>${dChips9(d,'t')}`);}};})();
 (function(){const gd=go;go=function(p){p=String(p||'');const[a,b,c]=p.split(':');
  if(a==='dept'||a==='flow'){const cur=ST.page;if(!go._back&&cur&&p!==cur){NAVH.push(cur);if(NAVH.length>60)NAVH.shift();}go._back=false;NAVTOK++;ST.page=p;
-  const m=document.querySelector('nav');if(m)m.classList.remove('open');const g='d9_'+b;if(!OPENG.has(g)){OPENG.add(g);saveOpen();}applyOpen();markNav();backBtn();
+  const m=document.querySelector('nav');if(m)m.classList.remove('open');applyOpen();markNav();backBtn();
   if(a==='dept'){PT.dept='';return pageDept9(b,c);}
   PT.dept=b;PT.tab='flow';PT.type='';PT.stage=null;return pagePending();}
  if(p==='pending')PT.dept='';return gd.apply(this,arguments);};})();
