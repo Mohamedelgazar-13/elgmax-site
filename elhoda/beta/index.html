@@ -5550,5 +5550,93 @@ function x3Side47(){document.querySelectorAll('.side .nav').forEach(function(n){
 x3Watch([['.t47 .ti .x3e',46],['.side .x3s',20]]);
 (function(){var st=document.createElement('style');st.textContent=':root{--x3c:var(--acc,#29A8E0)}.t47{transition:transform .15s,box-shadow .15s,border-color .15s}.t47:hover{transform:translateY(-3px);box-shadow:0 12px 28px rgba(16,24,40,.1);border-color:color-mix(in srgb,var(--tc,var(--x3c)) 45%,transparent)}.t47 .ti{width:70px;height:70px;border-radius:20px;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 30% 25%,color-mix(in srgb,var(--tc,var(--x3c)) 30%,#fff),color-mix(in srgb,var(--tc,var(--x3c)) 10%,#fff) 70%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 8px 18px color-mix(in srgb,var(--tc,var(--x3c)) 18%,transparent)}.t47 .ti img.x3{width:46px;height:46px;filter:drop-shadow(0 6px 8px rgba(0,0,0,.22));transition:transform .2s}.t47:hover .t47 .ti img.x3{transform:scale(1.1) rotate(-4deg)}img.x3{display:inline-block;vertical-align:middle;object-fit:contain}.t47 .ti{margin:0 auto 12px}.t47 .ti .x3e{display:inline-flex}.side .x3s{display:inline-flex;align-items:center;justify-content:center;width:22px;flex:none}.side .x3s img.x3{width:20px;height:20px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.25))}';document.head.appendChild(st);})();
 </script>
+<script>
+/* ELG MAX — مسئولي الدورة المستندية (موديول مشترك لكل البرامج)
+   بيحدد مين يسجل ومين يراجع ومين يعتمد ومين يرحّل لكل نوع مستند.
+   القيمة المحفوظة: {"*":{"reg":[],"rev":[],"app":[],"post":[]},"SI":{...}}
+   - صف «*» = كل المستندات (افتراضي)، وصف المستند لو فيه أسماء بيغطي على الافتراضي.
+   - المرحلة الفاضية = أي حد عنده صلاحية الشاشة (زي الأول).
+   - مدير النظام مسموح له دايماً. */
+(function(){
+  var ST=[['reg','التسجيل','📝'],['rev','المراجعة','🔍'],['app','الاعتماد','✅'],['post','الترحيل','📤']];
+  function parse(v){ if(!v) return {}; if(typeof v==='object') return v; try{ var o=JSON.parse(v); return o&&typeof o==='object'?o:{}; }catch(e){ return {}; } }
+  function low(s){ return String(s==null?'':s).trim().toLowerCase(); }
+  function list(map,type,stage){ map=parse(map); var a=(map[type]&&map[type][stage])||[]; if(!a.length) a=(map['*']&&map['*'][stage])||[]; return a; }
+  function allowed(map,type,stage,user,isAdmin){ if(isAdmin) return true; var a=list(map,type,stage); if(!a.length) return true; var u=low(user); return a.some(function(x){ return low(x)===u; }); }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  var CSS='.elst{direction:rtl;font-family:inherit}.elst .elst-note{background:color-mix(in srgb,var(--p,#29A8E0) 8%,transparent);border:1px solid color-mix(in srgb,var(--p,#29A8E0) 30%,transparent);border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:13px;line-height:1.8}'+
+  '.elst table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}.elst th,.elst td{padding:8px;border-bottom:1px solid rgba(127,127,127,.18);vertical-align:top;text-align:right}.elst th{position:sticky;top:0;background:var(--card,#fff);z-index:1;white-space:nowrap}'+
+  '.elst tr.def td{background:color-mix(in srgb,var(--p,#29A8E0) 6%,transparent)}.elst td.tn{font-weight:700;white-space:nowrap}.elst td.tn small{display:block;font-weight:400;opacity:.65}'+
+  '.elst .cell{display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-width:120px}.elst .ch{display:inline-flex;align-items:center;gap:4px;background:var(--p,#29A8E0);color:#fff;border-radius:99px;padding:2px 9px;font-size:12px}.elst .ch b{cursor:pointer;opacity:.8}'+
+  '.elst .any{opacity:.55;font-size:12px}.elst .add{border:1px dashed var(--p,#29A8E0);color:var(--p,#29A8E0);background:none;border-radius:99px;padding:1px 9px;cursor:pointer;font:inherit;font-size:12px}'+
+  '.elst .pop{position:absolute;z-index:9999;background:var(--card,#fff);color:inherit;border:1px solid rgba(127,127,127,.3);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:8px;max-height:280px;overflow:auto;min-width:200px}.elst .pop label{display:flex;gap:8px;align-items:center;padding:5px 6px;border-radius:8px;cursor:pointer}.elst .pop label:hover{background:rgba(127,127,127,.1)}'+
+  '.elst .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0}.elst .bar button{font:inherit;cursor:pointer;border-radius:10px;padding:7px 16px;border:0;background:var(--p,#29A8E0);color:#fff}.elst .bar button.gh{background:none;color:inherit;border:1px solid rgba(127,127,127,.35)}.elst .tw{overflow:auto;max-height:65vh}'+
+  '.elst-lock{font-size:12px;opacity:.75}';
+  function css(){ if(document.getElementById('elst-css')) return; var s=document.createElement('style'); s.id='elst-css'; s.textContent=CSS; document.head.appendChild(s); }
+  /* opts: {types:[[code,name,group]], users:[[username,name]], stages:['reg','rev','app','post'], value, onSave:function(obj){return Promise}, note} */
+  function render(el,opts){
+    css(); var val=parse(opts.value); val=JSON.parse(JSON.stringify(val));
+    var stages=ST.filter(function(s){ return !opts.stages||opts.stages.indexOf(s[0])>-1; });
+    var users=(opts.users||[]).filter(function(u){ return u&&u[0]; });
+    var uname={}; users.forEach(function(u){ uname[low(u[0])]=u[1]||u[0]; });
+    var rows=[['*','كل المستندات','الافتراضي لأي مستند ملهوش صف']].concat(opts.types||[]);
+    function cell(t,s){ var a=(val[t]&&val[t][s])||[];
+      var h=a.map(function(x){ return '<span class="ch">'+esc(uname[low(x)]||x)+'<b data-rm="'+esc(t)+'|'+s+'|'+esc(x)+'" title="شيل">×</b></span>'; }).join('');
+      if(!a.length) h='<span class="any">'+(t==='*'?'أي حد معاه صلاحية الشاشة':'زي «كل المستندات»')+'</span>';
+      return '<div class="cell">'+h+'<button class="add" data-add="'+esc(t)+'|'+s+'">＋</button></div>'; }
+    function draw(){
+      el.innerHTML='<div class="elst"><div class="elst-note">'+(opts.note||'')+'اختار لكل مستند مين يقدر يعمل كل مرحلة. المرحلة الفاضية يقدر يعملها أي حد معاه صلاحية الشاشة. صف «كل المستندات» بيتطبق على أي مستند ملهوش أسماء في صفه. مدير النظام يقدر يعمل كل المراحل.</div>'+
+        '<div class="tw"><table><thead><tr><th>المستند</th>'+stages.map(function(s){ return '<th>'+s[2]+' '+s[1]+'</th>'; }).join('')+'</tr></thead><tbody>'+
+        rows.map(function(r){ return '<tr class="'+(r[0]==='*'?'def':'')+'"><td class="tn">'+esc(r[1])+(r[2]?'<small>'+esc(r[2])+'</small>':'')+'</td>'+stages.map(function(s){ return '<td>'+cell(r[0],s[0])+'</td>'; }).join('')+'</tr>'; }).join('')+
+        '</tbody></table></div><div class="bar"><button data-sv>💾 حفظ المسئولين</button><button class="gh" data-clr>مسح الكل</button><span class="elst-msg"></span></div></div>';
+    }
+    function closePop(){ var p=document.querySelector('.elst .pop'); if(p) p.remove(); }
+    el.onclick=function(e){
+      var b=e.target.closest('[data-rm]'); if(b){ var q=b.getAttribute('data-rm').split('|'); var t=q[0],s=q[1],x=q.slice(2).join('|'); if(val[t]&&val[t][s]) val[t][s]=val[t][s].filter(function(y){ return y!==x; }); draw(); return; }
+      b=e.target.closest('[data-add]'); if(b){ e.stopPropagation(); closePop(); var k=b.getAttribute('data-add').split('|'), t2=k[0], s2=k[1]; var cur=(val[t2]&&val[t2][s2])||[];
+        var p=document.createElement('div'); p.className='pop';
+        p.innerHTML=users.length?users.map(function(u){ return '<label><input type="checkbox" value="'+esc(u[0])+'" '+(cur.some(function(c){ return low(c)===low(u[0]); })?'checked':'')+'> '+esc(u[1]||u[0])+(u[1]&&u[1]!==u[0]?' <small style="opacity:.6">('+esc(u[0])+')</small>':'')+'</label>'; }).join(''):'<div class="any">مفيش مستخدمين</div>';
+        el.querySelector('.elst').appendChild(p); var r=b.getBoundingClientRect(), r0=el.querySelector('.elst').getBoundingClientRect();
+        p.style.top=(r.bottom-r0.top+4)+'px'; p.style.right=Math.max(0,r0.right-r.right)+'px';
+        if(getComputedStyle(el.querySelector('.elst')).position==='static') el.querySelector('.elst').style.position='relative';
+        p.onclick=function(ev){ ev.stopPropagation(); };
+        p.onchange=function(){ var sel=[].slice.call(p.querySelectorAll('input:checked')).map(function(i){ return i.value; }); val[t2]=val[t2]||{}; val[t2][s2]=sel; var td=b.closest('td'); td.innerHTML=cell(t2,s2); };
+        return; }
+      if(e.target.closest('[data-clr]')){ if(confirm('مسح كل المسئولين؟ كل المراحل هترجع لأي حد معاه صلاحية الشاشة.')){ val={}; draw(); } return; }
+      if(e.target.closest('[data-sv]')){ var clean={}; Object.keys(val).forEach(function(t){ var o={}; stages.forEach(function(s){ var a=(val[t]&&val[t][s[0]])||[]; if(a.length) o[s[0]]=a; }); if(Object.keys(o).length) clean[t]=o; });
+        var m=el.querySelector('.elst-msg'); m.textContent='جاري الحفظ…';
+        Promise.resolve(opts.onSave(clean)).then(function(){ m.textContent='✔ اتحفظ'; }).catch(function(err){ m.textContent='⚠ '+(err&&err.message?err.message:err); }); return; }
+      closePop();
+    };
+    if(!window.__elstDoc){ window.__elstDoc=1; document.addEventListener("click",closePop); }
+    draw();
+  }
+  function lockNote(map,type,stage){ var a=list(map,type,stage); return a.length?'المسئول: '+a.join('، '):''; }
+  window.ElgStages={STAGES:ST,parse:parse,list:list,allowed:allowed,render:render,lockNote:lockNote};
+})();
+
+/* مسئولي الدورة المستندية (V60): مين يسجل/يعتمد/يصرف — الزراير بتتقفل لغير المسئول */
+var STAGE_OW60=null, STAGE_ME60='';
+(function(){
+  var MAP={create:'reg',edit:'reg',approve:'app'}, PG={sales:1,purchases:1,issues:1};
+  var c0=can; can=function(page,action){ var r=c0(page,action); if(!r||!STAGE_OW60||!PG[page])return r; var st=page==='issues'?(action==='edit'||action==='approve'?'post':''):MAP[action]; if(!st)return r;
+    return ElgStages.allowed(STAGE_OW60,page==='issues'?'sales':page,st,STAGE_ME60,String(USER_CTX.user.role)==='Admin'); };
+  var a0=applyPermissions; applyPermissions=function(){ var r=a0.apply(this,arguments); try{ if(USER_CTX.authorized) api_('myStageOwnersV60',null,function(o){ STAGE_OW60=o&&o.owners||{}; STAGE_ME60=o&&o.me||''; },function(){}); }catch(e){} return r; };
+  var r0=renderUsers; renderUsers=function(){ var r=r0.apply(this,arguments); try{ stageCard60(); }catch(e){ console.error(e); } return r; };
+})();
+function stageCard60(){
+  if(String(USER_CTX.user.role)!=='Admin')return;
+  var host=document.getElementById('stOw60');
+  if(!host){ var pg=document.getElementById('users'); if(!pg)return; host=document.createElement('div'); host.className='card'; host.id='stOw60wrap'; host.innerHTML='<h3 style="margin-top:0">👥 مسئولي الدورة المستندية</h3><div id="stOw60">جاري التحميل…</div>'; pg.appendChild(host); host=document.getElementById('stOw60'); }
+  api_('getStageOwnersV60',null,function(R){
+    ElgStages.render(host,{ stages:['reg','app','post'],
+      types:[['sales','فواتير البيع','الصرف = تأكيد صرف البضاعة من المخزن'],['purchases','فواتير الشراء','']],
+      users:(R.users||[]).filter(function(u){return String(u.role)!=='Admin';}).map(function(u){return [u.id,u.name||u.id];}),
+      value:R.owners,
+      note:'في البرنامج ده الاعتماد بيرحّل الفاتورة، ومرحلة «الترحيل» هنا معناها تأكيد الصرف المخزني لفواتير البيع. ',
+      onSave:function(o){ return new Promise(function(ok,bad){ api_('saveStageOwnersV60',JSON.stringify(o),function(){ STAGE_OW60=o; ok(); },function(e){ bad(e&&e.message?e.message:e); }); }); } });
+  },function(e){ host.textContent='تعذر التحميل: '+(e&&e.message?e.message:e); });
+}
+</script>
 </body>
 </html>

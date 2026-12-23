@@ -2827,6 +2827,99 @@ function x3Scan(rules){rules.forEach(function(r){document.querySelectorAll(r[0])
 function x3Watch(rules){var pend=false,run=function(){pend=false;try{x3Scan(rules);}catch(e){}};var mo=new MutationObserver(function(){if(!pend){pend=true;(window.requestAnimationFrame||setTimeout)(run);}});mo.observe(document.documentElement,{childList:true,subtree:true});run();}
 x3Watch([['#nav .ie',20],['#nav .ni',20],['.tile .ti',46]]);
 (function(){var st=document.createElement('style');st.textContent=':root{--x3c:var(--p)}.tile{transition:transform .15s,box-shadow .15s,border-color .15s}.tile:hover{transform:translateY(-3px);box-shadow:0 12px 28px rgba(16,24,40,.1);border-color:color-mix(in srgb,var(--tc,var(--x3c)) 45%,transparent)}.tile .ti{width:70px;height:70px;border-radius:20px;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 30% 25%,color-mix(in srgb,var(--tc,var(--x3c)) 30%,#fff),color-mix(in srgb,var(--tc,var(--x3c)) 10%,#fff) 70%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 8px 18px color-mix(in srgb,var(--tc,var(--x3c)) 18%,transparent)}.tile .ti img.x3{width:46px;height:46px;filter:drop-shadow(0 6px 8px rgba(0,0,0,.22));transition:transform .2s}.tile:hover .tile .ti img.x3{transform:scale(1.1) rotate(-4deg)}img.x3{display:inline-block;vertical-align:middle;object-fit:contain}#nav img.x3{width:20px;height:20px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.18))}';document.head.appendChild(st);})();
+/* ELG MAX — مسئولي الدورة المستندية (موديول مشترك لكل البرامج)
+   بيحدد مين يسجل ومين يراجع ومين يعتمد ومين يرحّل لكل نوع مستند.
+   القيمة المحفوظة: {"*":{"reg":[],"rev":[],"app":[],"post":[]},"SI":{...}}
+   - صف «*» = كل المستندات (افتراضي)، وصف المستند لو فيه أسماء بيغطي على الافتراضي.
+   - المرحلة الفاضية = أي حد عنده صلاحية الشاشة (زي الأول).
+   - مدير النظام مسموح له دايماً. */
+(function(){
+  var ST=[['reg','التسجيل','📝'],['rev','المراجعة','🔍'],['app','الاعتماد','✅'],['post','الترحيل','📤']];
+  function parse(v){ if(!v) return {}; if(typeof v==='object') return v; try{ var o=JSON.parse(v); return o&&typeof o==='object'?o:{}; }catch(e){ return {}; } }
+  function low(s){ return String(s==null?'':s).trim().toLowerCase(); }
+  function list(map,type,stage){ map=parse(map); var a=(map[type]&&map[type][stage])||[]; if(!a.length) a=(map['*']&&map['*'][stage])||[]; return a; }
+  function allowed(map,type,stage,user,isAdmin){ if(isAdmin) return true; var a=list(map,type,stage); if(!a.length) return true; var u=low(user); return a.some(function(x){ return low(x)===u; }); }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  var CSS='.elst{direction:rtl;font-family:inherit}.elst .elst-note{background:color-mix(in srgb,var(--p,#29A8E0) 8%,transparent);border:1px solid color-mix(in srgb,var(--p,#29A8E0) 30%,transparent);border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:13px;line-height:1.8}'+
+  '.elst table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}.elst th,.elst td{padding:8px;border-bottom:1px solid rgba(127,127,127,.18);vertical-align:top;text-align:right}.elst th{position:sticky;top:0;background:var(--card,#fff);z-index:1;white-space:nowrap}'+
+  '.elst tr.def td{background:color-mix(in srgb,var(--p,#29A8E0) 6%,transparent)}.elst td.tn{font-weight:700;white-space:nowrap}.elst td.tn small{display:block;font-weight:400;opacity:.65}'+
+  '.elst .cell{display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-width:120px}.elst .ch{display:inline-flex;align-items:center;gap:4px;background:var(--p,#29A8E0);color:#fff;border-radius:99px;padding:2px 9px;font-size:12px}.elst .ch b{cursor:pointer;opacity:.8}'+
+  '.elst .any{opacity:.55;font-size:12px}.elst .add{border:1px dashed var(--p,#29A8E0);color:var(--p,#29A8E0);background:none;border-radius:99px;padding:1px 9px;cursor:pointer;font:inherit;font-size:12px}'+
+  '.elst .pop{position:absolute;z-index:9999;background:var(--card,#fff);color:inherit;border:1px solid rgba(127,127,127,.3);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:8px;max-height:280px;overflow:auto;min-width:200px}.elst .pop label{display:flex;gap:8px;align-items:center;padding:5px 6px;border-radius:8px;cursor:pointer}.elst .pop label:hover{background:rgba(127,127,127,.1)}'+
+  '.elst .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0}.elst .bar button{font:inherit;cursor:pointer;border-radius:10px;padding:7px 16px;border:0;background:var(--p,#29A8E0);color:#fff}.elst .bar button.gh{background:none;color:inherit;border:1px solid rgba(127,127,127,.35)}.elst .tw{overflow:auto;max-height:65vh}'+
+  '.elst-lock{font-size:12px;opacity:.75}';
+  function css(){ if(document.getElementById('elst-css')) return; var s=document.createElement('style'); s.id='elst-css'; s.textContent=CSS; document.head.appendChild(s); }
+  /* opts: {types:[[code,name,group]], users:[[username,name]], stages:['reg','rev','app','post'], value, onSave:function(obj){return Promise}, note} */
+  function render(el,opts){
+    css(); var val=parse(opts.value); val=JSON.parse(JSON.stringify(val));
+    var stages=ST.filter(function(s){ return !opts.stages||opts.stages.indexOf(s[0])>-1; });
+    var users=(opts.users||[]).filter(function(u){ return u&&u[0]; });
+    var uname={}; users.forEach(function(u){ uname[low(u[0])]=u[1]||u[0]; });
+    var rows=[['*','كل المستندات','الافتراضي لأي مستند ملهوش صف']].concat(opts.types||[]);
+    function cell(t,s){ var a=(val[t]&&val[t][s])||[];
+      var h=a.map(function(x){ return '<span class="ch">'+esc(uname[low(x)]||x)+'<b data-rm="'+esc(t)+'|'+s+'|'+esc(x)+'" title="شيل">×</b></span>'; }).join('');
+      if(!a.length) h='<span class="any">'+(t==='*'?'أي حد معاه صلاحية الشاشة':'زي «كل المستندات»')+'</span>';
+      return '<div class="cell">'+h+'<button class="add" data-add="'+esc(t)+'|'+s+'">＋</button></div>'; }
+    function draw(){
+      el.innerHTML='<div class="elst"><div class="elst-note">'+(opts.note||'')+'اختار لكل مستند مين يقدر يعمل كل مرحلة. المرحلة الفاضية يقدر يعملها أي حد معاه صلاحية الشاشة. صف «كل المستندات» بيتطبق على أي مستند ملهوش أسماء في صفه. مدير النظام يقدر يعمل كل المراحل.</div>'+
+        '<div class="tw"><table><thead><tr><th>المستند</th>'+stages.map(function(s){ return '<th>'+s[2]+' '+s[1]+'</th>'; }).join('')+'</tr></thead><tbody>'+
+        rows.map(function(r){ return '<tr class="'+(r[0]==='*'?'def':'')+'"><td class="tn">'+esc(r[1])+(r[2]?'<small>'+esc(r[2])+'</small>':'')+'</td>'+stages.map(function(s){ return '<td>'+cell(r[0],s[0])+'</td>'; }).join('')+'</tr>'; }).join('')+
+        '</tbody></table></div><div class="bar"><button data-sv>💾 حفظ المسئولين</button><button class="gh" data-clr>مسح الكل</button><span class="elst-msg"></span></div></div>';
+    }
+    function closePop(){ var p=document.querySelector('.elst .pop'); if(p) p.remove(); }
+    el.onclick=function(e){
+      var b=e.target.closest('[data-rm]'); if(b){ var q=b.getAttribute('data-rm').split('|'); var t=q[0],s=q[1],x=q.slice(2).join('|'); if(val[t]&&val[t][s]) val[t][s]=val[t][s].filter(function(y){ return y!==x; }); draw(); return; }
+      b=e.target.closest('[data-add]'); if(b){ e.stopPropagation(); closePop(); var k=b.getAttribute('data-add').split('|'), t2=k[0], s2=k[1]; var cur=(val[t2]&&val[t2][s2])||[];
+        var p=document.createElement('div'); p.className='pop';
+        p.innerHTML=users.length?users.map(function(u){ return '<label><input type="checkbox" value="'+esc(u[0])+'" '+(cur.some(function(c){ return low(c)===low(u[0]); })?'checked':'')+'> '+esc(u[1]||u[0])+(u[1]&&u[1]!==u[0]?' <small style="opacity:.6">('+esc(u[0])+')</small>':'')+'</label>'; }).join(''):'<div class="any">مفيش مستخدمين</div>';
+        el.querySelector('.elst').appendChild(p); var r=b.getBoundingClientRect(), r0=el.querySelector('.elst').getBoundingClientRect();
+        p.style.top=(r.bottom-r0.top+4)+'px'; p.style.right=Math.max(0,r0.right-r.right)+'px';
+        if(getComputedStyle(el.querySelector('.elst')).position==='static') el.querySelector('.elst').style.position='relative';
+        p.onclick=function(ev){ ev.stopPropagation(); };
+        p.onchange=function(){ var sel=[].slice.call(p.querySelectorAll('input:checked')).map(function(i){ return i.value; }); val[t2]=val[t2]||{}; val[t2][s2]=sel; var td=b.closest('td'); td.innerHTML=cell(t2,s2); };
+        return; }
+      if(e.target.closest('[data-clr]')){ if(confirm('مسح كل المسئولين؟ كل المراحل هترجع لأي حد معاه صلاحية الشاشة.')){ val={}; draw(); } return; }
+      if(e.target.closest('[data-sv]')){ var clean={}; Object.keys(val).forEach(function(t){ var o={}; stages.forEach(function(s){ var a=(val[t]&&val[t][s[0]])||[]; if(a.length) o[s[0]]=a; }); if(Object.keys(o).length) clean[t]=o; });
+        var m=el.querySelector('.elst-msg'); m.textContent='جاري الحفظ…';
+        Promise.resolve(opts.onSave(clean)).then(function(){ m.textContent='✔ اتحفظ'; }).catch(function(err){ m.textContent='⚠ '+(err&&err.message?err.message:err); }); return; }
+      closePop();
+    };
+    if(!window.__elstDoc){ window.__elstDoc=1; document.addEventListener("click",closePop); }
+    draw();
+  }
+  function lockNote(map,type,stage){ var a=list(map,type,stage); return a.length?'المسئول: '+a.join('، '):''; }
+  window.ElgStages={STAGES:ST,parse:parse,list:list,allowed:allowed,render:render,lockNote:lockNote};
+})();
+
+/* ============ مسئولي الدورة المستندية (مين يسجل/يراجع/يعتمد لكل مستند) ============ */
+Object.assign(I18N.ar,{stageowners:'مسئولي الدورة المستندية'});Object.assign(I18N.en,{stageowners:'Document stage owners'});
+ADMIN_P.push('stageowners');
+(function(){const sys=MENU.find(x=>x.g==='g_sys');if(sys&&!sys.it.some(i=>i[0]==='stageowners'))sys.it.splice(1,0,['stageowners','users']);
+ try{PICON.stageowners='👥';}catch(e){}
+ const go0=go;go=function(p){if(p==='stageowners'){if(!isAdmin())return go0('dash');ST.page=p;try{markNav();}catch(e){}document.querySelector('nav').classList.remove('open');return pageStageOwners();}return go0.apply(this,arguments);};})();
+const STK9=['reg','rev','app','post'];
+function stageMine9(type,i){return ElgStages.allowed(ST.B.settings.stageOwners,type,STK9[i],ST.B.user.username,isAdmin());}
+function stageWho9(type,i){return ElgStages.list(ST.B.settings.stageOwners,type,STK9[i]).join('، ');}
+async function pageStageOwners(){
+  const us=await call('users');
+  $('#main').innerHTML=`<div class="card"><div class="bar"><h2>👥 ${t('stageowners')}</h2></div><div id="stOw"></div></div>`;
+  const DTp=ST.B.docTypes;
+  ElgStages.render($('#stOw'),{
+    stages:['reg','rev','app'],
+    types:Object.keys(DTp).filter(k=>!DTp[k].auto).map(k=>[k,DTp[k].ar||k,isNote(k)?'إذن مخزني: التسجيل = الحفظ والإرسال':(DTp[k].priced?'المراجعة = مطابقة وتسعير':'')]),
+    users:us.filter(u=>String(u.active)!=='false'&&u.active!==false).map(u=>[u.username,u.name||u.username]),
+    value:ST.B.settings.stageOwners,
+    note:'في البرنامج ده الاعتماد بيرحّل المستند على طول، فمسئول الاعتماد هو نفسه مسئول الترحيل. ',
+    onSave:async o=>{const S=await call('saveSettings',{stageOwners:JSON.stringify(o)});ST.B.settings=Object.assign(ST.B.settings,S||{stageOwners:JSON.stringify(o)});toast(t('saved'),'o');}
+  });
+}
+(function(){const ss0=stageStrip9;stageStrip9=function(){const d=D.doc;const h=ss0.apply(this,arguments);if(!h||!d||!d.type)return h;
+  const box=document.createElement('div');box.innerHTML=h;const cards=box.querySelectorAll('.sg');
+  [0,1,2].forEach(i=>{const c=cards[i];if(!c||c.classList.contains('done')||stageMine9(d.type,i))return;
+    const b=c.querySelector('button');if(b){b.disabled=true;b.removeAttribute('onclick');b.className='';}
+    c.classList.remove('ready');c.classList.add('locked');let n=c.querySelector('.nt');if(!n){n=document.createElement('div');n.className='nt';c.insertBefore(n,b||null);}n.textContent='المسئول: '+stageWho9(d.type,i);});
+  const bk=box.querySelector('.stg9x button.err');if(bk&&!stageMine9(d.type,1)&&!stageMine9(d.type,2))bk.parentNode.removeChild(bk);
+  return box.innerHTML;};})();
 </script>
 </body>
 </html>
