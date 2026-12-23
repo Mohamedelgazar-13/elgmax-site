@@ -9655,8 +9655,8 @@ function docLevel(type) {
   return best;
 }
 /* كل إدارة 3 أجزاء: ➕ الإضافات (البيانات الأساسية) · ⚙️ العمليات · 📊 التقارير — الشاشة بتتصنف تلقائي (القائمة الجانبية وصفحة الإدارة) */
-var KIND_ADD = ['boxstyles', 'printforms', 'appearance', 'menuorder', 'userperms', 'screenperms', 'datatools', 'toncosts'];
-var KIND_OPS = ['treasury', 'cheques', 'bankrec', 'opening', 'stockimport', 'batches', 'runs', 'floor', 'prodboard', 'sfg', 'gate', 'attendance', 'payroll', 'hractions', 'incentives', 'pricing', 'soprint', 'doccycle'];
+var KIND_ADD = ['boxstyles', 'printforms', 'appearance', 'menuorder', 'userperms', 'screenperms', 'datatools', 'toncosts', 'hrpack', 'orgchart'];
+var KIND_OPS = ['treasury', 'cheques', 'bankrec', 'opening', 'stockimport', 'batches', 'runs', 'floor', 'prodboard', 'sfg', 'gate', 'attendance', 'payroll', 'hractions', 'incentives', 'pricing', 'soprint', 'doccycle', 'hrdocs', 'hrimport', 'fingerprint', 'penalties', 'roster', 'payslip', 'evals'];
 function itemKind(it) {
   if (/^table\//.test(it.r)) return 'add';
   if (/^(docs|store)\//.test(it.r) || /^doc\//.test(it.r)) return 'ops';
