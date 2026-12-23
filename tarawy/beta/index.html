@@ -470,7 +470,27 @@ body.side-mini #side .elg-sb .elg-sb-c img{max-width:52px}body.side-mini #side .
 .paysec{margin-top:10px;padding:10px;border:1px solid var(--bd);border-radius:12px;background:var(--soft)}
 .paysec>b{font-size:13px}.pquick{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}.pquick .chip{cursor:pointer;font-size:12px}
 .prow{display:grid;grid-template-columns:1fr 110px 32px;gap:6px;margin-top:6px}.prow select,.prow input{padding:6px 8px}
+</style><style>
+/* ===== XOXO: أقسام + متابعة الدورة المستندية + مراحل المستند ===== */
+#side a.mi.dx{display:none}#side a.mi.dx.qshow{display:flex}
+h3.dsec{margin:18px 0 10px;font-weight:600;font-size:15px;color:var(--tx)}
+.dchips{margin:0 0 6px}
+.stages{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0 8px}
+@media(max-width:820px){.stages{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stage{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;min-height:120px}
+.stage .sh{display:flex;align-items:center;gap:8px;font-weight:700}
+.stage .sh i{font-style:normal;width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;background:var(--bd);color:var(--tx);flex:none}
+.stage.done{background:color-mix(in srgb,var(--p) 9%,var(--card));border-color:color-mix(in srgb,var(--p) 35%,var(--bd))}
+.stage.done .sh i{background:var(--p);color:#fff}
+.stage.ready{border:2px solid var(--p);box-shadow:0 6px 18px color-mix(in srgb,var(--p) 14%,transparent)}
+.stage.locked{opacity:.6}
+.stage .by{font-size:12.5px;font-weight:600}.stage .by small{display:block;color:var(--mut);font-size:11.5px;font-weight:400;direction:ltr;text-align:right}
+.stage .nt{font-size:11.5px;color:var(--mut)}
+.stage .btn{margin-top:auto;justify-content:center;width:100%}
+.flowx{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 10px}
+.stp4{display:inline-flex;gap:3px;vertical-align:middle}.stp4 b{width:18px;height:7px;border-radius:4px;background:var(--bd)}.stp4 b.on{background:var(--p)}.stp4 b.cur{background:var(--a,#f59e0b)}
 </style>
+
 </head>
 <body>
 <div id="login">
@@ -681,7 +701,7 @@ function tblToXlsx(id,name){ const t=document.getElementById(id); if(!t) return;
 
 /* ============================ ثوابت ============================ */
 const DT={SI:{n:'فاتورة مبيعات',m:'sales',party:'customer',inv:1,pay:1,price:1,disc:1},SR:{n:'مرتجع مبيعات',m:'sales',party:'customer',inv:1,pay:1,price:1,disc:1},PI:{n:'فاتورة مشتريات',m:'purchases',party:'supplier',inv:1,pay:1,price:1,disc:1},PR:{n:'مرتجع مشتريات',m:'purchases',party:'supplier',inv:1,pay:1,price:1,disc:1},TR:{n:'تحويل مخزني',m:'inventory',inv:1},OS:{n:'رصيد أول المدة',m:'inventory',inv:1,price:1},ADJ:{n:'تسوية مخزون (جرد)',m:'inventory',inv:1,price:1},RV:{n:'سند قبض',m:'treasury',pay:1,vch:1},PV:{n:'سند صرف',m:'treasury',pay:1,vch:1},JV:{n:'قيد يومية',m:'journal',jv:1},WR:{n:'إذن استلام مخزني',m:'inventory'},WI:{n:'إذن صرف مخزني',m:'inventory'}};
-const ST={draft:['مسودة','gray'],approved:['معتمد','blue'],posted:['مرحّل','green'],pending:['بانتظار التنفيذ','orange'],done:['تم التنفيذ','green'],open:['مفتوحة','orange'],progress:['جاري الحل','blue'],closed:['مغلقة','green'],planned:['مخططة','gray'],active:['جارية','blue']};
+const ST={draft:['مسودة','gray'],reviewed:['تمت المراجعة','orange'],approved:['معتمد','blue'],posted:['مرحّل','green'],pending:['بانتظار التنفيذ','orange'],done:['تم التنفيذ','green'],open:['مفتوحة','orange'],progress:['جاري الحل','blue'],closed:['مغلقة','green'],planned:['مخططة','gray'],active:['جارية','blue']};
 const CH={branch:'فرع',pos:'كاشير',mobile:'بيع بالموبايل',online:'أون لاين',whatsapp:'واتساب',facebook:'فيسبوك'};
 const SRC='branch=فرع,online=أون لاين,mobile=موبايل,pos=كاشير,facebook=فيسبوك,whatsapp=واتساب,instagram=إنستجرام,tiktok=تيك توك,import=استيراد';
 const MODS={dashboard:'لوحة التحكم',pos:'الكاشير والبيع بالموبايل',sales:'المبيعات ومرتجعاتها',purchases:'المشتريات ومرتجعاتها',inventory:'المخازن',treasury:'الخزينة',journal:'القيود وكشوف الحساب',accounts:'شجرة الحسابات',items:'الأصناف والأسعار والصور',suppliers:'الموردين',customers:'العملاء',setup:'الفروع والمخازن ومراكز التكلفة',finance:'القوائم المالية والموازنة',reports:'التحليلات',hr:'الموارد البشرية',marketing:'التسويق',service:'خدمة العملاء',import:'استيراد البيانات',targets:'التارجت (شركة / فرع / بائع)',users:'المستخدمون',settings:'الإعدادات والمظهر'};
@@ -696,7 +716,7 @@ const MENU=[
  ['_','المخزون'],
  ['أرصدة المخزون وحد الطلب','🏬','stock','inventory'],['كارت الصنف','🗂️','itemcard','inventory'],['التحويلات المخزنية','🔁','docs:TR','inventory'],['أذون الاستلام والصرف','📋','whdocs','inventory'],['رصيد أول المدة','🧮','docs:OS','inventory'],['تسويات الجرد','⚖️','docs:ADJ','inventory'],
  ['_','الخزينة والحسابات'],
- ['سندات القبض','💵','docs:RV','treasury'],['سندات الصرف والمصروفات','💸','docs:PV','treasury'],['أرصدة الخزائن','🏦','treas','treasury'],['قيود اليومية','📒','docs:JV','journal'],['كشف حساب','📄','ledger','journal'],['أرصدة العملاء والموردين','📑','parties','journal'],['الاعتماد والترحيل','✅','approvals','dashboard'],
+ ['سندات القبض','💵','docs:RV','treasury'],['سندات الصرف والمصروفات','💸','docs:PV','treasury'],['أرصدة الخزائن','🏦','treas','treasury'],['قيود اليومية','📒','docs:JV','journal'],['كشف حساب','📄','ledger','journal'],['أرصدة العملاء والموردين','📑','parties','journal'],['متابعة الدورة المستندية','🔄','approvals','dashboard'],
  ['_','التقارير المالية'],
  ['قائمة الدخل','📈','is','finance'],['الميزانية العمومية','🏛️','bs','finance'],['ميزان المراجعة','⚖️','tb','finance'],['النسب المالية','➗','ratios','finance'],['دورة تحويل النقدية','🔄','ccc','finance'],['الموازنة التقديرية','🎯','budget','finance'],
  ['_','تقارير المبيعات والموردين'],
@@ -810,12 +830,12 @@ async function boot(){
   buildMenu();
   trialBanner();
   sbdInit();
-  { const miss=['JsCore','JsMasters','JsOps','JsReports','JsAdmin'].filter(x=>!(window.__mods||[]).includes(x)); if(miss.length) toast('⚠ ملفات لم تتحمّل: '+miss.join('، ')+((window.__errs||[]).length?' — '+window.__errs[0]:''),'er'); }
+  { const miss=['JsCore','JsMasters','JsOps','JsReports','JsAdmin','JsFlow'].filter(x=>!(window.__mods||[]).includes(x)); if(miss.length) toast('⚠ ملفات لم تتحمّل: '+miss.join('، ')+((window.__errs||[]).length?' — '+window.__errs[0]:''),'er'); }
   let start='dash'; try{ start=location.hash.slice(1)||load('tw_last')||'dash'; }catch(e){} if(tilesOn()&&!location.hash) start='home';
   try{ await go(start); }catch(e){ console.error(e); await go('dash'); }
 }
 async function loadMissing(){
-  const all=['JsCore','JsMasters','JsOps','JsReports','JsAdmin'];
+  const all=['JsCore','JsMasters','JsOps','JsReports','JsAdmin','JsFlow'];
   for(const n of all.filter(x=>!(window.__mods||[]).includes(x))){
     try{
       const html=await new Promise((res,rej)=>google.script.run.withSuccessHandler(res).withFailureHandler(rej).getJs(n));
@@ -934,6 +954,8 @@ async function go(r){
       case 'trialcmp': return pgTrialCmp();
       case 'home': $('#ttl').textContent='الرئيسية'; return pgHome();
       case 'grp': return pgGroup(b);
+      case 'dept': return pgDept(b,c);
+      case 'flow': return await pgFlow(b);
       case 'dash': return await pgDash();
       case 'pos': return pgPOS('pos'); case 'mobile': return pgPOS('mobile');
       case 'docs': return await pgDocs(b); case 'doc': return await pgDoc(b,c);
@@ -952,7 +974,7 @@ async function go(r){
       case 'users': return await pgUsers(); case 'settings': return pgSettings();
       default: return await pgDash();
     }
-  }catch(e){ console.error(e); const all=['JsCore','JsMasters','JsOps','JsReports','JsAdmin'], miss=all.filter(x=>!(window.__mods||[]).includes(x)); $('#main').innerHTML='<div class="empty">تعذر فتح الصفحة<br><small style="color:var(--er);direction:ltr;display:block;margin-top:8px">'+esc(e&&e.message?e.message:e)+'</small>'+(miss.length?'<div style="color:var(--er);margin-top:10px;font-weight:700">ملفات لم تتحمّل: '+miss.join('، ')+' — افتح الملف في Apps Script وامسحه والصقه من جديد ثم انشر إصدار جديد</div>':'')+((window.__errs||[]).length?'<div style="direction:ltr;margin-top:10px;font-size:12px;color:var(--er)">'+esc(window.__errs.join(' | '))+'</div>':'')+'</div>'; }
+  }catch(e){ console.error(e); const all=['JsCore','JsMasters','JsOps','JsReports','JsAdmin','JsFlow'], miss=all.filter(x=>!(window.__mods||[]).includes(x)); $('#main').innerHTML='<div class="empty">تعذر فتح الصفحة<br><small style="color:var(--er);direction:ltr;display:block;margin-top:8px">'+esc(e&&e.message?e.message:e)+'</small>'+(miss.length?'<div style="color:var(--er);margin-top:10px;font-weight:700">ملفات لم تتحمّل: '+miss.join('، ')+' — افتح الملف في Apps Script وامسحه والصقه من جديد ثم انشر إصدار جديد</div>':'')+((window.__errs||[]).length?'<div style="direction:ltr;margin-top:10px;font-size:12px;color:var(--er)">'+esc(window.__errs.join(' | '))+'</div>':'')+'</div>'; }
 }
 
 /* ============================ عناصر مشتركة ============================ */
@@ -1212,7 +1234,7 @@ window.__mods=(window.__mods||[]).concat('JsMasters');
 async function pgDocs(type){
   const T=DT[type]; const f={from:load('tw_f_'+type)||mStart(),to:today(),status:'',branch:'',q:''};
   $('#main').innerHTML=`<div class="pagehead"><h2>${T.n}</h2><div class="btns">${can(T.m,'a')?`<button class="btn" onclick="go('doc:${type}')">＋ ${T.n} جديد</button>`:''}<button class="btn ghost" onclick="tblToXlsx('dt','${T.n}')">⬇ Excel</button></div></div>
-  <div class="card"><div class="filters"><div class="f sm">${fi('من','<input type="date" id="df_from" value="'+f.from+'">')}</div><div class="f sm">${fi('إلى','<input type="date" id="df_to" value="'+f.to+'">')}</div><div class="f sm">${fi('الحالة',optSel('df_st',{'':'الكل',draft:'مسودة',approved:'معتمد',posted:'مرحّل'},''))}</div><div class="f sm">${fi('الفرع','<select id="df_br">'+selOpts('branches','','الكل')+'</select>')}</div><div class="f">${fi('بحث','<input id="df_q" placeholder="رقم / اسم / موبايل">')}</div><button class="btn" onclick="loadDocs('${type}')">عرض</button></div></div>
+  <div class="card"><div class="filters"><div class="f sm">${fi('من','<input type="date" id="df_from" value="'+f.from+'">')}</div><div class="f sm">${fi('إلى','<input type="date" id="df_to" value="'+f.to+'">')}</div><div class="f sm">${fi('الحالة',optSel('df_st',{'':'الكل',draft:'مسودة',reviewed:'تمت المراجعة',approved:'معتمد',posted:'مرحّل'},''))}</div><div class="f sm">${fi('الفرع','<select id="df_br">'+selOpts('branches','','الكل')+'</select>')}</div><div class="f">${fi('بحث','<input id="df_q" placeholder="رقم / اسم / موبايل">')}</div><button class="btn" onclick="loadDocs('${type}')">عرض</button></div></div>
   <div class="card"><div class="tw"><table class="tbl" id="dt"></table></div></div>`;
   loadDocs(type);
 }
@@ -1222,12 +1244,14 @@ async function loadDocs(type){
   const T=DT[type]; let t=0,pd=0;
   $('#dt').innerHTML=`<thead><tr><th>الرقم</th><th>التاريخ</th><th>الفرع</th>${T.party||T.vch?'<th>الطرف</th>':''}${type==='SI'?'<th>القناة</th>':''}<th class="n">الإجمالي</th>${T.pay?'<th class="n">المدفوع</th><th class="n">المتبقي</th>':''}<th>الحالة</th><th>بواسطة</th><th></th></tr></thead><tbody>${r.map(d=>{t+=+d.total||0;pd+=+d.paid||0;return `<tr class="click" onclick="go('doc:${d.type}:${d.id}')"><td class="b">${d.no}</td><td>${d.date}</td><td>${esc(nm('branches',d.branch))}</td>${T.party||T.vch?`<td>${esc(d.partyName||'')}${d.phone?' <span class="mut">'+esc(d.phone)+'</span>':''}</td>`:''}${type==='SI'?`<td>${CH[d.channel]||''}</td>`:''}<td class="n">${n2(d.total)}</td>${T.pay?`<td class="n">${n2(d.paid)}</td><td class="n ${+d.remaining?'neg':''}">${n2(d.remaining)}</td>`:''}<td>${badge(d.status)}</td><td class="mut">${esc(d.createdBy)}</td><td class="btns" onclick="event.stopPropagation()">${docBtns(d)}</td></tr>`}).join('')||'<tr><td colspan="11" class="empty">لا توجد مستندات</td></tr>'}</tbody><tfoot><tr><td colspan="${3+(T.party||T.vch?1:0)+(type==='SI'?1:0)}">الإجمالي (${r.length})</td><td class="n">${n2(t)}</td>${T.pay?`<td class="n">${n2(pd)}</td><td class="n">${n2(t-pd)}</td>`:''}<td colspan="3"></td></tr></tfoot>`;
 }
-function docBtns(d){ const m=DT[d.type].m; let h=`<button class="ic" title="طباعة" onclick="printDoc('${d.id}')">🖨</button>`;
-  if(d.status==='draft'&&can(m,'r')&&S.set.requireApproval==='1') h+=`<button class="btn blue sm" onclick="docAct('approve','${d.id}')">اعتماد</button>`;
-  if((d.status==='approved'||(d.status==='draft'&&S.set.requireApproval!=='1'))&&can(m,'p')) h+=`<button class="btn green sm" onclick="docAct('post','${d.id}')">ترحيل</button>`;
+function docBtns(d){ const m=DT[d.type].m, st=d.status, S1=flowStrict(); let h=`<button class="ic" title="طباعة" onclick="printDoc('${d.id}')">🖨</button>`;
+  if(d.type==='WR'||d.type==='WI') return h;
+  if(st==='draft'&&can(m,'e')) h+=`<button class="btn sm" onclick="docAct('review','${d.id}')">مراجعة</button>`;
+  if(st==='reviewed'&&can(m,'r')) h+=`<button class="btn blue sm" onclick="docAct('approve','${d.id}')">اعتماد</button>`;
+  if((st==='approved'||(!S1&&(st==='draft'||st==='reviewed')))&&can(m,'p')) h+=`<button class="btn green sm" onclick="docAct('post','${d.id}')">ترحيل</button>`;
   if(d.status==='draft'&&can(m,'d')) h+=`<button class="ic" title="حذف" onclick="docAct('delDoc','${d.id}')">🗑</button>`;
   return h; }
-async function docAct(a,id){ if(a==='delDoc'&&!await confirmM('حذف المسودة؟')) return; if(a==='post'&&!await confirmM('ترحيل المستند؟ سيتم إنشاء القيود وحركة المخزون ولا يمكن تعديله بعد ذلك.')) return; await call(a,{id}); toast('تم','ok'); const r=location.hash.slice(1); go(r); }
+async function docAct(a,id){ if(a==='delDoc'&&!await confirmM('حذف المسودة؟')) return; if(a==='toDraft'&&!await confirmM('إرجاع المستند لمسودة؟ اسم المراجع والمعتمد هيتشال والمستند يرجع قابل للتعديل.')) return; if(a==='post'&&!await confirmM('ترحيل المستند؟ سيتم إنشاء القيود وحركة المخزون ولا يمكن تعديله بعد ذلك.')) return; await call(a,{id}); toast('تم','ok'); const r=location.hash.slice(1); go(r); }
 
 let D=null;
 function defWh(br){ const w=(S.L.warehouses||[]).find(x=>isOn(x.active)&&String(x.branch)===String(br))||(S.L.warehouses||[]).find(x=>isOn(x.active)); return w?w.id:''; }
@@ -1274,10 +1298,10 @@ function renderDoc(){
   h+=`</div></div>`;
   h+=`<div class="card" id="linesCard">${T.inv&&!ro?`<div class="scan"><input id="scan" placeholder="📷 امسح الباركود أو اكتب كود الصنف ثم Enter" onkeydown="if(event.key==='Enter'){scanAdd(this.value);this.value='';}"></div>`:''}<div class="tw"><table class="tbl lines" id="lt"></table></div>${!ro?`<button class="btn ghost sm" style="margin-top:8px" onclick="addLine()">＋ سطر</button>`:''}</div>`;
   if(t!=='WR'&&t!=='WI') h+=`<div class="grid g2"><div class="card" id="paysBox"></div><div class="card" id="totBox"></div></div>`;
-  if(!ro){ h+=`<div class="actions"><button class="btn ghost" onclick="saveDoc('')">💾 حفظ مسودة</button>${S.set.requireApproval==='1'&&can(T.m,'r')?`<button class="btn blue" onclick="saveDoc('approve')">✅ حفظ واعتماد</button>`:''}${can(T.m,'p')?`<button class="btn green" onclick="saveDoc('post')">📌 حفظ وترحيل</button>`:''}</div>`; }
-  else if(doc.status==='approved'&&can(T.m,'p')) h+=`<div class="actions"><button class="btn green" onclick="docAct('post','${doc.id}')">📌 ترحيل</button></div>`;
-  else if(doc.status==='pending'&&can('inventory','e')) h+=`<div class="actions"><button class="btn green" onclick="execWh('${doc.id}')">✔ تم ${t==='WR'?'الاستلام':'الصرف'}</button></div>`;
-  h+=doc.id?`<p class="mut" style="font-size:12px">أنشأه: ${esc(doc.createdBy||'')} ${esc(doc.createdAt||'')} ${doc.approvedBy?' — اعتمده: '+esc(doc.approvedBy)+' '+esc(doc.approvedAt||''):''} ${doc.postedBy?' — رحّله: '+esc(doc.postedBy)+' '+esc(doc.postedAt||''):''}</p>`:'';
+  if(t==='WR'||t==='WI'){
+    if(doc.status==='pending'&&can('inventory','e')) h+=`<div class="actions"><button class="btn green" onclick="execWh('${doc.id}')">✔ تم ${t==='WR'?'الاستلام':'الصرف'}</button></div>`;
+    h+=doc.id?`<p class="mut" style="font-size:12px">أنشأه: ${esc(doc.createdBy||'')} ${esc(doc.createdAt||'')} ${doc.approvedBy?' — نفّذه: '+esc(doc.approvedBy)+' '+esc(doc.approvedAt||''):''}</p>`:'';
+  } else h+=stageStrip();
   $('#main').innerHTML=h;
   renderLines(); if(t!=='WR'&&t!=='WI'){renderPays(); renderTot(); calcDoc();}
   if(T.vch) onPT(true);
@@ -1905,7 +1929,7 @@ function pgSettings(){
   <div class="chips" style="margin-top:10px">${[['#0f766e','#f59e0b'],['#1e3a8a','#f97316'],['#7c2d12','#facc15'],['#111827','#22c55e'],['#831843','#f472b6'],['#065f46','#a3e635'],['#4c1d95','#fbbf24'],['#b91c1c','#111827']].map(c=>`<span class="chip" style="background:${c[0]};color:#fff;border-color:${c[1]};border-width:3px" onclick="$('#st_primary').value='${c[0]}';$('#st_accent').value='${c[1]}';document.documentElement.style.setProperty('--p','${c[0]}');document.documentElement.style.setProperty('--a','${c[1]}')">ثيم</span>`).join('')}</div>
   <div class="grid g2" style="margin-top:14px"><div class="card"><b>لوجو العميل (الطراوي)</b><div style="margin:10px 0;min-height:70px">${s.logoClient?`<img src="${esc(s.logoClient)}" style="max-height:80px">`:'<span class="mut">لا يوجد</span>'}</div><input type="file" accept="image/${"*"}" onchange="upLogo(this.files[0],'logoClient')"></div><div class="card"><b>لوجو الشركة المطورة (ELG)</b><div style="margin:10px 0;min-height:70px">${s.logoELG?`<img src="${esc(s.logoELG)}" style="max-height:80px">`:'<span class="elg">ELG MAX</span>'}</div><input type="file" accept="image/${"*"}" onchange="upLogo(this.files[0],'logoELG')"></div></div></div>
   <div class="card stp hide"><p class="mut">الحسابات التي يستخدمها البرنامج في إنشاء القيود التلقائية:</p><div class="grid g3">${A('acc_sales','المبيعات')}${A('acc_sret','مردودات المبيعات')}${A('acc_sdisc','الخصم المسموح به')}${A('acc_cogs','تكلفة البضاعة المباعة')}${A('acc_inv','المخزون')}${A('acc_ar','العملاء (رئيسي)')}${A('acc_ap','الموردين (رئيسي)')}${A('acc_pdisc','خصم مكتسب / فروق مرتجع المشتريات')}${A('acc_open','الأرصدة الافتتاحية')}${A('acc_stockdiff','عجز وزيادة المخزون')}${A('acc_salaries','المرتبات')}${A('acc_commission','عمولات البيع')}${A('acc_advances','سلف العاملين')}${A('acc_salPayable','مرتبات مستحقة')}${A('acc_cash','النقدية (للتقارير)')}${A('acc_curAssets','الأصول المتداولة (للنسب)')}${A('acc_curLiab','الخصوم المتداولة (للنسب)')}</div></div>
-  <div class="card stp hide"><div class="grid g3">${fi('سياسة تسعير المخزون (التقارير)',optSel('st_costMethod',{fifo:'الوارد أولاً يصرف أولاً (FIFO)',avg:'متوسط التكلفة المتحرك',wavg:'المتوسط المرجح للفترة'},s.costMethod||'fifo'))}${Y('requireApproval','إلزام الاعتماد قبل الترحيل (دورة مستندية)')}${Y('whCycle','إنشاء أذون استلام/صرف للمخزن تلقائياً')}${Y('allowNeg','السماح بالبيع بالسالب (بدون رصيد)')}${fi('العميل النقدي الافتراضي',combo('st_cashCustomer','customers',s.cashCustomer||''))}${fi('مقاس طباعة الفاتورة',optSel('st_printSize',{A4:'A4',80:'إيصال 80mm'},s.printSize||'A4'))}</div></div>
+  <div class="card stp hide"><div class="grid g3">${fi('سياسة تسعير المخزون (التقارير)',optSel('st_costMethod',{fifo:'الوارد أولاً يصرف أولاً (FIFO)',avg:'متوسط التكلفة المتحرك',wavg:'المتوسط المرجح للفترة'},s.costMethod||'fifo'))}${Y('requireApproval','إلزام الدورة المستندية كاملة: تسجيل ← مراجعة ← اعتماد ← ترحيل')}${Y('whCycle','إنشاء أذون استلام/صرف للمخزن تلقائياً')}${Y('allowNeg','السماح بالبيع بالسالب (بدون رصيد)')}${fi('العميل النقدي الافتراضي',combo('st_cashCustomer','customers',s.cashCustomer||''))}${fi('مقاس طباعة الفاتورة',optSel('st_printSize',{A4:'A4',80:'إيصال 80mm'},s.printSize||'A4'))}</div></div>
   <div class="card stp hide"><div class="grid g3">${T('workDays','أيام العمل في الشهر','number')}${T('lateGrace','دقائق السماح للتأخير','number')}${S.me.role==='admin'?T('fpKey','مفتاح ربط جهاز البصمة'):''}</div></div>
   ${S.me.role==='admin'?`<div class="card stp hide"><b>ربط «برنامج الأصناف والباركود» (ELG Items ERP)</b>
     <p class="mut" style="margin:6px 0;line-height:1.8">أي صنف يتكوّد أو يتعدل في برنامج الأصناف بيوصل هنا لوحده: كل لون/مقاس صنف بكوده وباركوده (الرقم المرجعي) وسعره ومورده وتصنيفه. انسخ الرابط والمفتاح دول وحطهم في برنامج الأصناف ← الإعدادات ← الربط.</p>
@@ -2045,6 +2069,135 @@ async function sbCheck(){ $('#sbOut').innerHTML='<p>⏳ بيعد الصفوف…
   $('#sbOut').innerHTML=`<p class="${bad?'neg':'pos'}">${bad?'⚠️ '+bad+' جدول مختلف — اضغط «إرسال الجداول المعلّقة» أو «نقل كل البيانات»':'🎉 كل الجداول متطابقة'}</p><div class="tw"><table class="tbl"><thead><tr><th>الجدول</th><th class="n">في الشيت</th><th class="n">في Supabase</th><th></th></tr></thead><tbody>${r.map(x=>`<tr><td>${esc(x.t)}</td><td class="n">${n0(x.sheet)}</td><td class="n">${n0(x.db)}</td><td>${x.ok?'✅':'❌'}</td></tr>`).join('')}</tbody></table></div>`; }
 async function sbSyncOn(on){ await call('sbSync',{on:on?1:0}); toast(on?'المزامنة التلقائية اشتغلت':'المزامنة اتوقفت','ok'); pgSupabase(); }
 window.__mods=(window.__mods||[]).concat('JsAdmin');
+</script>
+
+<script>
+/* ERP الطراوي أون لاين — JsFlow: تقسيم الأقسام (متابعة الدورة المستندية / إضافات / عمليات / تقارير) + مراحل المستند تحت كل مستند */
+function flowStrict(){ return S.set.requireApproval==='1'; }
+const DEPTS=[
+ {id:'sales',n:'المبيعات',e:'🛒',types:['SI','SR'],a:['ent:customers','ent:customercats','prices'],o:['pos','mobile','docs:SI','docs:SR'],r:['an:sales','targets','parties']},
+ {id:'purch',n:'المشتريات',e:'📦',types:['PI','PR'],a:['ent:suppliers','ent:suppliercats'],o:['docs:PI','docs:PR'],r:['an:purch','supp','supitems']},
+ {id:'stock',n:'المخازن والأصناف',e:'🏬',types:['TR','OS','ADJ','WR','WI'],a:['ent:items','ent:itemcats','ent:olditems','images','ent:warehouses'],o:['docs:TR','whdocs','docs:OS','docs:ADJ'],r:['stock','itemcard']},
+ {id:'acc',n:'الخزينة والحسابات',e:'🏦',types:['RV','PV','JV'],a:['accounts','ent:treasuries','ent:costcenters'],o:['docs:RV','docs:PV','docs:JV'],r:['treas','ledger','parties','tb','is','bs','an:exp']},
+ {id:'hr',n:'الموارد البشرية',e:'🧑‍💼',types:[],a:['ent:employees','ent:departments','ent:branches'],o:['attendance','payroll'],r:[]},
+ {id:'mkt',n:'التسويق وخدمة العملاء',e:'📣',types:[],a:['ent:campaigns'],o:['whatsapp','ent:tickets'],r:[]}
+];
+const DKIND=[['a','إضافات','➕'],['o','عمليات','⚙️'],['r','تقارير','📊']];
+/* المجموعات القديمة اللي اتقسمت أقسام (بتفضل موجودة في البحث وفي «كل المجموعات») */
+const DEPT_GRPS=['البيع','الشراء','المخزون','الخزينة والحسابات','الموارد البشرية','التسويق وخدمة العملاء'];
+const FLOW_ORD=['draft','reviewed','approved','posted'], FLOW_NM=['التسجيل','المراجعة','الاعتماد','الترحيل'];
+function menuItem(r){ const m=MENU.find(x=>x[2]===r); return m&&can(m[3],'v')?m:null; }
+function deptItems(d,k){ return (d[k]||[]).map(menuItem).filter(Boolean); }
+function deptTypes(d){ return (d?d.types:Object.keys(DT)).filter(t=>can(DT[t].m,'v')||((t==='SI'||t==='SR')&&can('pos','v'))); }
+function deptOn(d){ return DKIND.some(k=>deptItems(d,k[0]).length)||deptTypes(d).length; }
+function deptCol(i){ return GRPCOL[i%GRPCOL.length]; }
+
+/* ============ القائمة الجانبية: كل قسم تحته متابعة الدورة المستندية / إضافات / عمليات / تقارير ============ */
+function buildMenu(){
+  const T=tilesOn();
+  let h=`<div class="elg-sb">${S.set.logoClient?`<span class="elg-sb-c"><img src="${esc(S.set.logoClient)}" alt=""></span>`:''}<a class="elg-co" href="https:\/\/elgmax.com" target="_blank" rel="noopener" title="ELG MAX"><img class="elg-new" src="https:\/\/cdn.jsdelivr.net/gh/Mohamedelgazar-13/elgmax-site@main/logo.png" alt="ELG MAX"></a><b class="elg-sb-n">${esc(S.set.company||'الطراوي سبورت')}</b><small>ERP أون لاين</small></div>
+  <div class="mtools"><button title="عرض القائمة: عادي ← عريض ← أيقونات" onclick="sideCycle()">⇔</button><button title="فتح كل المجموعات" onclick="allGrp(0)">⊞</button><button title="طي كل المجموعات" onclick="allGrp(1)">⊟</button><button class="${T?'on':''}" title="عرض المربعات" onclick="tilesToggle()">▦</button><button title="الرئيسية (مربعات)" onclick="go('home')">🏠</button></div>
+  <div class="msearch"><input id="mq" placeholder="🔎 ابحث عن تقرير أو شاشة…" oninput="filterMenu(this.value)" onkeydown="if(event.key==='Enter'){ const a=[...document.querySelectorAll('#side a.mi')].find(x=>x.style.display!=='none'&&x.dataset.r&&(x.classList.contains('qshow')||!x.classList.contains('dx'))); if(a&&this.value) go(a.dataset.r); else openFinder(this.value); }"></div><nav class="mlist">`;
+  let closed={}; try{ closed=JSON.parse(load('tw_menu_closed')||'null')||{}; }catch(e){}
+  const mi=(m,gi,col,cls)=>`<a class="mi ${cls||''}" style="--gc:${col}" data-gi="${gi}" data-r="${m[2]}" title="${esc(rname(m[2],m[0]))}" onclick="go('${m[2]}')"><span class="e">${E3(m[1],20)}</span><span class="t">${esc(rname(m[2],m[0]))}</span></a>`;
+  const G=menuGroups();
+  /* اللي قبل أول مجموعة (لوحة التحكم) + متابعة الدورة المستندية لكل الأقسام */
+  G.filter(g=>!g.n).forEach(g=>g.it.forEach(m=>{ h+=mi(m,'top','#0f766e'); }));
+  if(menuItem('approvals')) h+=`<a class="mi" style="--gc:#0f766e" data-r="approvals" onclick="go('approvals')"><span class="e">${E3('🔄',20)}</span><span class="t">متابعة الدورة المستندية</span></a>`;
+  DEPTS.forEach((d,di)=>{ if(!deptOn(d)) return; const gk='d'+di, c=closed[d.n]===0?0:1, col=deptCol(di);
+    h+=`<div class="grp ${c?'closed':''}" style="--gc:${col}" data-g="${gk}" data-n="${esc(d.n)}" title="${esc(d.n)}" onclick="deptGrpClick(this,'${d.id}')"><span class="gi">${E3(d.e,20)}</span><span class="gt">${esc(d.n)}</span><span class="car" onclick="event.stopPropagation();deptTog(this.parentNode)">${c?'+':'−'}</span></div>`;
+    const sub=(r,e,t)=>`<a class="mi ${c?'gh':''}" style="--gc:${col}" data-gi="${gk}" data-r="${r}" onclick="go('${r}')"><span class="e">${E3(e,20)}</span><span class="t">${t}</span></a>`;
+    if(deptTypes(d).length) h+=sub('flow:'+d.id,'🔄','متابعة الدورة المستندية');
+    DKIND.forEach(k=>{ if(deptItems(d,k[0]).length) h+=sub('dept:'+d.id+':'+k[0],k[2],k[1]); });
+    /* الشاشات نفسها مستخبية، بتظهر بس وانت بتدور في البحث */
+    DKIND.forEach(k=>deptItems(d,k[0]).forEach(m=>{ h+=mi(m,gk,col,'dx'); }));
+  });
+  G.forEach((g,gi)=>{ if(!g.n||DEPT_GRPS.indexOf(g.n)>-1) return; const c=closed[g.n]===0?0:1, col=GRPCOL[gi%GRPCOL.length];
+    h+=`<div class="grp ${c?'closed':''}" style="--gc:${col}" data-g="${gi}" data-n="${esc(g.n)}" title="${esc(g.n)}" onclick="go('grp:${gi}')"><span class="gi">${E3(GRPICON[g.n]||'📁',20)}</span><span class="gt">${esc(g.n)}</span><span class="car" onclick="event.stopPropagation();deptTog(this.parentNode)">${c?'+':'−'}</span></div>`;
+    g.it.forEach(m=>{ h+=mi(m,gi,col,c?'gh':''); }); });
+  h+='</nav><a class="elg-pw" href="https:\/\/elgmax.com" target="_blank" rel="noopener"><img alt="" src="https:\/\/cdn.jsdelivr.net/gh/Mohamedelgazar-13/elgmax-site@main/icon.png"><span>Powered by <b>ELG</b> MAX</span></a><div class="sgrip" title="اسحب لتغيير عرض القائمة"></div>';
+  $('#side').innerHTML=h; sideMode(); sideGrip();
+}
+/* الضغط على اسم القسم يفتح شاشة المربعات، وفتح البنود تحته بزرار + بس */
+function deptGrpClick(el,id){ go('dept:'+id); }
+/* القسم مقفول لحد ما تدوس + (بيتحفظ مفتوح بقيمة 0) */
+function deptTog(el){ toggleGrp(el); if(!el.classList.contains('closed')){ let c={}; try{ c=JSON.parse(load('tw_menu_closed')||'null')||{}; }catch(e){} c[el.dataset.n]=0; store('tw_menu_closed',JSON.stringify(c)); } }
+
+/* ============ الرئيسية: مربع لكل قسم + باقي المجموعات ============ */
+function pgHome(){ const G=menuGroups();
+  const deps=DEPTS.map((d,i)=>({d,i})).filter(x=>deptOn(x.d));
+  const rest=G.map((g,i)=>({g,i})).filter(x=>x.g.n&&DEPT_GRPS.indexOf(x.g.n)<0);
+  $('#main').innerHTML=`<div class="pagehead"><h2>${E3('🏠',30)} الرئيسية</h2><div class="btns"><div class="lk-seg">${[['card','▦ مربعات'],['round','◉ دائري'],['row','▤ بطاقات'],['glass','◆ زجاجي']].map(o=>`<button class="${(lookGet().tile||'card')===o[0]?'on':''}" onclick="lookSet('tile','${o[0]}');pgHome()">${o[1]}</button>`).join('')}</div><button class="btn ghost sm" onclick="tilesToggle()">${tilesOn()?'إيقاف عرض المربعات':'تفعيل عرض المربعات دايماً'}</button></div></div>
+  <h3 class="dsec">الأقسام</h3><div class="tiles">${deps.map(x=>`<div class="tile" style="--tc:${deptCol(x.i)}" onclick="go('dept:${x.d.id}')"><div class="ti">${E3(x.d.e,56)}</div><div class="tn">${esc(x.d.n)}</div><div class="ts">${DKIND.reduce((a,k)=>a+deptItems(x.d,k[0]).length,0)} شاشة</div></div>`).join('')}${menuItem('approvals')?`<div class="tile" style="--tc:#0f766e" onclick="go('approvals')"><div class="ti">${E3('🔄',56)}</div><div class="tn">متابعة الدورة المستندية</div><div class="ts">كل الأقسام</div></div>`:''}</div>
+  ${rest.length?`<h3 class="dsec">التقارير والأدلة والنظام</h3><div class="tiles">${rest.map(x=>`<div class="tile" style="--tc:${GRPCOL[x.i%GRPCOL.length]}" onclick="go('grp:${x.i}')"><div class="ti">${E3(GRPICON[x.g.n]||'📁',56)}</div><div class="tn">${esc(x.g.n)}</div><div class="ts">${x.g.it.length} شاشة</div></div>`).join('')}</div>`:''}`; }
+
+/* ============ شاشة القسم ============ */
+function deptChips(d,cur){ const ks=DKIND.filter(k=>deptItems(d,k[0]).length);
+  return `<div class="chips dchips">${deptTypes(d).length?`<span class="chip ${cur==='t'?'on':''}" onclick="go('flow:${d.id}')">متابعة الدورة المستندية</span>`:''}${ks.map(k=>`<span class="chip ${cur===k[0]?'on':''}" onclick="go('dept:${d.id}:${k[0]}')">${k[1]}</span>`).join('')}<span class="chip ${!cur?'on':''}" onclick="go('dept:${d.id}')">الكل</span></div>`; }
+function pgDept(id,k){ const di=DEPTS.findIndex(x=>x.id===id), d=DEPTS[di]; if(!d||!deptOn(d)) return pgHome(); const col=deptCol(di);
+  $('#ttl').textContent=d.n; $$('#side a.mi').forEach(a=>a.classList.toggle('on',a.dataset.r===(k?'dept:'+id+':'+k:'')));
+  const ks=DKIND.filter(x=>deptItems(d,x[0]).length), show=k?ks.filter(x=>x[0]===k):ks, ty=deptTypes(d);
+  const tile=m=>`<div class="tile" style="--tc:${col}" onclick="go('${m[2]}')"><div class="ti">${E3(m[1],46)}</div><div class="tn">${esc(rname(m[2],m[0]))}</div></div>`;
+  $('#main').innerHTML=`<div class="pagehead"><h2>${E3(d.e,30)} ${esc(d.n)}${k?' — '+(DKIND.find(x=>x[0]===k)||[])[1]:''}</h2><div class="btns"><button class="btn ghost sm" onclick="go('home')">🏠 كل الأقسام</button></div></div>${deptChips(d,k)}
+  ${ty.length&&!k?`<h3 class="dsec">متابعة الدورة المستندية</h3><div class="tiles sm"><div class="tile" style="--tc:${col}" onclick="go('flow:${d.id}')"><div class="ti">${E3('🔄',46)}</div><div class="tn">متابعة الدورة المستندية — ${esc(d.n)}</div><div class="ts" id="dflowN">…</div></div></div>`:''}
+  ${show.map(x=>`<h3 class="dsec">${x[1]}</h3><div class="tiles sm">${deptItems(d,x[0]).map(tile).join('')}</div>`).join('')}`;
+  if(ty.length&&!k) call('listDocs',{type:ty.join(','),status:'draft,reviewed,approved,pending'}).then(r=>{ const e=$('#dflowN'); if(e) e.textContent=r.length?r.length+' مستند لم يكتمل':'كل المستندات مكتملة 👍'; }).catch(()=>{});
+}
+
+/* ============ متابعة الدورة المستندية: المستند واقف عند مين ومن إمتى ============ */
+function flowWait(d){
+  if(d.status==='pending') return {i:-1,st:'بانتظار التنفيذ في المخزن',k:'wh',at:d.createdAt,by:d.createdBy};
+  if(d.status==='draft') return {i:1,st:'مسجل — بانتظار المراجعة',k:'review',at:d.createdAt,by:d.createdBy};
+  if(d.status==='reviewed') return {i:2,st:'تمت المراجعة — بانتظار الاعتماد',k:'approve',at:d.reviewedAt,by:d.reviewedBy};
+  return {i:3,st:'معتمد — بانتظار الترحيل',k:'post',at:d.approvedAt,by:d.approvedBy}; }
+function flowAge(t){ if(!t) return ''; const x=new Date(String(t).replace(' ','T')); if(isNaN(x)) return ''; const h=(Date.now()-x)/36e5; return h<1?Math.max(1,Math.round(h*60))+' دقيقة':h<48?h.toFixed(1)+' ساعة':(h/24).toFixed(1)+' يوم'; }
+function flowMine(d,w){ const m=DT[d.type].m; return w.k==='wh'?can('inventory','e'):w.k==='review'?can(m,'e'):w.k==='approve'?can(m,'r'):can(m,'p'); }
+async function pgFlow(id){
+  const d=id?DEPTS.find(x=>x.id===id):null; if(id&&!d) return pgHome();
+  const ty=deptTypes(d), f=S._flowF||(S._flowF={st:'',q:''});
+  $('#ttl').textContent='متابعة الدورة المستندية'+(d?' — '+d.n:'');
+  $$('#side a.mi').forEach(a=>a.classList.toggle('on',a.dataset.r===(d?'flow:'+id:'approvals')));
+  const r=ty.length?await call('listDocs',{type:ty.join(','),status:'draft,reviewed,approved,pending'}):[];
+  const all=r.map(x=>({d:x,w:flowWait(x)})).sort((a,b)=>String(a.w.at).localeCompare(String(b.w.at)));
+  const cnt=k=>all.filter(x=>x.w.k===k).length, mine=all.filter(x=>flowMine(x.d,x.w)).length;
+  const K=[['','الكل',all.length],['review','بانتظار المراجعة',cnt('review')],['approve','بانتظار الاعتماد',cnt('approve')],['post','بانتظار الترحيل',cnt('post')]].concat(cnt('wh')?[['wh','أذون المخزن',cnt('wh')]]:[]).concat([['mine','المطلوب مني',mine]]);
+  const draw=()=>{ const q=nq(f.q);
+    const rows=all.filter(x=>(!f.st||(f.st==='mine'?flowMine(x.d,x.w):x.w.k===f.st))&&(!q||nq(DT[x.d.type].n+' '+x.d.no+' '+(x.d.partyName||'')+' '+(x.w.by||'')).indexOf(q)>-1));
+    $('#flowT').innerHTML=`<thead><tr><th>المستند</th><th>الرقم</th><th>التاريخ</th><th>الطرف</th><th class="n">الإجمالي</th><th>المراحل</th><th>واقف عند</th><th>آخر إجراء</th><th>منذ</th><th></th></tr></thead><tbody>${rows.map(x=>{ const o=x.d, w=x.w, done=w.i<0?0:w.i;
+      return `<tr class="click" onclick="go('doc:${o.type}:${o.id}')"><td>${esc(DT[o.type].n)}</td><td class="b">${esc(o.no)}</td><td>${esc(o.date)}</td><td>${esc(o.partyName||'')}</td><td class="n">${n2(o.total)}</td><td>${w.i<0?badge(o.status):`<span class="stp4" title="${FLOW_NM.map((n,i)=>(i<done?'✓ ':'')+n).join(' ← ')}">${FLOW_NM.map((n,i)=>`<b class="${i<done?'on':i===done?'cur':''}"></b>`).join('')}</span>`}</td><td>${esc(w.st)}</td><td class="mut">${esc(w.by||'')}</td><td class="mut">${flowAge(w.at)}</td><td class="btns" onclick="event.stopPropagation()">${docBtns(o)}<button class="btn ghost sm" onclick="go('doc:${o.type}:${o.id}')">استكمال</button></td></tr>`; }).join('')||'<tr><td colspan="10" class="empty">مفيش مستندات واقفة 👍</td></tr>'}</tbody>`;
+    $$('#flowK .chip').forEach(c=>c.classList.toggle('on',c.dataset.k===f.st)); };
+  $('#main').innerHTML=`<div class="pagehead"><h2>${E3('🔄',30)} متابعة الدورة المستندية${d?' — '+esc(d.n):''} <span class="badge">${all.length}</span></h2><div class="btns">${d?`<button class="btn ghost sm" onclick="go('dept:${d.id}')">↩ ${esc(d.n)}</button>`:''}<button class="btn ghost sm" onclick="tblToXlsx('flowT','متابعة الدورة المستندية')">⬇ Excel</button></div></div>
+  ${d?deptChips(d,'t'):''}
+  <p class="mut">كل مستند لسه ماترحّلش: في أنهي مرحلة، ومستني مين، ومن إمتى. اضغط «استكمال» تفتح المستند وتنفّذ المرحلة المسموحة لك. الدورة: التسجيل ← المراجعة ← الاعتماد ← الترحيل${flowStrict()?'':' — الاعتماد قبل الترحيل مش إلزامي دلوقتي (ممكن تفعيله من الإعدادات)'}.</p>
+  <div class="card"><div class="chips" id="flowK">${K.map(k=>`<span class="chip" data-k="${k[0]}">${k[1]} (${k[2]})</span>`).join('')}</div><div class="filters"><div class="f">${fi('بحث','<input id="flowQ" placeholder="رقم / طرف / مستخدم" value="'+esc(f.q)+'">')}</div></div><div class="tw"><table class="tbl" id="flowT"></table></div></div>`;
+  $$('#flowK .chip').forEach(c=>c.onclick=()=>{ f.st=c.dataset.k; draw(); });
+  $('#flowQ').oninput=e=>{ f.q=e.target.value; draw(); };
+  draw();
+}
+async function pgApprovals(){ return pgFlow(''); }
+
+/* ============ مراحل المستند (أسفل أي مستند) ============ */
+function stageStrip(){
+  const {T,doc,ro}=D, m=T.m, S1=flowStrict()&&doc.channel!=='pos'&&doc.channel!=='mobile', id=doc.id;
+  const cs=id?FLOW_ORD.indexOf(doc.status):-1;
+  const meta=[[doc.createdBy,doc.createdAt],[doc.reviewedBy,doc.reviewedAt],[doc.approvedBy,doc.approvedAt],[doc.postedBy,doc.postedAt]];
+  const perm=[id?can(m,'e'):can(m,'a'),can(m,'e'),can(m,'r'),can(m,'p')], act=['','review','approve','post'], verb=['','مراجعة','اعتماد','ترحيل'];
+  const cards=FLOW_NM.map((nmx,i)=>{
+    const done=!!id&&cs>=i, ok=perm[i];
+    let ready;
+    if(i===0) ready=!ro;
+    else if(!ro) ready=ok&&(i===1||!S1);
+    else ready=ok&&cs>=0&&(cs===i-1||(!S1&&cs<i&&i!==1));
+    const by=done?(meta[i][0]?`<div class="by">${esc(meta[i][0])}<small>${esc(meta[i][1]||'')}</small></div>`:`<div class="by mut">تم التخطي</div>`):'';
+    let note=''; if(!done&&!ok) note='لا تملك صلاحية هذه المرحلة'; else if(!done&&!ready) note=i&&!id?'احفظ المستند الأول':'بانتظار المرحلة السابقة';
+    const btn=i===0?`<button class="btn ${ready?'':'ghost'}" ${ready?`onclick="saveDoc('')"`:'disabled'}>${id?'حفظ التعديل':'حفظ وتسجيل'}</button>`
+      :`<button class="btn ${ready?(i===3?'green':i===2?'blue':''):'ghost'}" ${ready?`onclick="${ro?`docAct('${act[i]}','${id}')`:`saveDoc('${act[i]}')`}"`:'disabled'}>${verb[i]}</button>`;
+    return `<div class="stage ${done?'done':''} ${ready?'ready':''} ${!done&&!ok?'locked':''}"><div class="sh"><i>${done?'✓':i+1}</i>${nmx}</div>${by}${note?`<div class="nt">${note}</div>`:''}${btn}</div>`; }).join('');
+  const back=(doc.status==='reviewed'||doc.status==='approved')&&can(m,'r')?`<button class="btn red sm" onclick="docAct('toDraft','${id}')">↩ إرجاع لمسودة</button>`:'';
+  const del=id&&doc.status==='draft'&&can(m,'d')?`<button class="btn ghost sm" onclick="docAct('delDoc','${id}')">🗑 حذف المسودة</button>`:'';
+  return `<div class="stages">${cards}</div><div class="flowx">${back}${del}${!S1&&doc.status!=='posted'?`<span class="mut" style="font-size:12px">${doc.channel==='pos'||doc.channel==='mobile'?'فواتير الكاشير والموبايل بتترحل مباشرة.':'الاعتماد قبل الترحيل مش إلزامي — اللي معاه صلاحية الترحيل يقدر يرحّل من أي مرحلة.'}</span>`:''}</div>`;
+}
+window.__mods=(window.__mods||[]).concat('JsFlow');
 </script>
 
 </body>
