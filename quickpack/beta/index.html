@@ -2438,6 +2438,15 @@ var WF = {
   flow: function (t) { var f = this.type(t).flow; if (f === 'STORE' && String(U.setting('STORE_APPROVAL', '0')) === '1') f = 'STORE2'; return FLOWS[f]; },
   /** مدير القسم المعتمد للإذن: الإنتاج لأذون الإنتاج، والمخازن لباقي الأذون */
   mgrRole: function (t) { var dt = this.type(t); return dt.mgr || (dt.mod === 'production' ? 'prodMgr' : 'storeMgr'); },
+  /** مسئولين مراحل الدورة المستندية (من شاشة «مسئولي المراحل»): { نوع المستند: { save | الإجراء: { u: [يوزرات], r: [أدوار] } } }
+      لو المرحلة ليها مسئولين متحددين: هما بس (والأدمن) اللي يعملوها — لو مش متحددة: الأدوار والصلاحيات العادية */
+  owners: function () {
+    var raw = U.setting('STAGE_OWNERS', ''), o = {};
+    if (raw && typeof raw === 'object') return raw;
+    try { o = JSON.parse(String(raw || '{}')) || {}; } catch (e) { o = {}; } return o;
+  },
+  owner: function (type, act) { var o = (this.owners()[type] || {})[act]; return o && ((o.u || []).length || (o.r || []).length) ? o : null; },
+  ownerOk: function (user, ow) { return user.isAdmin || (ow.u || []).indexOf(user.username) >= 0 || ((ow.r || []).length && AUTH.has(user, ow.r.join(','))); },
   stepRoles: function (t, step) {
     var dt = this.type(t);
     if (step.role === '@creator') return dt.creator;
@@ -2450,8 +2459,8 @@ var WF = {
     var out = [], fl = this.flow(doc.type), self = this, sod = String(U.setting('SOD', '1')) === '1';
     fl.forEach(function (st) {
       if (st.s !== doc.status) return;
-      var roles = self.stepRoles(doc.type, st);
-      if (!AUTH.stepOk(user, doc.type, st, roles)) return;
+      var roles = self.stepRoles(doc.type, st), ow = self.owner(doc.type, st.act);
+      if (ow ? !self.ownerOk(user, ow) : !AUTH.stepOk(user, doc.type, st, roles)) return;
       // فصل المهام: من أنشأ المستند لا يعتمده (عدا خطوة التقديم/التنفيذ الأولى)
       if (sod && st.role !== '@creator' && doc.createdBy === user.username && !user.isAdmin) return;
       out.push(st.act);
@@ -2544,7 +2553,8 @@ var WF = {
   /** حفظ مستند (إنشاء/تعديل) */
   save: function (user, doc, lines) {
     var dt = this.type(doc.type), isNew = !doc.id, old = isNew ? null : DB.get('Docs', doc.id);
-    if (isNew) { if (!AUTH.has(user, dt.creator)) throw new Error('ERR_PERM'); }
+    var owS = this.owner(doc.type, 'save');
+    if (isNew) { if (owS ? !this.ownerOk(user, owS) : !AUTH.has(user, dt.creator)) throw new Error('ERR_PERM'); }
     else { if (!old) throw new Error('ERR_NOTFOUND'); if (!this.canEdit(user, old)) throw new Error('ERR_LOCKED'); }
     var redo = !isNew && this.editAfterSubmit(old), redoStock = redo && old.status === 'EXECUTED' && dt.stock, oldLines = redoStock ? this.lines(old.id) : null;
     if (redoStock) INV.reverse(old, oldLines);   // تعديل بعد التنفيذ: نلغي الحركة القديمة الأول (لو البكرة اتصرفت بعده بيرفض)
@@ -4421,10 +4431,11 @@ var REP = {
       var back = ['REJECTED', 'RETURNED'].indexOf(d.status) >= 0, done = ci < 0 && !back;
       var steps = fl.map(function (st, i) { return { act: st.act, to: st.to, roles: WF.stepRoles(d.type, st), state: back ? (i === 0 ? 'cur' : 'todo') : done ? 'done' : i < ci ? 'done' : i === ci ? 'cur' : 'todo' }; });
       var cur = back ? fl[0] : fl[ci], roles = back ? '@creator' : cur ? WF.stepRoles(d.type, cur) : '';
+      var owC = !back && cur ? WF.owner(d.type, cur.act) : null;
       var my = []; try { my = WF.actions(user, d).filter(function (x) { return ['cancel', 'price'].indexOf(x) < 0; }); } catch (e) {}
       var age = U.days(d.updatedAt || d.createdAt || d.date);
       return { id: d.id, type: d.type, mod: dt.mod, no: d.no, date: d.date, status: d.status, party: d.party, partyType: dt.party, batch: d.batch, net: U.n(d.net), createdBy: d.createdBy,
-        steps: steps, curAct: cur ? cur.act : '', waitingRoles: roles, waitingUsers: roles ? who(roles, d) : [], age: age, late: age > sla, sla: sla, back: back, myActions: my, mine: my.length > 0 || (back && d.createdBy === user.username) };
+        steps: steps, curAct: cur ? cur.act : '', waitingRoles: owC ? (owC.r || []).join(',') : roles, waitingUsers: owC ? (owC.u || []).map(function (un) { var uu = users.filter(function (x) { return x.username === un; })[0]; return uu ? (uu.name || un) : un; }).concat((owC.r || []).length ? who(owC.r.join(','), d) : []) : roles ? who(roles, d) : [], age: age, late: age > sla, sla: sla, back: back, myActions: my, mine: my.length > 0 || (back && d.createdBy === user.username) };
     }).sort(function (a, b) { return (b.mine - a.mine) || (b.age - a.age); });
   },
   /** (8) تحليل كل وردية على حدة */
@@ -4856,6 +4867,8 @@ function route_(user, a, p) {
     /* النسخ الاحتياطي والمسح */
     case 'admin.backup': return ADMIN.backup(user, p.label);
     case 'admin.reset': return ADMIN.reset(user, p.mode, p.confirm);
+    case 'stageowners.get': AUTH.require(user, 'admin'); return { owners: WF.owners(), users: DB.all('Users').filter(function (u) { return u.active !== false && u.active !== 'FALSE'; }).map(function (u) { return { username: u.username, name: u.name, roles: u.roles }; }) };
+    case 'stageowners.save': AUTH.require(user, 'admin'); return STAGEOWN_SAVE_(user, p.owners);   // مسئولي مراحل الدورة المستندية لكل نوع مستند
     case 'custfix.preview': return CUSTFIX.preview(user, p.rows);   // تصحيح أكواد العملاء من ملف Excel مرفوع — معاينة
     case 'custfix.save': return CUSTFIX.apply(user, p.confirm, p.rows);
     case 'audit.list': AUTH.require(user, 'admin,cfo,mgmt'); return DB.all('AuditLog').slice(-500).map(strip_).reverse();
@@ -4877,7 +4890,7 @@ function meta_(user) {
   var pub = {}; ['COMPANY_NAME', 'SO_START_NO', 'COMPANY_NAME_EN', 'VAT_PCT', 'DEF_TONGUE', 'DEF_EXTRA', 'WASTE_TOL_PCT', 'ISSUE_TOL_PCT', 'SLA_DAYS', 'CURRENCY', 'LOGO_URL', 'ROLL_WIDTHS', 'ROLL_STEP', 'MAX_REEL_WIDTH', 'STORE_APPROVAL', 'MIN_TRIM', 'CORR_MIN_LEN', 'CORR_MAX_LEN', 'PRT_MIN_WID', 'PRT_MAX_WID', 'PRT_MAX_LEN', 'PRT_MAX_H', 'GATE_STRICT', 'SOD', 'LOCK_DATE', 'WHT_PCT', 'OPEN_DATE', 'CASH_NEG', 'CREW_SPLIT', 'SCALE_BAUD', 'SCALE_MODE', 'MENU_ORDER', 'HR_REQ_DOCS', 'HR_WEEKLY_OFF', 'EVAL_OBJ_W', 'OT_AFTER_HOURS'].forEach(function (k) { pub[k] = U.setting(k, ''); });
   DB.all('Settings').forEach(function (r) { if (/^(INCENT_|WASTE_TOL_|PRICE_KWH|PRICE_DIESEL|MACH_HOUR_)/.test(String(r.key))) pub[r.key] = r.value; });
   var tables = {}; for (var t in TABLES) if (!TABLES[t].sys) tables[t] = { ar: TABLES[t].ar, en: TABLES[t].en, key: TABLES[t].key, mod: TABLES[t].mod, fields: TABLES[t].fields, edit: AUTH.has(user, TABLE_EDIT[t] || 'admin') };
-  return { app: APP, user: user, modules: AUTH.modules(user), roles: ROLES, MODULES: MODULES, tables: tables, doctypes: DOCTYPES, flows: FLOWS, status: STATUS, linesets: LINESETS,
+  return { app: APP, user: user, modules: AUTH.modules(user), roles: ROLES, MODULES: MODULES, tables: tables, doctypes: DOCTYPES, flows: FLOWS, stageOwners: WF.owners(), status: STATUS, linesets: LINESETS,
     perm: { areas: AUTH.PERM_AREAS, roleArea: AUTH.ROLE_AREA, modAreas: AUTH.MOD_AREAS, roleUsers: AUTH.ROLE_USERS }, qcChecks: QC_CHECKS,
     classTypes: CLASS_TYPES, itemTypes: ITEM_TYPES, whTypes: WH_TYPES, owners: OWNERS, hrActions: HR.ACTIONS, settings: pub, masters: masters, today: U.today() };
 }
@@ -5041,6 +5054,16 @@ function offSnapshot_(user) {
     out.ctx = PLAN.ctx(); out.widths = PLAN.widths(); out.tpl = DB.all('MfgTemplates').map(strip_);
   }
   return out;
+}
+
+/** حفظ مسئولي المراحل في الإعدادات (STAGE_OWNERS) — بيتشال أي مرحلة فاضية */
+function STAGEOWN_SAVE_(user, ow) {
+  var clean = {};
+  Object.keys(ow || {}).forEach(function (t) { if (!DOCTYPES[t]) return; Object.keys(ow[t] || {}).forEach(function (a) { var x = ow[t][a] || {}, u = (x.u || []).filter(String), r = (x.r || []).filter(function (k) { return ROLES[k]; }); if (u.length || r.length) { (clean[t] = clean[t] || {})[a] = { u: u, r: r }; } }); });
+  var v = JSON.stringify(clean);
+  if (DB.get('Settings', 'STAGE_OWNERS')) DB.update('Settings', 'STAGE_OWNERS', { value: v }); else DB.insert('Settings', { key: 'STAGE_OWNERS', value: v, note: 'مسئولي مراحل الدورة المستندية (تسجيل / اعتماد / مراجعة / ترحيل) لكل نوع مستند' });
+  DB.reset(); audit_(user.username, 'STAGE_OWNERS', 'Settings', 'STAGE_OWNERS', { types: Object.keys(clean).length });
+  return { ok: true, owners: clean };
 }
 
 /**
@@ -8944,7 +8967,7 @@ var I18N = {
   sampleN: ['عدد العينة', 'Sample pcs'], paperType: ['نوع الورق', 'Paper type'], maker: ['اسم المورد', 'Supplier (maker)'], width: ['المقاس سم', 'Width cm'], fromPhase: ['استلام من مرحلة', 'From phase'], priceType: ['نوع التسعير', 'Pricing'], coreKg: ['منها كور كجم', 'of which core kg'], sampleKg: ['وزن العينة كجم', 'Sample kg'], runTag: ['التشغيلة', 'Run'], rollWidth: ['عرض البكرة', 'Reel width'], startPhase: ['يبدأ من مرحلة', 'Starts at phase'], stockImport: ['استيراد الجرد / الأرصدة', 'Import stock count'], attachments: ['المرفقات', 'Attachments'], auxMat: ['الخامات المساعدة: المخطط قصاد المنصرف', 'Auxiliary materials: planned vs issued'],
   upload: ['رفع ملف / صورة', 'Upload file / photo'], camera: ['📷 تصوير', '📷 Camera'], available: ['متاح', 'Available'], shortage: ['عجز', 'Shortage'], chargeType: ['البند', 'Charge'], carrier: ['الطرف (شركة النقل) — اختياري', 'Payee (carrier) — optional'], planVsIssued: ['المخطط قصاد المنصرف لكل طبقة', 'Planned vs issued per layer'],
   issuedL: ['المنصرف', 'Issued'], returnedL: ['المرتجع', 'Returned'], consumedL: ['المستهلك', 'Consumed'], remainL: ['المتبقي تحت التشغيل', 'Left in WIP'], returnRemain: ['↩ مرتجع المتبقي للمخزن', '↩ Return remainder to store'], moveRemain: ['↪ تحويل المتبقي لباتش تاني', '↪ Move remainder to another batch'], scope: ['نطاق البيع', 'Sale scope'], glAccount: ['حساب مقابل (اختياري)', 'Offset account (optional)'], refDoc: ['من مستند', 'From document'],
-  soPrint: ['طباعة أوامر التشغيل', 'Print production orders'], engineer: ['عناية المهندس', 'Sales engineer'], saleKind: ['نوع البيع', 'Sale kind'], creditDays: ['فترة الائتمان (يوم)', 'Credit days'], taxable: ['خاضع لضريبة القيمة المضافة', 'Subject to VAT'],
+  soPrint: ['طباعة أوامر التشغيل', 'Print production orders'], engineer: ['عناية المهندس', 'Sales engineer'], stageOwnersT: ['مسئولي مراحل الدورة المستندية', 'Document stage owners'], saleKind: ['نوع البيع', 'Sale kind'], creditDays: ['فترة الائتمان (يوم)', 'Credit days'], taxable: ['خاضع لضريبة القيمة المضافة', 'Subject to VAT'],
   treasury: ['الخزينة والبنوك', 'Treasury & banks'], cheques: ['حافظة الشيكات', 'Cheque register'], bankRec: ['التسوية البنكية', 'Bank reconciliation'], openingT: ['الأرصدة الافتتاحية', 'Opening balances'], openCmpT: ['مقارنة الأرصدة الافتتاحية بملف القيود', 'Opening balances vs journal'],
   analysisT: ['تحليل القوائم المالية', 'Financial analysis'], dataTools: ['نسخ احتياطي ومسح البيانات', 'Backup & reset data'], method: ['طريقة القبض/الدفع', 'Method'], chequeNo: ['رقم الشيك', 'Cheque no'],
   chequeBank: ['بنك الشيك', 'Cheque bank'], chequeDue: ['تاريخ استحقاق الشيك', 'Cheque due date'], toCashBank: ['إلى خزينة/بنك', 'To cash/bank'], fees: ['عمولة بنكية', 'Bank fee'], chequeRef: ['الشيك', 'Cheque'],
@@ -9688,7 +9711,7 @@ function icon(k, sw) { if (k === 'doccycle') k = IC.layers ? 'layers' : 'inbox';
 var RT_IC = { dashboard: 'dashboard', inbox: 'inbox', doccycle: 'layers', batches: 'layers', runs: 'link', soprint: 'printer', boxstyles: 'box', printforms: 'printer', pricing: 'pricing', profit: 'reports', toncosts: 'coins', custav: 'pricing',
   stock: 'box', reels: 'reel', stockimport: 'upload', prints: 'printer', incomplete: 'alert', prodboard: 'dashboard', stagerep: 'pin', prodarchive: 'archive', floor: 'production', sfg: 'stores', incentives: 'coins', wastebal: 'scale',
   treasury: 'finance', cheques: 'receipt', bankrec: 'bank', opening: 'book', analysis: 'reports', pipeline: 'layers', shifts: 'clock', salesan: 'reports', puran: 'reports', batchcosts: 'coins', gate: 'security',
-  hractions: 'hr', attendance: 'clock', payroll: 'coins', appearance: 'palette', menuorder: 'menu', screenperms: 'lock', userperms: 'lock', dailyrep: 'printer', datatools: 'upload', guide: 'book', tb: 'reports', income: 'reports' };
+  hractions: 'hr', attendance: 'clock', payroll: 'coins', appearance: 'palette', menuorder: 'menu', screenperms: 'lock', stageowners: 'lock', userperms: 'lock', dailyrep: 'printer', datatools: 'upload', guide: 'book', tb: 'reports', income: 'reports' };
 function plainLbl(x) { return String(x || '').replace(/^[^\p{L}\p{N}(]+/u, ''); }   // من غير الإيموجي اللي في أول الاسم (الأيقونة الرفيعة مكانه)
 function routeIcon(r) {
   r = String(r || ''); var p = r.split('/');
@@ -9722,7 +9745,7 @@ var MENU = {
   pricing: [R('pricing', 'pricingT'), R('profit', 'profitT'), R('toncosts', 'tonCostsT'), R('custav', 'custAvT'), TB('PriceTiers'), TB('PaperPrices'), TB('TonCosts')],
   reports: [R('analysis', 'analysisT'), R('dailyrep', 'dailyRep'), R('stagerep', 'stageRep'), R('pipeline', 'pipeline'), R('incomplete', 'incomplete'), R('shifts', 'shifts'), R('salesan', 'salesAn'), R('puran', 'purAn'), R('batchcosts', 'batchCosts'), R('wastebal', 'wasteBalT'), R('prints', 'printsT'), R('controls', 'controls'), R('audit', 'audit')],
   masters: [TB('Classes'), TB('Customers'), TB('Suppliers'), TB('Items'), TB('Departments'), TB('CostCenters'), TB('Warehouses'), TB('PaperTypes'), TB('Makers'), TB('Lists'), TB('Employees')],
-  settings: [R('appearance', 'appearance'), R('menuorder', 'menuOrderT'), R('userperms', 'userPermsT'), R('screenperms', 'screenPermsT'), R('datatools', 'dataTools'), TB('Settings'), TB('Users')]
+  settings: [R('appearance', 'appearance'), R('menuorder', 'menuOrderT'), R('userperms', 'userPermsT'), R('screenperms', 'screenPermsT'), R('stageowners', 'stageOwnersT'), R('datatools', 'dataTools'), TB('Settings'), TB('Users')]
 };
 /* ترتيب أقسام القائمة الجانبية (الإعدادات ← ترتيب القائمة) */
 function menuOrder() { var all = Object.keys(MENU), o = String((S.meta.settings || {}).MENU_ORDER || '').split(',').filter(function (k) { return MENU[k]; }); all.forEach(function (k) { if (o.indexOf(k) < 0) o.push(k); }); return o; }
@@ -9748,7 +9771,7 @@ function docLevel(type) {
   return best;
 }
 /* كل إدارة 3 أجزاء: ➕ الإضافات (البيانات الأساسية) · ⚙️ العمليات · 📊 التقارير — الشاشة بتتصنف تلقائي (القائمة الجانبية وصفحة الإدارة) */
-var KIND_ADD = ['boxstyles', 'printforms', 'appearance', 'menuorder', 'userperms', 'screenperms', 'datatools', 'toncosts', 'hrpack', 'orgchart'];
+var KIND_ADD = ['stageowners', 'boxstyles', 'printforms', 'appearance', 'menuorder', 'userperms', 'screenperms', 'datatools', 'toncosts', 'hrpack', 'orgchart'];
 var KIND_OPS = ['treasury', 'cheques', 'bankrec', 'opening', 'stockimport', 'batches', 'runs', 'floor', 'prodboard', 'sfg', 'gate', 'attendance', 'payroll', 'hractions', 'incentives', 'pricing', 'soprint', 'doccycle', 'hrdocs', 'hrimport', 'fingerprint', 'penalties', 'roster', 'payslip', 'evals'];
 function itemKind(it) {
   if (/^table\//.test(it.r)) return 'add';
@@ -11102,7 +11125,7 @@ function docEditor(c, R0) {
     var ci = chain.map(function (x) { return x.s; }).indexOf(stt); if (ci < 0 && d.id && !bad) ci = chain.length;   // خلص دورته
     var ap = (R0.approvals || []).filter(function (x) { return x.action; });
     function lastAp(act) { return ap.filter(function (x) { return x.action === act; }).slice(-1)[0]; }
-    function rolesOf(st) { var r = st.role === '@creator' ? dt.creator : st.role === '@approver' ? dt.approver : st.role === '@mgr' ? (dt.mgr || (dt.mod === 'production' ? 'prodMgr' : 'storeMgr')) : st.role; return String(r || '').split(',').map(function (k) { k = k.trim(); return L(S.meta.roles[k] || { ar: k }); }).join(' / '); }
+    function rolesOf(st) { var ow0 = ((S.meta.stageOwners || {})[type] || {})[st.act]; if (ow0 && ((ow0.u || []).length || (ow0.r || []).length)) return (ow0.u || []).concat((ow0.r || []).map(function (k) { return L(S.meta.roles[k] || { ar: k }); })).join(' / '); var r = st.role === '@creator' ? dt.creator : st.role === '@approver' ? dt.approver : st.role === '@mgr' ? (dt.mgr || (dt.mod === 'production' ? 'prodMgr' : 'storeMgr')) : st.role; return String(r || '').split(',').map(function (k) { k = k.trim(); return L(S.meta.roles[k] || { ar: k }); }).join(' / '); }
     function card(no, title, state, who, btnLbl, fn, hint, force) {
       var on = fn && (state === 'cur' || force), bd = state === 'done' ? '#16a34a' : state === 'cur' ? 'var(--pri)' : 'var(--line, #e5e7eb)';
       return '<div class="stc" style="flex:1;min-width:190px;border:1.5px solid ' + bd + ';border-radius:12px;padding:10px 12px;background:var(--card,#fff)">' +
@@ -14543,6 +14566,35 @@ ROUTES.userperms = function (c) {
     draw();
   }).catch(fail);
 };
+/* ---------- مسئولي مراحل الدورة المستندية: لكل نوع مستند ولكل مرحلة (تسجيل / اعتماد / مراجعة / ترحيل ...) تحدد اليوزرات أو الوظايف المسئولة ---------- */
+ROUTES.stageowners = function (c) {
+  var en = S.lang === 'en'; setTitle(en ? 'Document stage owners' : 'مسئولي مراحل الدورة المستندية');
+  api('stageowners.get', {}).then(function (R) {
+    var OW = JSON.parse(JSON.stringify(R.owners || {})), US = R.users || [], RK = Object.keys(S.meta.roles).filter(function (k) { return k !== 'admin'; });
+    function chain(ty) { var dt = S.meta.doctypes[ty], fk = dt.flow === 'STORE' && n((S.meta.settings || {}).STORE_APPROVAL) ? 'STORE2' : dt.flow, fl = S.meta.flows[fk] || [], out = [], cur = 'DRAFT', g = 0; while (g++ < 12) { var st = fl.filter(function (x) { return x.s === cur; })[0]; if (!st || out.some(function (x) { return x.s === st.s; })) break; out.push(st); cur = st.to; } return out; }
+    function defRoles(ty, st) { var dt = S.meta.doctypes[ty], r = st.role === '@creator' ? dt.creator : st.role === '@approver' ? dt.approver : st.role === '@mgr' ? (dt.mgr || (dt.mod === 'production' ? 'prodMgr' : 'storeMgr')) : st.role; return String(r || '').split(',').map(function (k) { k = k.trim(); return L(S.meta.roles[k] || { ar: k }); }).join(' / '); }
+    function cell(ty, act, defTxt) { var o = (OW[ty] || {})[act] || {}, sel = (o.u || []).map(function (u) { var x = US.filter(function (y) { return y.username === u; })[0]; return '👤 ' + esc(x ? (x.name || u) : u); }).concat((o.r || []).map(function (k) { return '👥 ' + esc(L(S.meta.roles[k] || { ar: k })); }));
+      return '<td><button class="btn sm' + (sel.length ? ' p' : '') + '" data-so="' + ty + '|' + act + '" style="text-align:start;white-space:normal;min-width:150px">' + (sel.length ? sel.join('<br>') : '<span class="muted small">' + (en ? 'default: ' : 'الافتراضي: ') + esc(defTxt) + '</span>') + '</button></td>'; }
+    var MODS = ['sales', 'purchasing', 'planning', 'stores', 'production', 'security', 'finance', 'hr', 'maintenance'], cur = LS.get('soMod', 'sales');
+    function draw() {
+      var types = Object.keys(S.meta.doctypes).filter(function (t) { return S.meta.doctypes[t].mod === cur && !S.meta.doctypes[t].hidden; });
+      var h = '<div class="small muted" style="margin-bottom:8px">' + (en ? 'For each document type and stage, choose who is responsible (users and/or jobs). Only they (and the admin) can do that stage. Empty = default by jobs and permissions.' : 'لكل نوع مستند ولكل مرحلة اختار المسئول (يوزرات و/أو وظايف). هما بس (والأدمن) اللي يقدروا يعملوا المرحلة دي، وزرارها هيظهر لهم في كروت المراحل تحت الإذن. لو فاضية: الافتراضي بالوظايف والصلاحيات.') + '</div>';
+      h += '<div class="seg" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">' + MODS.map(function (m) { return '<button class="btn sm' + (m === cur ? ' p' : '') + '" data-som="' + m + '">' + esc(L(S.meta.MODULES[m] || { ar: m })) + '</button>'; }).join('') + '</div>';
+      h += '<div style="overflow:auto"><table class="t"><thead><tr><th>' + (en ? 'Document' : 'المستند') + '</th><th>1 ' + (en ? 'Registration' : 'التسجيل') + '</th><th colspan="5">' + (en ? 'Cycle stages' : 'مراحل الدورة') + '</th></tr></thead><tbody>' +
+        types.map(function (ty) { var ch = chain(ty); return '<tr><td><b>' + esc(docName(ty)) + '</b></td>' + cell(ty, 'save', L(S.meta.roles[S.meta.doctypes[ty].creator] || { ar: S.meta.doctypes[ty].creator })) + ch.map(function (st, i) { return cell(ty, st.act, defRoles(ty, st)).replace('<td>', '<td><div class="small b" style="margin-bottom:3px">' + (i + 2) + ' ' + esc(t(st.act)) + '</div>'); }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+      h += '<div class="toolbar" style="margin-top:10px"><span class="sp"></span><button class="btn p" id="soSave">' + t('save') + '</button></div>';
+      c.innerHTML = '<div class="card">' + h + '</div>';
+      $$('[data-som]', c).forEach(function (b) { b.onclick = function () { cur = b.dataset.som; LS.set('soMod', cur); draw(); }; });
+      $$('[data-so]', c).forEach(function (b) { b.onclick = function () { var pr = b.dataset.so.split('|'), tt0 = pr[0], act = pr[1], o = (OW[tt0] || {})[act] || { u: [], r: [] };
+        modal(docName(tt0) + ' — ' + (act === 'save' ? (en ? 'Registration' : 'التسجيل') : t(act)), '<div class="grid g2"><div><h4>' + (en ? 'Users' : 'اليوزرات') + '</h4>' + US.filter(function (u) { return String(u.roles || '').indexOf('admin') < 0; }).map(function (u) { return '<label class="chk" style="display:block"><input type="checkbox" data-su="' + esc(u.username) + '"' + ((o.u || []).indexOf(u.username) >= 0 ? ' checked' : '') + '> ' + esc(u.name || u.username) + ' <span class="small muted">' + esc(u.username) + '</span></label>'; }).join('') + '</div><div><h4>' + (en ? 'Jobs (everyone with the job)' : 'الوظايف (أي حد عنده الوظيفة)') + '</h4>' + RK.map(function (k) { return '<label class="chk" style="display:block"><input type="checkbox" data-sr="' + k + '"' + ((o.r || []).indexOf(k) >= 0 ? ' checked' : '') + '> ' + esc(L(S.meta.roles[k])) + '</label>'; }).join('') + '</div></div>',
+          [{ t: en ? 'Clear (default)' : 'مسح (الافتراضي)', fn: function () { if (OW[tt0]) delete OW[tt0][act]; draw(); } }, { t: t('cancel') }, { t: en ? 'OK' : 'تمام', cls: 'p', fn: function (bg) { var u = $$('[data-su]', bg).filter(function (x) { return x.checked; }).map(function (x) { return x.dataset.su; }), r = $$('[data-sr]', bg).filter(function (x) { return x.checked; }).map(function (x) { return x.dataset.sr; }); OW[tt0] = OW[tt0] || {}; if (u.length || r.length) OW[tt0][act] = { u: u, r: r }; else delete OW[tt0][act]; draw(); } }], { w: 640 });
+      }; });
+      $('#soSave').onclick = function () { api('stageowners.save', { owners: OW }).then(function (r) { OW = r.owners; S.meta.stageOwners = r.owners; toast(t('saved'), 'ok'); draw(); }).catch(fail); };
+    }
+    draw();
+  }).catch(fail);
+};
+
 </script>
 
 </body>
