@@ -1,3 +1,67 @@
+/* ELG MAX — مسئولي الدورة المستندية (موديول مشترك لكل البرامج)
+   بيحدد مين يسجل ومين يراجع ومين يعتمد ومين يرحّل لكل نوع مستند.
+   القيمة المحفوظة: {"*":{"reg":[],"rev":[],"app":[],"post":[]},"SI":{...}}
+   - صف «*» = كل المستندات (افتراضي)، وصف المستند لو فيه أسماء بيغطي على الافتراضي.
+   - المرحلة الفاضية = أي حد عنده صلاحية الشاشة (زي الأول).
+   - مدير النظام مسموح له دايماً. */
+(function(){
+  var ST=[['reg','التسجيل','📝'],['rev','المراجعة','🔍'],['app','الاعتماد','✅'],['post','الترحيل','📤']];
+  function parse(v){ if(!v) return {}; if(typeof v==='object') return v; try{ var o=JSON.parse(v); return o&&typeof o==='object'?o:{}; }catch(e){ return {}; } }
+  function low(s){ return String(s==null?'':s).trim().toLowerCase(); }
+  function list(map,type,stage){ map=parse(map); var a=(map[type]&&map[type][stage])||[]; if(!a.length) a=(map['*']&&map['*'][stage])||[]; return a; }
+  function allowed(map,type,stage,user,isAdmin){ if(isAdmin) return true; var a=list(map,type,stage); if(!a.length) return true; var u=low(user); return a.some(function(x){ return low(x)===u; }); }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  var CSS='.elst{direction:rtl;font-family:inherit}.elst .elst-note{background:color-mix(in srgb,var(--p,#29A8E0) 8%,transparent);border:1px solid color-mix(in srgb,var(--p,#29A8E0) 30%,transparent);border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:13px;line-height:1.8}'+
+  '.elst table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}.elst th,.elst td{padding:8px;border-bottom:1px solid rgba(127,127,127,.18);vertical-align:top;text-align:right}.elst th{position:sticky;top:0;background:var(--card,#fff);z-index:1;white-space:nowrap}'+
+  '.elst tr.def td{background:color-mix(in srgb,var(--p,#29A8E0) 6%,transparent)}.elst td.tn{font-weight:700;white-space:nowrap}.elst td.tn small{display:block;font-weight:400;opacity:.65}'+
+  '.elst .cell{display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-width:120px}.elst .ch{display:inline-flex;align-items:center;gap:4px;background:var(--p,#29A8E0);color:#fff;border-radius:99px;padding:2px 9px;font-size:12px}.elst .ch b{cursor:pointer;opacity:.8}'+
+  '.elst .any{opacity:.55;font-size:12px}.elst .add{border:1px dashed var(--p,#29A8E0);color:var(--p,#29A8E0);background:none;border-radius:99px;padding:1px 9px;cursor:pointer;font:inherit;font-size:12px}'+
+  '.elst .pop{position:absolute;z-index:9999;background:var(--card,#fff);color:inherit;border:1px solid rgba(127,127,127,.3);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:8px;max-height:280px;overflow:auto;min-width:200px}.elst .pop label{display:flex;gap:8px;align-items:center;padding:5px 6px;border-radius:8px;cursor:pointer}.elst .pop label:hover{background:rgba(127,127,127,.1)}'+
+  '.elst .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0}.elst .bar button{font:inherit;cursor:pointer;border-radius:10px;padding:7px 16px;border:0;background:var(--p,#29A8E0);color:#fff}.elst .bar button.gh{background:none;color:inherit;border:1px solid rgba(127,127,127,.35)}.elst .tw{overflow:auto;max-height:65vh}'+
+  '.elst-lock{font-size:12px;opacity:.75}';
+  function css(){ if(document.getElementById('elst-css')) return; var s=document.createElement('style'); s.id='elst-css'; s.textContent=CSS; document.head.appendChild(s); }
+  /* opts: {types:[[code,name,group]], users:[[username,name]], stages:['reg','rev','app','post'], value, onSave:function(obj){return Promise}, note} */
+  function render(el,opts){
+    css(); var val=parse(opts.value); val=JSON.parse(JSON.stringify(val));
+    var stages=ST.filter(function(s){ return !opts.stages||opts.stages.indexOf(s[0])>-1; });
+    var users=(opts.users||[]).filter(function(u){ return u&&u[0]; });
+    var uname={}; users.forEach(function(u){ uname[low(u[0])]=u[1]||u[0]; });
+    var rows=[['*','كل المستندات','الافتراضي لأي مستند ملهوش صف']].concat(opts.types||[]);
+    function cell(t,s){ var a=(val[t]&&val[t][s])||[];
+      var h=a.map(function(x){ return '<span class="ch">'+esc(uname[low(x)]||x)+'<b data-rm="'+esc(t)+'|'+s+'|'+esc(x)+'" title="شيل">×</b></span>'; }).join('');
+      if(!a.length) h='<span class="any">'+(t==='*'?'أي حد معاه صلاحية الشاشة':'زي «كل المستندات»')+'</span>';
+      return '<div class="cell">'+h+'<button class="add" data-add="'+esc(t)+'|'+s+'">＋</button></div>'; }
+    function draw(){
+      el.innerHTML='<div class="elst"><div class="elst-note">'+(opts.note||'')+'اختار لكل مستند مين يقدر يعمل كل مرحلة. المرحلة الفاضية يقدر يعملها أي حد معاه صلاحية الشاشة. صف «كل المستندات» بيتطبق على أي مستند ملهوش أسماء في صفه. مدير النظام يقدر يعمل كل المراحل.</div>'+
+        '<div class="tw"><table><thead><tr><th>المستند</th>'+stages.map(function(s){ return '<th>'+s[2]+' '+s[1]+'</th>'; }).join('')+'</tr></thead><tbody>'+
+        rows.map(function(r){ return '<tr class="'+(r[0]==='*'?'def':'')+'"><td class="tn">'+esc(r[1])+(r[2]?'<small>'+esc(r[2])+'</small>':'')+'</td>'+stages.map(function(s){ return '<td>'+cell(r[0],s[0])+'</td>'; }).join('')+'</tr>'; }).join('')+
+        '</tbody></table></div><div class="bar"><button data-sv>💾 حفظ المسئولين</button><button class="gh" data-clr>مسح الكل</button><span class="elst-msg"></span></div></div>';
+    }
+    function closePop(){ var p=document.querySelector('.elst .pop'); if(p) p.remove(); }
+    el.onclick=function(e){
+      var b=e.target.closest('[data-rm]'); if(b){ var q=b.getAttribute('data-rm').split('|'); var t=q[0],s=q[1],x=q.slice(2).join('|'); if(val[t]&&val[t][s]) val[t][s]=val[t][s].filter(function(y){ return y!==x; }); draw(); return; }
+      b=e.target.closest('[data-add]'); if(b){ e.stopPropagation(); closePop(); var k=b.getAttribute('data-add').split('|'), t2=k[0], s2=k[1]; var cur=(val[t2]&&val[t2][s2])||[];
+        var p=document.createElement('div'); p.className='pop';
+        p.innerHTML=users.length?users.map(function(u){ return '<label><input type="checkbox" value="'+esc(u[0])+'" '+(cur.some(function(c){ return low(c)===low(u[0]); })?'checked':'')+'> '+esc(u[1]||u[0])+(u[1]&&u[1]!==u[0]?' <small style="opacity:.6">('+esc(u[0])+')</small>':'')+'</label>'; }).join(''):'<div class="any">مفيش مستخدمين</div>';
+        el.querySelector('.elst').appendChild(p); var r=b.getBoundingClientRect(), r0=el.querySelector('.elst').getBoundingClientRect();
+        p.style.top=(r.bottom-r0.top+4)+'px'; p.style.right=Math.max(0,r0.right-r.right)+'px';
+        if(getComputedStyle(el.querySelector('.elst')).position==='static') el.querySelector('.elst').style.position='relative';
+        p.onclick=function(ev){ ev.stopPropagation(); };
+        p.onchange=function(){ var sel=[].slice.call(p.querySelectorAll('input:checked')).map(function(i){ return i.value; }); val[t2]=val[t2]||{}; val[t2][s2]=sel; var td=b.closest('td'); td.innerHTML=cell(t2,s2); };
+        return; }
+      if(e.target.closest('[data-clr]')){ if(confirm('مسح كل المسئولين؟ كل المراحل هترجع لأي حد معاه صلاحية الشاشة.')){ val={}; draw(); } return; }
+      if(e.target.closest('[data-sv]')){ var clean={}; Object.keys(val).forEach(function(t){ var o={}; stages.forEach(function(s){ var a=(val[t]&&val[t][s[0]])||[]; if(a.length) o[s[0]]=a; }); if(Object.keys(o).length) clean[t]=o; });
+        var m=el.querySelector('.elst-msg'); m.textContent='جاري الحفظ…';
+        Promise.resolve(opts.onSave(clean)).then(function(){ m.textContent='✔ اتحفظ'; }).catch(function(err){ m.textContent='⚠ '+(err&&err.message?err.message:err); }); return; }
+      closePop();
+    };
+    if(!window.__elstDoc){ window.__elstDoc=1; document.addEventListener("click",closePop); }
+    draw();
+  }
+  function lockNote(map,type,stage){ var a=list(map,type,stage); return a.length?'المسئول: '+a.join('، '):''; }
+  window.ElgStages={STAGES:ST,parse:parse,list:list,allowed:allowed,render:render,lockNote:lockNote};
+})();
+
 /* ELG MAX ERP — الواجهة (المرحلة 1): قائمة جانبية قابلة للطي/الفرد، عرض قائمة أو مربعات، ثيمات، موبايل، صندوق الوارد */
 (function () {
   "use strict";
@@ -68,7 +132,7 @@
     { id: "cs", t: "خدمة العملاء", i: "headset", c: [["tickets", "التذاكر", "headset"], ["cs-ret", "طلبات الاسترجاع", "ret"]] },
     { id: "org", t: "الهيكل التنظيمي", i: "building", c: [["cc", "مراكز التكلفة", "scale"], ["dept", "الأقسام", "building"], ["branches", "الفروع", "building"]] },
     { id: "integ", t: "الربط والتكامل", i: "plug", c: [["i-shopify", "Shopify", "bag"], ["i-ship", "شركات الشحن", "truck"], ["i-pay", "شركات الدفع", "card"], ["i-seller", "حسابات الشركاء والسيلر", "users"], ["i-daftra", "دفترة (سحب البيانات)", "book"]] },
-    { id: "set", t: "الإعدادات", i: "gear", c: [["users", "المستخدمون والصلاحيات", "shield"], ["company", "بيانات الشركة والهوية", "building"], ["acc-map", "ربط الحسابات", "book"], ["audit", "سجل التدقيق", "list"]] }
+    { id: "set", t: "الإعدادات", i: "gear", c: [["users", "المستخدمون والصلاحيات", "shield"], ["stage-own", "مسئولي الدورة المستندية", "users"], ["company", "بيانات الشركة والهوية", "building"], ["acc-map", "ربط الحسابات", "book"], ["audit", "سجل التدقيق", "list"]] }
   ];
   const find = id => { for (const g of MENU) { if (g.id === id) return { g }; for (const c of g.c || []) if (c[0] === id) return { g, c }; } return null; };
 
@@ -137,6 +201,7 @@
     if (id === "dash") return dash();
     if (!can(id)) { setCrumb("غير مصرح"); $("#view").innerHTML = `<div class="soon">ليس لديك صلاحية مشاهدة هذه الشاشة.</div>`; return renderNav(); }
     if (id === "users") return usersPage();
+    if (id === "stage-own") return stageOwnPage();
     if (id === "i-daftra") return daftraPage();
     if (id === "coa") return coaPage();
     if (MASTERS[id]) return mastersPage(id);
@@ -602,7 +667,7 @@
         let note = "", btn;
         if (i === 0) btn = `<button class="btn ${ready ? "primary" : ""}" id="dSave" ${ready ? "" : "disabled"}>${cur.id ? "حفظ التعديل" : "حفظ وتسجيل"}</button>`;
         else btn = `<button class="btn ${ready ? "primary" : ""}" ${ready ? `data-go="${st}"` : "disabled"}>${verbs[i]}</button>`;
-        if (!done && !ok) note = "لا تملك صلاحية هذه المرحلة"; else if (!done && !ready) note = "بانتظار المرحلة السابقة";
+        if (!done && !ok) note = S.perms && (S.perms[id] || S.perms["*"] || {})[need[i]] && !stageOk(id, need[i]) ? "المسئول: " + esc(stageWho(id, need[i])) : "لا تملك صلاحية هذه المرحلة"; else if (!done && !ready) note = "بانتظار المرحلة السابقة";
         if (i === 0 && done && !ready) note = ro ? "" : "لا تملك صلاحية التعديل";
         return `<div class="stage ${done ? "done" : ""} ${ready ? "ready" : ""} ${!done && !ok ? "locked" : ""}"><div class="sh"><i>${done ? "✓" : i + 1}</i>${names[i]}</div>${who_}${note ? `<div class="nt">${note}</div>` : ""}${btn}</div>`;
       }).join("")}</div>`;
@@ -1046,11 +1111,17 @@
   /* ───── الصلاحيات ───── */
   const ACTIONS = [["view", "مشاهدة"], ["create", "تسجيل"], ["edit", "تعديل"], ["review", "مراجعة"], ["post", "ترحيل"], ["approve", "اعتماد"]];
   // S.perms === null يعني كل الصلاحيات (المالك أو مدير المنصة أو المعاينة)
-  const can = (res, act = "view") => { if (res === "dash") return true; if (S.perms === null) return true; const p = S.perms[res] || S.perms["*"]; return !!(p && p[act]); };
+  /* مسئولي الدورة المستندية: لو المرحلة ليها أسماء، هما بس (والمالك) اللي يعملوها */
+  const STAGE_OF = { create: "reg", edit: "reg", review: "rev", approve: "app", post: "post" }, STAGE_RES = ["buy-recv", "sales-issue", "sales-ret", "buy-ret", "buy-inv", "sales-inv", "receipt", "payment"];
+  const stageOk = (res, act) => { const st = STAGE_OF[act]; if (!st || !S.stageOwn) return true; let a = (S.stageOwn[res] || {})[st] || []; if (!a.length && STAGE_RES.includes(res)) a = (S.stageOwn["*"] || {})[st] || []; return !a.length || a.includes(S.session && S.session.user.id); };
+  const stageWho = (res, act) => { const st = STAGE_OF[act]; let a = ((S.stageOwn || {})[res] || {})[st] || []; if (!a.length) a = ((S.stageOwn || {})["*"] || {})[st] || []; return a.map(u => (S.memberNames || {})[u] || "مستخدم").join("، "); };
+  const can = (res, act = "view") => { if (res === "dash") return true; if (S.perms === null) return true; const p = S.perms[res] || S.perms["*"]; return !!(p && p[act]) && stageOk(res, act); };
   const visChildren = g => (g.c || []).filter(c => can(c[0]));
   async function loadPerms() {
-    S.perms = null;
+    S.perms = null; S.stageOwn = null;
     if (DEMO || S.isAdmin || S.role === "owner") return;
+    try { const so = await S.sb.from("stage_owners").select("resource, stage, user_id").eq("company_id", S.company.id); if (!so.error) { S.stageOwn = {}; (so.data || []).forEach(r => { ((S.stageOwn[r.resource] = S.stageOwn[r.resource] || {})[r.stage] = S.stageOwn[r.resource][r.stage] || []).push(r.user_id); }); }
+      const mm = await S.sb.from("company_members").select("user_id, full_name, email").eq("company_id", S.company.id); S.memberNames = {}; (mm.data || []).forEach(m => (S.memberNames[m.user_id] = m.full_name || m.email)); } catch (e) {}
     const { data } = await S.sb.from("user_permissions").select("*").eq("company_id", S.company.id).eq("user_id", S.session.user.id);
     S.perms = {};
     (data || []).forEach(r => { S.perms[r.resource] = { view: r.can_view, create: r.can_create, edit: r.can_edit, review: r.can_review, post: r.can_post, approve: r.can_approve }; });
@@ -1058,6 +1129,27 @@
   const ALL_SCREENS = () => MENU.flatMap(g => g.c ? g.c.map(c => ({ id: c[0], t: c[1], g: g.t })) : (g.id === "inbox" ? [{ id: "inbox", t: g.t, g: "عام" }] : []));
 
   let usersState = { members: [], sel: null, perms: {} };
+  async function stageOwnPage() {
+    setCrumb("الإعدادات", "مسئولي الدورة المستندية");
+    const v = $("#view"); v.innerHTML = `<div class="card"><h3 style="margin-top:0">مسئولي الدورة المستندية</h3><div id="stOw">جاري التحميل…</div></div>`;
+    let members = [], rows = [];
+    if (DEMO) { members = [{ user_id: "u1", full_name: "مستخدم تجريبي" }, { user_id: "u2", full_name: "موظف مبيعات" }]; }
+    else {
+      const m = await S.sb.from("company_members").select("user_id, full_name, email, role").eq("company_id", S.company.id).order("created_at"); members = m.data || [];
+      const r = await S.sb.from("stage_owners").select("resource, stage, user_id").eq("company_id", S.company.id);
+      if (r.error) { $("#stOw").innerHTML = `<div class="soon">لازم يتشغل ملف قاعدة البيانات 0016_stage_owners.sql الأول.<br><small>${esc(r.error.message)}</small></div>`; return; }
+      rows = r.data || [];
+    }
+    const val = {}; rows.forEach(x => { ((val[x.resource] = val[x.resource] || {})[x.stage] = val[x.resource][x.stage] || []).push(x.user_id); });
+    const own = S.isAdmin || S.role === "owner";
+    window.ElgStages.render($("#stOw"), {
+      types: STAGE_RES.map(k => [k, (DT[k] && DT[k].t) || (k === "receipt" ? "سندات القبض" : k === "payment" ? "سندات الصرف" : k), (DT[k] && DT[k].g) || "الخزينة"]),
+      users: members.filter(x => x.role !== "owner").map(x => [x.user_id, x.full_name || x.email || "مستخدم"]),
+      value: val,
+      note: own ? "" : "الحفظ لمالك الشركة بس. ",
+      onSave: async o => { if (DEMO) return; const { error } = await S.sb.rpc("set_stage_owners", { p_company: S.company.id, p_owners: o }); if (error) throw new Error(error.message); toast && toast("اتحفظ المسئولين"); }
+    });
+  }
   async function usersPage() {
     setCrumb("الإعدادات", "المستخدمون والصلاحيات");
     let members;
