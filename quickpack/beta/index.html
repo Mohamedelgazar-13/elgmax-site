@@ -9712,7 +9712,8 @@ function renderShell() {
     if (items.length && !visItems(items).length) return;   // مفيش ولا شاشة مسموحة في القسم ده
     var route = m === 'dashboard' ? 'dashboard' : m === 'inbox' ? 'inbox' : m === 'doccycle' ? 'doccycle' : '', op = !!OPEN_MODS[m];
     h += '<div class="mi mod' + (op ? ' open' : '') + '" data-mod="' + m + '"' + (route ? ' data-r="' + route + '"' : '') + ' title="' + esc(L(mm)) + '">' + icon(m) + '<span class="t">' + esc(L(mm)) + '</span>' + (m === 'inbox' ? '<span class="pill warn" id="inboxN">' + (S.inbox.length || '') + '</span>' : '') + (items.length ? '<span class="car">' + icon(op ? 'minus' : 'plus', 2) + '</span>' : '') + '</div>';
-    if (items.length) { h += '<div class="sub' + (op ? '' : ' hidden') + '" data-sub="' + m + '">'; visItems(items).forEach(function (it) { h += it.hd ? '<div class="mhd">' + esc(it.l()) + '</div>' : '<div class="mi" data-r="' + it.r + '" title="' + esc(it.l()) + '">' + icon(routeIcon(it.r), 1.5) + '<span class="t">' + esc(plainLbl(it.l())) + '</span></div>'; }); h += '</div>'; }
+    if (items.length) { h += '<div class="sub' + (op ? '' : ' hidden') + '" data-sub="' + m + '">'; if (typeof DC_MODS !== 'undefined' && DC_MODS.indexOf(m) >= 0) h += '<div class="mhd">🔄 ' + (S.lang === 'en' ? 'Document cycle' : 'متابعة الدورة المستندية') + '</div><div class="mi" data-r="doccycle/' + m + '" title="">' + icon('doccycle', 1.5) + '<span class="t">' + (S.lang === 'en' ? 'Document cycle tracking' : 'متابعة الدورة المستندية') + '</span></div>';
+      visItems(items).forEach(function (it) { h += it.hd ? '<div class="mhd">' + esc(it.l()) + '</div>' : '<div class="mi" data-r="' + it.r + '" title="' + esc(it.l()) + '">' + icon(routeIcon(it.r), 1.5) + '<span class="t">' + esc(plainLbl(it.l())) + '</span></div>'; }); h += '</div>'; }
   });
   h += '</nav><div class="mi" data-r="guide" style="margin-top:auto;border-top:1px solid rgba(255,255,255,.08)">' + icon('book') + '<span class="t">' + (en ? 'Guide & recommendations' : 'دليل النظام والمقترحات') + '</span></div><a class="elg-pw" href="https://elgmax.com" target="_blank" rel="noopener"><img alt="" src="https://cdn.jsdelivr.net/gh/Mohamedelgazar-13/elgmax-site@main/icon.png"><span>Powered by <b>ELG</b> MAX</span></a><div class="sgrip" title="' + (en ? 'Drag to resize — double-click to reset' : 'اسحب لتغيير العرض — دوستين ترجع للعادي') + '"></div>';
   $('#side').innerHTML = h;
@@ -9771,6 +9772,7 @@ ROUTES.home = function (c) {
   $('#tlOff').onclick = function () { LS.set('tiles', tilesOn() ? '0' : '1'); var tb = $('#side [data-st="tiles"]'); if (tb) tb.classList.toggle('on', tilesOn()); if (!tilesOn()) go('dashboard'); else ROUTES.home(c); };
 };
 ROUTES.mod = function (c, m) {
+  S.lastMod = m;
   var en = S.lang === 'en', mm = S.meta.MODULES[m], items = visItems(MENU[m] || []); if (!mm) return ROUTES.home(c);
   setTitle(L(mm)); var idx = Math.max(0, menuOrder().indexOf(m)), col = TILE_COL[idx % TILE_COL.length];
   var h = '<div class="toolbar" style="margin-bottom:12px"><a class="btn sm ghost" href="#/home">' + icon('home') + ' ' + (en ? 'All modules' : 'كل الأقسام') + '</a><b style="font-size:16px;display:inline-flex;gap:8px;align-items:center;color:' + col + '">' + icon(m) + esc(L(mm)) + '</b><span class="sp"></span>' + tileShapeBar() + '</div>';
@@ -9815,6 +9817,27 @@ function route() {
   var fn = ROUTES[name] || ROUTES.dashboard;
   if ((name === 'docs' || name === 'new') && arg && S.meta.doctypes[arg.split('?')[0]]) { var lv0 = docLevel(arg.split('?')[0]); if (lv0 === 'none' || (name === 'new' && lv0 !== 'edit')) { c.innerHTML = '<div class="card empty">🔒 ' + (S.lang === 'en' ? (lv0 === 'view' ? 'View only — you cannot add new documents here.' : 'This screen is not available for your account.') : (lv0 === 'view' ? 'صلاحيتك مشاهدة بس — مش مسموح بالإضافة هنا.' : 'الشاشة دي مش متاحة لحسابك.')) + '</div>'; return; } }
   try { fn(c, arg); } catch (e) { console.error(e); c.innerHTML = '<div class="card red">' + esc(e.message || e) + '</div>'; }
+  try { modStrip(name, arg, h); } catch (e) {}
+}
+/* شريط الإدارة فوق أي شاشة جواها: 🔄 المتابعة · ➕ الإضافات · ⚙️ العمليات · 📊 التقارير · الكل — علشان التنقل يبقى سهل من غير الرجوع لصفحة الإدارة */
+function modOf(name, arg, h) {
+  if (name === 'mod' || name === 'doccycle') return MENU[arg] ? arg : '';
+  var hit = function (m) { return (MENU[m] || []).some(function (it) { return it.r && (it.r === h || it.r === name + '/' + arg.split('?')[0] || (name === 'new' && it.r === 'docs/' + arg.split('?')[0])); }); };
+  if (S.lastMod && hit(S.lastMod)) return S.lastMod;
+  if (name === 'doc' && S.lastMod) return S.lastMod;
+  var ms = menuOrder().filter(function (m) { return m !== 'reports' && m !== 'masters' && hit(m); }); return ms[0] || '';
+}
+function modStrip(name, arg, h) {
+  var st = $('#modStrip'), c = $('#content'); if (!c) return;
+  if (!st) { st = document.createElement('div'); st.id = 'modStrip'; st.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 16px 0'; c.parentNode.insertBefore(st, c); }
+  var m = modOf(name, arg, h); if (!m || name === 'mod' || !S.meta.MODULES[m] || !(MENU[m] || []).length) { st.style.display = 'none'; st.innerHTML = ''; return; }
+  S.lastMod = m; var en = S.lang === 'en', items = visItems(MENU[m]), kinds = items.filter(function (x) { return x.hd; }).map(function (x) { return x.kind; });
+  var hasCyc = typeof DC_MODS !== 'undefined' && DC_MODS.indexOf(m) >= 0, tabs = (hasCyc ? ['cycle'] : []).concat(kinds).concat(kinds.length > 1 ? ['all'] : []);
+  var TL = { cycle: ['🔄 متابعة الدورة المستندية', '🔄 Document cycle'], all: ['الكل', 'All'] }, curK = name === 'doccycle' ? 'cycle' : '';
+  if (!curK) { var it0 = items.filter(function (x) { return !x.hd && (x.r === h || x.r === name + '/' + arg.split('?')[0] || (name === 'new' && x.r === 'docs/' + arg.split('?')[0])); })[0]; if (it0) curK = itemKind(it0); else if (name === 'doc') curK = 'ops'; }
+  st.style.display = 'flex';
+  st.innerHTML = '<a href="#/mod/' + m + '" class="btn sm ghost" style="font-weight:800">' + icon(m) + ' ' + esc(L(S.meta.MODULES[m])) + '</a>' + tabs.map(function (k) { return '<button class="btn sm' + (k === curK ? ' p' : '') + '" data-mst="' + k + '">' + esc((KIND_LBL[k] || TL[k])[en ? 1 : 0]) + '</button>'; }).join('');
+  $$('[data-mst]', st).forEach(function (b) { b.onclick = function () { LS.set('modTab-' + m, b.dataset.mst); if (location.hash === '#/mod/' + m) route(); else location.hash = '#/mod/' + m; }; });
 }
 window.addEventListener('hashchange', route);
 /* Apps Script بيحط  فأي لينك #/ بيفتح الصفحة برّه البرنامج وتطلع بيضا — نمسك اللينكات الداخلية ونوجّهها جوه */
