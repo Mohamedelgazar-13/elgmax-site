@@ -1491,6 +1491,7 @@ var ROLES = {
 var MODULES = {
   dashboard:  { ar: 'لوحة التحكم',       en: 'Dashboard',        roles: '*' },
   inbox:      { ar: 'المهام المعلقة',     en: 'My Inbox',         roles: '*' },
+  doccycle:   { ar: 'متابعة الدورة المستندية', en: 'Document cycle tracking', roles: '*' },
   masters:    { ar: 'البيانات الأساسية',  en: 'Master Data',      roles: 'admin,mgmt,finance,cfo,planning,sales,purchasing,store' },
   sales:      { ar: 'المبيعات',          en: 'Sales',            roles: 'admin,mgmt,sales,finance,cfo,store' },
   purchasing: { ar: 'المشتريات',         en: 'Purchasing',       roles: 'admin,mgmt,purchasing,finance,cfo,store' },
@@ -2326,7 +2327,7 @@ var AUTH = {
     if (user.perms && !user.isAdmin) {
       var self = this;
       return Object.keys(MODULES).filter(function (m) {
-        if (m === 'dashboard' || m === 'inbox') return true;
+        if (m === 'dashboard' || m === 'inbox' || m === 'doccycle') return true;
         return (self.MOD_AREAS[m] || []).some(function (a) { return self.lv(user, a); });
       });
     }
@@ -4404,6 +4405,28 @@ var REP = {
       return { id: d.id, type: d.type, no: d.no, date: d.date, status: d.status, party: d.party, batch: d.batch, net: U.n(d.net), waitingRoles: roles, age: U.days(d.updatedAt || d.createdAt || d.date), createdBy: d.createdBy };
     }).filter(function (r) { return r.age >= minAge; }).sort(function (a, b) { return b.age - a.age; });
   },
+  /** متابعة الدورة المستندية: كل مستند لسه ما خلصش دورته — واقف في أنهي مرحلة، مستني مين (الوظيفة واليوزرات)، بقاله كام يوم،
+      ومراحل الدورة كلها (اتعمل / واقف هنا / لسه)، والإجراءات المتاحة لليوزر الحالي حسب اختصاصه */
+  docCycle: function (user, f) {
+    f = f || {}; var sla = U.num('SLA_DAYS', 2) || 2, users = DB.all('Users', function (u) { return u.active !== false && u.active !== 'FALSE'; });
+    var R = {}; users.forEach(function (u) { String(u.roles || '').split(',').forEach(function (r) { r = r.trim(); if (r) (R[r] = R[r] || []).push(u.name || u.username); }); });
+    function who(roles, d) { if (roles === '@creator') return [d.createdBy]; var o = []; String(roles || '').split(',').forEach(function (r) { (R[r.trim()] || []).forEach(function (n) { if (o.indexOf(n) < 0) o.push(n); }); }); return o; }
+    return DB.all('Docs', function (d) {
+      if (!DOCTYPES[d.type] || d.status === 'CANCELLED' || d.status === 'POSTED') return false;
+      if (f.from && String(d.date) < f.from) return false; if (f.to && String(d.date) > f.to) return false;
+      var fl = WF.flow(d.type); return f.all || fl.slice(-1)[0].to !== d.status;
+    }).map(function (d) {
+      var fl = WF.flow(d.type), dt = DOCTYPES[d.type], ci = -1;
+      fl.forEach(function (st, i) { if (st.s === d.status) ci = i; });
+      var back = ['REJECTED', 'RETURNED'].indexOf(d.status) >= 0, done = ci < 0 && !back;
+      var steps = fl.map(function (st, i) { return { act: st.act, to: st.to, roles: WF.stepRoles(d.type, st), state: back ? (i === 0 ? 'cur' : 'todo') : done ? 'done' : i < ci ? 'done' : i === ci ? 'cur' : 'todo' }; });
+      var cur = back ? fl[0] : fl[ci], roles = back ? '@creator' : cur ? WF.stepRoles(d.type, cur) : '';
+      var my = []; try { my = WF.actions(user, d).filter(function (x) { return ['cancel', 'price'].indexOf(x) < 0; }); } catch (e) {}
+      var age = U.days(d.updatedAt || d.createdAt || d.date);
+      return { id: d.id, type: d.type, mod: dt.mod, no: d.no, date: d.date, status: d.status, party: d.party, partyType: dt.party, batch: d.batch, net: U.n(d.net), createdBy: d.createdBy,
+        steps: steps, curAct: cur ? cur.act : '', waitingRoles: roles, waitingUsers: roles ? who(roles, d) : [], age: age, late: age > sla, sla: sla, back: back, myActions: my, mine: my.length > 0 || (back && d.createdBy === user.username) };
+    }).sort(function (a, b) { return (b.mine - a.mine) || (b.age - a.age); });
+  },
   /** (8) تحليل كل وردية على حدة */
   shifts: function (f) {
     f = f || {}; var rows = DB.all('ProdReports', function (r) { return (!f.from || String(r.date) >= f.from) && (!f.to || String(r.date) <= f.to); });
@@ -4721,6 +4744,7 @@ function route_(user, a, p) {
     case 'stg.newRun': return STAGES.newRun(user, p);
     case 'run.eligible': AUTH.require(user, RUNS.ROLES); return RUNS.eligible().map(function (x) { return RUNS.strip_(x); });
     case 'run.candidates': return RUNS.candidates(user, p.batch);
+    case 'run.excluded': AUTH.require(user, RUNS.ROLES); return RUNS.eligible(true);   // الباتشات اللي مش ظاهرة في الربط وليه
     case 'run.suggest': return RUNS.suggest(user);
     case 'run.save': return RUNS.save(user, p);
     case 'run.get': AUTH.require(user, RUNS.ROLES + ',store'); return RUNS.get(user, p.tag);
@@ -4803,6 +4827,7 @@ function route_(user, a, p) {
     case 'rep.pipeline': return REP.pipeline(p);
     case 'rep.stages': return REP.stages(p);
     case 'rep.incomplete': return REP.incomplete(p);
+    case 'rep.docCycle': return REP.docCycle(user, p);   // متابعة الدورة المستندية
     case 'rep.shifts': return REP.shifts(p);
     case 'rep.daily': return DAILY.report(p);
     case 'rep.waiting': return DAILY.waiting(p);
@@ -4847,7 +4872,7 @@ function meta_(user) {
     var FGS = ['L', 'W', 'H', 'style', 'flute', 'rega', 'reqFace', 'reqFl1', 'reqMed', 'reqFl2', 'reqBack', 'printing', 'colors', 'finishing', 'perPallet'];   // مواصفات صنف العميل (بتملا أمر التوريد)
     masters[t] = DB.all(t).map(function (r) { var o = {}; if (f) f.forEach(function (k) { o[k] = r[k]; }); else for (var k in r) if (k !== '_row') o[k] = r[k]; if (t === 'Items' && r.type === 'FG' && !r.batch) FGS.forEach(function (k) { if (r[k] !== '' && r[k] !== undefined && r[k] !== null) o[k] = r[k]; }); return o; });
   });
-  var pub = {}; ['COMPANY_NAME', 'COMPANY_NAME_EN', 'VAT_PCT', 'DEF_TONGUE', 'DEF_EXTRA', 'WASTE_TOL_PCT', 'ISSUE_TOL_PCT', 'SLA_DAYS', 'CURRENCY', 'LOGO_URL', 'ROLL_WIDTHS', 'ROLL_STEP', 'MAX_REEL_WIDTH', 'STORE_APPROVAL', 'MIN_TRIM', 'CORR_MIN_LEN', 'CORR_MAX_LEN', 'PRT_MIN_WID', 'PRT_MAX_WID', 'PRT_MAX_LEN', 'PRT_MAX_H', 'GATE_STRICT', 'SOD', 'LOCK_DATE', 'WHT_PCT', 'OPEN_DATE', 'CASH_NEG', 'CREW_SPLIT', 'SCALE_BAUD', 'SCALE_MODE', 'MENU_ORDER', 'HR_REQ_DOCS', 'HR_WEEKLY_OFF', 'EVAL_OBJ_W', 'OT_AFTER_HOURS'].forEach(function (k) { pub[k] = U.setting(k, ''); });
+  var pub = {}; ['COMPANY_NAME', 'SO_START_NO', 'COMPANY_NAME_EN', 'VAT_PCT', 'DEF_TONGUE', 'DEF_EXTRA', 'WASTE_TOL_PCT', 'ISSUE_TOL_PCT', 'SLA_DAYS', 'CURRENCY', 'LOGO_URL', 'ROLL_WIDTHS', 'ROLL_STEP', 'MAX_REEL_WIDTH', 'STORE_APPROVAL', 'MIN_TRIM', 'CORR_MIN_LEN', 'CORR_MAX_LEN', 'PRT_MIN_WID', 'PRT_MAX_WID', 'PRT_MAX_LEN', 'PRT_MAX_H', 'GATE_STRICT', 'SOD', 'LOCK_DATE', 'WHT_PCT', 'OPEN_DATE', 'CASH_NEG', 'CREW_SPLIT', 'SCALE_BAUD', 'SCALE_MODE', 'MENU_ORDER', 'HR_REQ_DOCS', 'HR_WEEKLY_OFF', 'EVAL_OBJ_W', 'OT_AFTER_HOURS'].forEach(function (k) { pub[k] = U.setting(k, ''); });
   DB.all('Settings').forEach(function (r) { if (/^(INCENT_|WASTE_TOL_|PRICE_KWH|PRICE_DIESEL|MACH_HOUR_)/.test(String(r.key))) pub[r.key] = r.value; });
   var tables = {}; for (var t in TABLES) if (!TABLES[t].sys) tables[t] = { ar: TABLES[t].ar, en: TABLES[t].en, key: TABLES[t].key, mod: TABLES[t].mod, fields: TABLES[t].fields, edit: AUTH.has(user, TABLE_EDIT[t] || 'admin') };
   return { app: APP, user: user, modules: AUTH.modules(user), roles: ROLES, MODULES: MODULES, tables: tables, doctypes: DOCTYPES, flows: FLOWS, status: STATUS, linesets: LINESETS,
@@ -5392,12 +5417,22 @@ function supWeights3_() {
 }
 /** ملاحظات المخازن: وحدات «لفة» و«بالتة» + تكويد البكر الملك «كويك-0001» (البكر القديم بيفضل بكوده). علامته SUP_WT_V = 4 */
 function storeNotes4_() {
-  if (U.n(U.setting('SUP_WT_V', 0)) >= 4 || !DB.get('Lists', 'UNITS-1')) return;
+  if (U.n(U.setting('SUP_WT_V', 0)) >= 4 || !DB.get('Lists', 'UNITS-1')) { soStart5_(); return; }
   var lst = DB.all('Lists', function (x) { return x.list === 'UNITS'; }), mx = lst.length;
   [['لفة', 'Roll'], ['بالتة', 'Pallet']].forEach(function (u) { if (!lst.some(function (x) { return x.value === u[0]; })) { mx++; DB.insert('Lists', { id: 'UNITS-W' + mx, list: 'UNITS', value: u[0], nameAr: u[0], nameEn: u[1], sort: mx, active: true }); } });
   if (!DB.get('Settings', 'REEL_QP_PREFIX')) DB.insert('Settings', { key: 'REEL_QP_PREFIX', value: 'كويك', note: 'بداية كود البكر الملك (تسعير) — كويك-0001. البكر القديم بالأرقام بيفضل بكوده. فاضي = أرقام بس زي الأول' });
   DB.update('Settings', 'SUP_WT_V', { value: 4, note: 'ملاحظات المخازن: وحدات لفة/بالتة + تكويد كويك-' });
   try { audit_('system', 'STORE_NOTES4', 'Lists', 'UNITS', {}); } catch (e) {}
+  DB.reset(); soStart5_();
+}
+/** ترقيم أوامر التوريد (= رقم الباتش) يبدأ من P1/3374 — بيتحفظ في الإعدادات، و«مسح العمليات» بيرجّع العداد له. علامته SUP_WT_V = 5 */
+function soStart5_() {
+  if (U.n(U.setting('SUP_WT_V', 0)) !== 4) return;
+  if (!DB.get('Settings', 'SO_START_NO')) DB.insert('Settings', { key: 'SO_START_NO', value: 3374, note: 'أول رقم لأمر التوريد / الباتش (P1/3374) — مسح العمليات بيرجّع الترقيم له' });
+  var c = DB.get('Counters', 'DOC_SO'), st = U.num('SO_START_NO', 3374);
+  if (!c) DB.insert('Counters', { name: 'DOC_SO', last: st - 1 }); else if (U.n(c.last) < st - 1) DB.update('Counters', 'DOC_SO', { last: st - 1 });
+  DB.update('Settings', 'SUP_WT_V', { value: 5, note: 'ترقيم أوامر التوريد من P1/3374' });
+  try { audit_('system', 'SO_START', 'Counters', 'DOC_SO', { start: st }); } catch (e) {}
   DB.reset();
 }
 function migrate17_() {
@@ -5768,6 +5803,7 @@ var ADMIN = {
   reset: function (user, mode, confirm) {
     AUTH.require(user, 'admin');
     if (confirm !== 'مسح' && confirm !== 'DELETE') throw new Error('ERR_CONFIRM');
+    if (mode === 'OPS') return this.resetOps_(user);
     var bk = this.backup(user, 'قبل المسح');
     var list = TX_TABLES.slice();
     if (mode === 'ALL') Object.keys(TABLES).forEach(function (t) { if (t !== 'Users' && t !== 'Settings' && list.indexOf(t) < 0) list.push(t); });
@@ -5776,6 +5812,31 @@ var ADMIN = {
     var sb = resetSupabase_(list);
     audit_(user.username, 'RESET_' + mode, 'Spreadsheet', '', { tables: list.length, backup: bk.url, supabase: sb });
     return { cleared: list, backup: bk, supabase: sb };
+  },
+  /** مسح العمليات مع الاحتفاظ بالرصيد الافتتاحي: رصيد أول المدة المخزني (OPEN) وقيد الأرصدة الافتتاحية (OBGL) بيفضلوا،
+      وكل باقي المستندات والحركات والباتشات والخطط والتشغيلات بتتمسح. البيانات الأساسية والحضور والمرتبات زي ما هي.
+      البكر الافتتاحي بيرجع «في المخزن» من غير حجز. ترقيم أوامر التوريد (الباتش) بيبدأ من SO_START_NO */
+  resetOps_: function (user) {
+    var bk = this.backup(user, 'قبل مسح العمليات'), KEEP = { OPEN: 1, OBGL: 1 }, keep = {}, out = {};
+    DB.all('Docs').forEach(function (d) { if (KEEP[d.type] && d.status !== 'CANCELLED') keep[d.id] = d; });
+    function byDoc(r) { return !keep[r.docId]; }
+    out.DocLines = DB.removeWhere('DocLines', byDoc);
+    ['Approvals', 'Stock', 'GL', 'Attachments', 'Gate', 'ProdReports', 'CrewLog'].forEach(function (t) { out[t] = DB.removeWhere(t, byDoc); });
+    out.Docs = DB.removeWhere('Docs', function (d) { return !keep[d.id]; });
+    ['Batches', 'Plans', 'Runs', 'BankClear'].forEach(function (t) { out[t] = DB.removeWhere(t, function () { return true; }); });
+    // البكر: اللي ملوش سطر في الرصيد الافتتاحي بيتمسح، والافتتاحي يرجع في المخزن من غير حجز
+    var openReel = {};
+    DB.all('DocLines', function (l) { return keep[l.docId] && l.reel; }).forEach(function (l) { var d = keep[l.docId]; openReel[l.reel] = l.wh || d.wh2 || d.wh || 'RAW'; });
+    out.Reels = DB.removeWhere('Reels', function (r) { return !openReel[r.serial]; });
+    var rp = 0; DB.all('Reels').forEach(function (r) { DB.update('Reels', r.serial, { status: 'IN_STORE', location: openReel[r.serial], resBatch: '', resLayer: '' }); rp++; });
+    out.reelsKept = rp;
+    // العدادات: كل الترقيم يبدأ من جديد ماعدا مستندات الرصيد الافتتاحي — وأمر التوريد (الباتش) من الرقم المحدد
+    var soStart = Math.max(1, Math.floor(U.num('SO_START_NO', 1)));
+    DB.removeWhere('Counters', function (c) { return ['DOC_OPEN', 'DOC_OBGL'].indexOf(c.name) < 0; });
+    DB.insert('Counters', { name: 'DOC_SO', last: soStart - 1 });
+    DB.reset();
+    audit_(user.username, 'RESET_OPS', 'Docs', '', { kept: Object.keys(keep).length, removed: out, soStart: soStart, backup: bk.url });
+    return { mode: 'OPS', keptDocs: Object.keys(keep).length, removed: out, soStart: soStart, backup: bk };
   }
 };
 
@@ -6714,19 +6775,30 @@ var RUNS = {
   },
 
   /** الباتشات اللي ينفع تتربط: مخططة، لسه فاضل منها كمية على خط الإنتاج */
-  eligible: function () {
-    var ctx = PLAN.ctx(), inRuns = this.planned(), self = this, out = [];
-    DB.all('Batches', function (b) { return self.OPEN.indexOf(String(b.status)) >= 0; }).forEach(function (b) {
-      var p = DB.get('Plans', b.batch); if (!p || !U.n(p.L)) return;
+  eligible: function (why) {
+    var ctx = PLAN.ctx(), inRuns = this.planned(), self = this, out = [], ex = [];
+    function no(b, r) { if (why) ex.push({ batch: b.batch, customer: b.customer, status: b.status, reason: r }); }
+    DB.all('Batches', function (b) { if (self.OPEN.indexOf(String(b.status)) >= 0) return true; if (why && ['CLOSED', 'CANCELLED', 'DONE'].indexOf(String(b.status)) < 0) no(b, 'STATUS'); return false; }).forEach(function (b) {
+      var p = DB.get('Plans', b.batch); if (!p || !U.n(p.L)) { no(b, 'NO_PLAN'); return; }
       var c = PlanCalc.calc(p, ctx), prod = U.n(c.prodQty) || U.n(b.qty), done = 0;
+      if (!self.hasMat_(c)) { no(b, 'NO_MAT'); return; }   // خطة من غير خامات (جرامات الطبقات فاضية) مينفعش تتربط — الخامات مش هتطلع في أمر التشغيل ولا في الصرف
       try { var g = STAGES.progress(b.batch).phases.filter(function (x) { return x.phase === 'CORR'; })[0]; done = g ? U.n(g.goodQty) + U.n(g.wasteQty) : 0; } catch (e) {}
       var rem = Math.max(0, prod - Math.max(done, inRuns[b.batch] || 0));
-      if (rem <= 0) return;
+      if (rem <= 0) { no(b, done >= prod ? 'DONE_CORR' : 'IN_RUNS'); return; }
       out.push({ batch: b.batch, customer: b.customer, product: b.product || p.product || '', sig: PlanCalc.matSig(c), flute: c.flute, prodQty: prod, inRuns: inRuns[b.batch] || 0, done: done, remaining: rem,
         width: U.n(c.totalWid), len: U.n(c.totalLen), strips: U.n(c.strips), roll: U.n(c.rollWidth), scrapPct: U.n(c.scrapPct), c: c,
         layers: ['Face', 'Fl1', 'Med', 'Fl2', 'Back'].filter(function (x) { return U.n(c['g' + x]); }).map(function (x) { return ((DB.get('PaperTypes', c['p' + x]) || {}).nameAr || c['p' + x] || '') + ' ' + c['g' + x]; }).join(' / ') });
     });
-    return out;
+    return why ? ex : out;
+  },
+  hasMat_: function (c) { return ['Face', 'Fl1', 'Med', 'Fl2', 'Back'].some(function (x) { return U.n(c['g' + x]) > 0; }); },
+  /** خامات التشغيلة (لو اتحفظت قبل ما الخامات تتكتب في الخطة): بتتحسب من خطة الباتش الأول × عرض البكرة × الطول المتري */
+  layers_: function (r, cfg) {
+    var p = DB.get('Plans', r.batchA) || DB.get('Plans', r.batchB); if (!p) return null;
+    var c = PlanCalc.calc(p, PLAN.ctx()); if (!this.hasMat_(c)) { var p2 = DB.get('Plans', r.batchB); if (p2) { c = PlanCalc.calc(p2, PLAN.ctx()); } if (!this.hasMat_(c)) return null; }
+    var fac = { Face: 1, Fl1: U.n(c.f1) || 1, Med: 1, Fl2: U.n(c.f2) || 1, Back: 1 }, m = U.n(cfg.meters || r.meters), roll = U.n(cfg.roll || r.roll);
+    var L = ['Face', 'Fl1', 'Med', 'Fl2', 'Back'].filter(function (x) { return U.n(c['g' + x]) > 0; }).map(function (x) { return { layer: x, paperType: c['p' + x], gsm: U.n(c['g' + x]), kg: U.r(m * roll / 100 * U.n(c['g' + x]) * fac[x] / 1000, 1) }; });
+    return L.length ? L : null;
   },
   strip_: function (x) {
     var o = {}; for (var k in x) if (k !== 'c') o[k] = x[k];
@@ -6766,6 +6838,7 @@ var RUNS = {
     var all = this.eligible(), a = all.filter(function (x) { return x.batch === p.batchA; })[0], b = all.filter(function (x) { return x.batch === p.batchB; })[0];
     if (!a || !b) throw new Error('ERR_RUN_NOT_ELIGIBLE');
     if (a.sig !== b.sig) throw new Error('ERR_RUN_MATERIALS');
+    if (!this.hasMat_(a.c)) throw new Error('ERR_RUN_NO_MAT');
     var o = this.opt(); o.stripsA = U.n(p.stripsA); o.stripsB = U.n(p.stripsB); o.roll = U.n(p.roll);
     var cb = PlanCalc.combo(a.c, b.c, a.remaining, b.remaining, o); if (!cb) throw new Error('ERR_RUN_WIDTH');
     var tag = 'RUN-' + DB.nextNo('RUN', '', 4);
@@ -6779,6 +6852,11 @@ var RUNS = {
   get: function (user, tag) {
     var r = DB.get('Runs', tag); if (!r) throw new Error('ERR_NOTFOUND');
     var o = {}; for (var k in r) if (k !== '_row') o[k] = r[k]; o.cfg = U.json(r.cfg);
+    if (!(o.cfg.layers || []).length) {   // تشغيلة قديمة اتحفظت والخطة من غير خامات ← لو الخامات اتكتبت في الخطة بعد كده تتحسب وتتحفظ
+      var L = this.layers_(r, o.cfg);
+      if (L) { o.cfg.layers = L; o.cfg.totalKg = U.r(L.reduce(function (s0, x) { return s0 + x.kg; }, 0), 1); o.totalKg = o.cfg.totalKg; try { DB.update('Runs', tag, { cfg: JSON.stringify(o.cfg), totalKg: o.totalKg }); } catch (e) {} }
+      else o.noMat = true;
+    }
     var ba = DB.get('Batches', r.batchA) || {}, bb = DB.get('Batches', r.batchB) || {};
     o.a = { batch: r.batchA, customer: ba.customer, product: ba.product, plan: DB.get('Plans', r.batchA) || {} }; o.b = { batch: r.batchB, customer: bb.customer, product: bb.product, plan: DB.get('Plans', r.batchB) || {} };
     var stg = DB.all('Docs', function (d) { return d.type === 'STG' && U.json(d.extra).runTag === tag; })[0];
@@ -8849,7 +8927,7 @@ var ERRS = {
   ERR_ACTION: ['إجراء غير مسموح في هذه الحالة', 'Action not allowed now'], ERR_PAYROLL_POSTED: ['المسير مرحل بالفعل', 'Payroll already posted'], ERR_TPL_EMPTY: ['النموذج بدون عناصر', 'Template has no lines'],
   ERR_SLOW: ['البرنامج بيرد ببطء دلوقتي (النت شغال) — استنى شوية وافتح الصفحة تاني تتأكد إن العملية خلصت', 'The server is slow right now (you are online) — wait a bit and reopen the page to check'], ERR_BUSY: ['فيه حفظ تاني شغال دلوقتي — جرّب كمان ثواني', 'Another save is running — try again in a few seconds'],
   ERR_OFFLINE_NET: ['مفيش اتصال بالنت — العملية دي محتاجة نت', 'No connection — this needs internet'], ERR_OFFLINE_ACTION: ['الاعتماد/الترحيل محتاج نت — احفظ دلوقتي واعتمد لما النت يرجع', 'Approval/posting needs a connection — save now, approve when online'],
-  ERR_OFFLINE_NODATA: ['البيانات دي مش متحملة على الجهاز — افتحها مرة وانت متصل', 'Not available offline — open it once while online'], ERR_OFFLINE_SYNC_FIRST: ['المستند لسه ماتزامنش — استنى النت', 'Document not synced yet'], ERR_NOTFOUND: ['غير موجود', 'Not found'], ERR_WIP_REMAIN: ['فيه بكر متبقي في مخزن تحت التشغيل للباتش — اعمل مرتجع أو حوّله لباتش تاني، أو علّم "اعتبار المتبقي استهلاك"', 'Reels remain in WIP — return or move them, or tick "treat remainder as consumed"'], ERR_NO_REMAIN: ['مفيش متبقي تحت التشغيل للباتش', 'Nothing left in WIP'], ERR_PHASE: ['اختار المرحلة', 'Choose the phase'], ERR_STORE_PERM: ['المخزن ده مش من المخازن المسموحة ليك', 'This store is not allowed for you'], ERR_BATCH_OR_SHIFT: ['اكتب الباتش أو اختار الوردية', 'Enter a batch or choose the shift'], ERR_SHIFT_RET: ['المرتجع أكتر من المصروف للوردية دي في اليوم ده. المتاح:', 'Return exceeds what was issued to this shift. Available:'], ERR_EST_WT: ['التسعير بالطن: اكتب وزن القطعة (كجم) لكل صنف', 'Per-ton pricing: enter the unit weight for every line'], ERR_PAPER_TYPE: ['اختار نوع الورق', 'Choose the paper type'], ERR_MAT_AVAIL: ['الكمية المستهلكة أكبر من المصروف لتحت التشغيل — اصرف خامات مساعدة للباتش الأول. المتاح:', 'Consumed more than issued to WIP. Available:'], ERR_UNDO_LATER: ['مينفعش — فيه مرحلة بعدها اتعتمدت أو اتورّد منه منتج تام. ألغي اللي بعده الأول', 'A later phase or FG receipt exists — undo that first'], ERR_GOOD_OVER_PAPER: ['وزن الشيتات السليمة أكبر من وزن البكر المصروف للتشغيلة — اصرف باقي الطبقات (وش/سنة/حشو/ظهر) أو راجع وزن العينة', 'Good sheets weigh more than the paper issued — issue the remaining layers or check the sample weight'], ERR_NO_PREV: ['مفيش حاجة مستلمة للمرحلة دي — اعتمد تقرير المرحلة اللي قبلها الأول', 'Nothing received yet — approve the previous phase report first'], ERR_IN_OVER: ['المستلم أكتر من المتاح من المرحلة اللي قبلها', 'Received is more than available from the previous phase'], ERR_RUN_TAG: ['التشغيلة مش متحددة', 'Run not defined'], ERR_NO_REELS_WIP: ['مفيش بكر مصروف للتشغيلة/الباتش في تحت التشغيل — اصرف البكر الأول', 'No reels issued to this run yet'], ERR_ISS_REEL_ONLY: ['إذن صرف البكر للبكر بس — الحبر واللاصق وغيره من إذن صرف الخامات المساعدة', 'Reel issue accepts reels only — use the auxiliary materials issue'],
+  ERR_OFFLINE_NODATA: ['البيانات دي مش متحملة على الجهاز — افتحها مرة وانت متصل', 'Not available offline — open it once while online'], ERR_OFFLINE_SYNC_FIRST: ['المستند لسه ماتزامنش — استنى النت', 'Document not synced yet'], ERR_NOTFOUND: ['غير موجود', 'Not found'], ERR_WIP_REMAIN: ['فيه بكر متبقي في مخزن تحت التشغيل للباتش — اعمل مرتجع أو حوّله لباتش تاني، أو علّم "اعتبار المتبقي استهلاك"', 'Reels remain in WIP — return or move them, or tick "treat remainder as consumed"'], ERR_NO_REMAIN: ['مفيش متبقي تحت التشغيل للباتش', 'Nothing left in WIP'], ERR_PHASE: ['اختار المرحلة', 'Choose the phase'], ERR_STORE_PERM: ['المخزن ده مش من المخازن المسموحة ليك', 'This store is not allowed for you'], ERR_BATCH_OR_SHIFT: ['اكتب الباتش أو اختار الوردية', 'Enter a batch or choose the shift'], ERR_SHIFT_RET: ['المرتجع أكتر من المصروف للوردية دي في اليوم ده. المتاح:', 'Return exceeds what was issued to this shift. Available:'], ERR_EST_WT: ['التسعير بالطن: اكتب وزن القطعة (كجم) لكل صنف', 'Per-ton pricing: enter the unit weight for every line'], ERR_PAPER_TYPE: ['اختار نوع الورق', 'Choose the paper type'], ERR_MAT_AVAIL: ['الكمية المستهلكة أكبر من المصروف لتحت التشغيل — اصرف خامات مساعدة للباتش الأول. المتاح:', 'Consumed more than issued to WIP. Available:'], ERR_UNDO_LATER: ['مينفعش — فيه مرحلة بعدها اتعتمدت أو اتورّد منه منتج تام. ألغي اللي بعده الأول', 'A later phase or FG receipt exists — undo that first'], ERR_GOOD_OVER_PAPER: ['وزن الشيتات السليمة أكبر من وزن البكر المصروف للتشغيلة — اصرف باقي الطبقات (وش/سنة/حشو/ظهر) أو راجع وزن العينة', 'Good sheets weigh more than the paper issued — issue the remaining layers or check the sample weight'], ERR_NO_PREV: ['مفيش حاجة مستلمة للمرحلة دي — اعتمد تقرير المرحلة اللي قبلها الأول', 'Nothing received yet — approve the previous phase report first'], ERR_IN_OVER: ['المستلم أكتر من المتاح من المرحلة اللي قبلها', 'Received is more than available from the previous phase'], ERR_RUN_TAG: ['التشغيلة مش متحددة', 'Run not defined'], ERR_RUN_NO_MAT: ['خطة الباتش مفيهاش خامات (نوع الورق والجرام لكل طبقة) — كمّلها في الخطة الأول', 'The batch plan has no materials (paper/gsm per layer) — complete the plan first'], ERR_RUN_MATERIALS: ['الباتشين خاماتهم مختلفة — مينفعش يتربطوا', 'Different materials — cannot combine'], ERR_NO_REELS_WIP: ['مفيش بكر مصروف للتشغيلة/الباتش في تحت التشغيل — اصرف البكر الأول', 'No reels issued to this run yet'], ERR_ISS_REEL_ONLY: ['إذن صرف البكر للبكر بس — الحبر واللاصق وغيره من إذن صرف الخامات المساعدة', 'Reel issue accepts reels only — use the auxiliary materials issue'],
   ERR_CREW_PCT: ['مجموع نسب توزيع العمال لازم يبقى 100%', 'Crew percentages must total 100%'], ERR_ISSM_NO_REEL: ['البكر بيتصرف من إذن صرف البكر', 'Reels go on the reel issue'], ERR_REEL_REQ: ['اختار كود البكرة', 'Choose the reel'], ERR_OWN_REEL: ['البكرة دي ملك الشركة مش أمانة', 'This reel is company-owned, not consignment'], ERR_SAME_OWNER: ['البكرة أصلاً ملك نفس الطرف', 'Already owned by this party'],
   ERR_IMPORT_HEADER: ['مش لاقي صف العناوين (لازم يبقى فيه عمود الكمية وكود الصنف أو البكرة)', 'Header row not found'], ERR_IMPORT_ROWS: ['فيه سطور فيها أخطاء — صلّحها أو علّم "تجاهل السطور اللي فيها أخطاء"', 'Some rows have errors'],
   ERR_FILE_BIG: ['الملف أكبر من المسموح', 'File too large'], ERR_FILE_TYPE: ['نوع الملف مش مسموح (صور أو PDF أو Excel بس)', 'File type not allowed'], ERR_SHEET: ['الشيت مش موجود', 'Sheet not found']
@@ -9512,9 +9590,9 @@ var IC = {
   plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>', chev: '<path d="m15 18-6-6 6-6"/>',
   cutter: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/>'
 };
-function icon(k, sw) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (sw || 1.6) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IC[k] || IC.doc) + '</svg>'; }
+function icon(k, sw) { if (k === 'doccycle') k = IC.layers ? 'layers' : 'inbox'; return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (sw || 1.6) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IC[k] || IC.doc) + '</svg>'; }
 /* أيقونة لكل شاشة (للقائمة والمربعات) حسب نوعها */
-var RT_IC = { dashboard: 'dashboard', inbox: 'inbox', batches: 'layers', runs: 'link', soprint: 'printer', boxstyles: 'box', printforms: 'printer', pricing: 'pricing', profit: 'reports', toncosts: 'coins', custav: 'pricing',
+var RT_IC = { dashboard: 'dashboard', inbox: 'inbox', doccycle: 'layers', batches: 'layers', runs: 'link', soprint: 'printer', boxstyles: 'box', printforms: 'printer', pricing: 'pricing', profit: 'reports', toncosts: 'coins', custav: 'pricing',
   stock: 'box', reels: 'reel', stockimport: 'upload', prints: 'printer', incomplete: 'alert', prodboard: 'dashboard', stagerep: 'pin', prodarchive: 'archive', floor: 'production', sfg: 'stores', incentives: 'coins', wastebal: 'scale',
   treasury: 'finance', cheques: 'receipt', bankrec: 'bank', opening: 'book', analysis: 'reports', pipeline: 'layers', shifts: 'clock', salesan: 'reports', puran: 'reports', batchcosts: 'coins', gate: 'security',
   hractions: 'hr', attendance: 'clock', payroll: 'coins', appearance: 'palette', menuorder: 'menu', screenperms: 'lock', userperms: 'lock', dailyrep: 'printer', datatools: 'upload', guide: 'book', tb: 'reports', income: 'reports' };
@@ -9538,7 +9616,7 @@ function storeAllowed(wt) { var st = (S.user && S.user.stores) || []; return S.u
 function ST(wt) { return { st: wt, r: 'store/' + wt, l: function () { return (STORE_OPS[wt] || {}).icon + ' ' + storeName(wt); } }; }
 function HD(ar, en) { return { hd: 1, l: function () { return S.lang === 'en' ? en : ar; } }; }
 var MENU = {
-  dashboard: [], inbox: [],
+  dashboard: [], inbox: [], doccycle: [],
   sales: [HD('العمليات', 'Operations'), D('SO'), D('DN'), D('MDN'), D('SINV'), D('SRET'), D('RSALE'), HD('التقارير', 'Reports'), R('soprint', 'soPrint'), R('salesan', 'salesAn'), HD('البيانات الأساسية', 'Master data'), TB('Customers'), TB('Lists')],
   purchasing: [HD('العمليات', 'Operations'), D('PR'), D('PO'), D('GRN'), D('PINV'), D('PRET'), HD('التقارير', 'Reports'), R('puran', 'purAn'), HD('البيانات الأساسية', 'Master data'), TB('Suppliers')],
   planning: [R('batches', 'batches'), R('runs', 'runsT'), R('soprint', 'soPrint'), R('boxstyles', 'boxStylesT'), R('printforms', 'printFormsT'), TB('Flutes'), TB('Lists'), TB('BoxStyles'), TB('MfgTemplates'), TB('MfgTemplateLines')],
@@ -9576,9 +9654,22 @@ function docLevel(type) {
   ((S.user && S.user.screens) || []).forEach(function (k) { var b = k.replace(/:v$/, ''); if ((dt.stock && b.indexOf('store/') === 0) || (['STG', 'QC', 'PROD', 'FGR', 'WCHK', 'WSTR', 'CHG'].indexOf(type) >= 0 && ['floor', 'prodboard', 'sfg'].indexOf(b) >= 0)) { var l = screenLevel(b); if (R[l] > R[best]) best = l; } });
   return best;
 }
+/* كل إدارة 3 أجزاء: ➕ الإضافات (البيانات الأساسية) · ⚙️ العمليات · 📊 التقارير — الشاشة بتتصنف تلقائي (القائمة الجانبية وصفحة الإدارة) */
+var KIND_ADD = ['boxstyles', 'printforms', 'appearance', 'menuorder', 'userperms', 'screenperms', 'datatools', 'toncosts'];
+var KIND_OPS = ['treasury', 'cheques', 'bankrec', 'opening', 'stockimport', 'batches', 'runs', 'floor', 'prodboard', 'sfg', 'gate', 'attendance', 'payroll', 'hractions', 'incentives', 'pricing', 'soprint', 'doccycle'];
+function itemKind(it) {
+  if (/^table\//.test(it.r)) return 'add';
+  if (/^(docs|store)\//.test(it.r) || /^doc\//.test(it.r)) return 'ops';
+  if (KIND_ADD.indexOf(it.r) >= 0) return 'add';
+  if (KIND_OPS.indexOf(it.r) >= 0) return 'ops';
+  return 'rep';
+}
+var KIND_LBL = { add: ['➕ الإضافات (البيانات الأساسية)', '➕ Master data'], ops: ['⚙️ العمليات', '⚙️ Operations'], rep: ['📊 التقارير', '📊 Reports'] };
 function visItems(items) {
-  var out = [], hd = null;
-  items.forEach(function (it) { if (it.hd) { hd = it; return; } if ((it.st && !storeAllowed(it.st)) || !screenOk(it.r) || (S.user.perms && /^docs\//.test(it.r) && docLevel(it.r.substring(5)) === 'none')) return; if (hd) { out.push(hd); hd = null; } out.push(it); });
+  var g = { add: [], ops: [], rep: [], seen: {} };
+  items.forEach(function (it) { if (it.hd) return; if ((it.st && !storeAllowed(it.st)) || !screenOk(it.r) || (S.user.perms && /^docs\//.test(it.r) && docLevel(it.r.substring(5)) === 'none')) return; if (g.seen[it.r]) return; g.seen[it.r] = 1; g[itemKind(it)].push(it); });
+  var out = [];
+  ['add', 'ops', 'rep'].forEach(function (k) { if (!g[k].length) return; out.push({ hd: 1, kind: k, l: function () { return KIND_LBL[k][S.lang === 'en' ? 1 : 0]; } }); out = out.concat(g[k]); });
   return out;
 }
 /* القائمة الجانبية: عرض (عادي / عريض / أيقونات) + سحب الحافة لتغيير العرض، فرد وطي كل الأقسام، وكل الأقسام مقفولة (+) أول ما البرنامج يفتح
@@ -9619,7 +9710,7 @@ function renderShell() {
     if (mods.indexOf(m) < 0) return;
     var mm = S.meta.MODULES[m], items = MENU[m];
     if (items.length && !visItems(items).length) return;   // مفيش ولا شاشة مسموحة في القسم ده
-    var route = m === 'dashboard' ? 'dashboard' : m === 'inbox' ? 'inbox' : '', op = !!OPEN_MODS[m];
+    var route = m === 'dashboard' ? 'dashboard' : m === 'inbox' ? 'inbox' : m === 'doccycle' ? 'doccycle' : '', op = !!OPEN_MODS[m];
     h += '<div class="mi mod' + (op ? ' open' : '') + '" data-mod="' + m + '"' + (route ? ' data-r="' + route + '"' : '') + ' title="' + esc(L(mm)) + '">' + icon(m) + '<span class="t">' + esc(L(mm)) + '</span>' + (m === 'inbox' ? '<span class="pill warn" id="inboxN">' + (S.inbox.length || '') + '</span>' : '') + (items.length ? '<span class="car">' + icon(op ? 'minus' : 'plus', 2) + '</span>' : '') + '</div>';
     if (items.length) { h += '<div class="sub' + (op ? '' : ' hidden') + '" data-sub="' + m + '">'; visItems(items).forEach(function (it) { h += it.hd ? '<div class="mhd">' + esc(it.l()) + '</div>' : '<div class="mi" data-r="' + it.r + '" title="' + esc(it.l()) + '">' + icon(routeIcon(it.r), 1.5) + '<span class="t">' + esc(plainLbl(it.l())) + '</span></div>'; }); h += '</div>'; }
   });
@@ -9683,12 +9774,20 @@ ROUTES.mod = function (c, m) {
   var en = S.lang === 'en', mm = S.meta.MODULES[m], items = visItems(MENU[m] || []); if (!mm) return ROUTES.home(c);
   setTitle(L(mm)); var idx = Math.max(0, menuOrder().indexOf(m)), col = TILE_COL[idx % TILE_COL.length];
   var h = '<div class="toolbar" style="margin-bottom:12px"><a class="btn sm ghost" href="#/home">' + icon('home') + ' ' + (en ? 'All modules' : 'كل الأقسام') + '</a><b style="font-size:16px;display:inline-flex;gap:8px;align-items:center;color:' + col + '">' + icon(m) + esc(L(mm)) + '</b><span class="sp"></span>' + tileShapeBar() + '</div>';
-  var grp = '', out = []; items.forEach(function (it) { if (it.hd) { out.push({ hd: it.l() }); return; } out.push(it); });
-  var open = false; out.forEach(function (it) { if (it.hd) { if (open) h += '</div>'; h += '<div class="tsec">' + esc(it.hd) + '</div><div class="tiles sm sh-' + LS.get('tileShape', 'card') + '">'; open = true; return; }
-    if (!open) { h += '<div class="tiles sm sh-' + LS.get('tileShape', 'card') + '">'; open = true; }
-    h += '<a class="tile" href="#/' + it.r + '" style="--tc:' + col + '"><span class="ti">' + icon(routeIcon(it.r), 1.4) + '</span><span class="tn">' + esc(plainLbl(it.l())) + '</span></a>'; });
-  if (open) h += '</div>';
+  /* تبويبات الإدارة: متابعة الدورة المستندية (مستندات الإدارة دي بس) / الإضافات / العمليات / التقارير / الكل — آخر تبويب بيتفتكر لكل إدارة */
+  var G = {}, kinds = []; items.forEach(function (it) { if (it.hd) { kinds.push(it.kind); G[it.kind] = []; return; } G[kinds[kinds.length - 1]].push(it); });
+  var hasCyc = typeof DC_MODS !== 'undefined' && DC_MODS.indexOf(m) >= 0, tabs = (hasCyc ? ['cycle'] : []).concat(kinds).concat(kinds.length > 1 ? ['all'] : []);
+  var TL = { cycle: ['🔄 متابعة الدورة المستندية', '🔄 Document cycle'], all: ['الكل', 'All'] };
+  var cur = LS.get('modTab-' + m, ''); if (tabs.indexOf(cur) < 0) cur = kinds.indexOf('ops') >= 0 ? 'ops' : tabs[0];
+  h += '<div class="seg modtabs" style="margin:4px 0 14px;display:flex;gap:6px;flex-wrap:wrap">' + tabs.map(function (k) { var lb = (KIND_LBL[k] || TL[k])[en ? 1 : 0]; return '<button class="btn' + (k === cur ? ' p' : '') + '" data-mtab="' + k + '" style="font-size:15px;padding:8px 18px">' + esc(lb) + (G[k] ? ' <span class="pill" style="margin-inline-start:6px">' + G[k].length + '</span>' : '') + '</button>'; }).join('') + '</div>';
+  function tilesOf(list) { return '<div class="tiles sm sh-' + LS.get('tileShape', 'card') + '">' + list.map(function (it) { return '<a class="tile" href="#/' + it.r + '" style="--tc:' + col + '"><span class="ti">' + icon(routeIcon(it.r), 1.4) + '</span><span class="tn">' + esc(plainLbl(it.l())) + '</span></a>'; }).join('') + '</div>'; }
+  if (cur === 'cycle') h += '<div id="modCyc"></div>';
+  else if (cur === 'all') kinds.forEach(function (k) { h += '<div class="tsec">' + esc(KIND_LBL[k][en ? 1 : 0]) + '</div>' + tilesOf(G[k]); });
+  else h += tilesOf(G[cur] || []);
+  if (!tabs.length) h += '<div class="empty">' + (en ? 'No screens' : 'مفيش شاشات') + '</div>';
   c.innerHTML = h; bindShapes(c, function () { ROUTES.mod(c, m); });
+  $$('[data-mtab]', c).forEach(function (b) { b.onclick = function () { LS.set('modTab-' + m, b.dataset.mtab); ROUTES.mod(c, m); }; });
+  if (cur === 'cycle' && ROUTES.doccycle) ROUTES.doccycle($('#modCyc', c), m, true);
 };
 /* الرجوع والتقدم بين الصفحات: Apps Script شغال جوه iframe فزرار المتصفح مش بيشوف التنقل —
    بنسجل كل صفحة في google.script.history (فزرار الرجوع في المتصفح يشتغل) + زرارين رجوع/تقدم جوه البرنامج */
@@ -10573,6 +10672,8 @@ function docEditor(c, R0) {
       if (!card) hh += '</tr>';
     });
     T.innerHTML = hh + '</tbody>';
+    /* أمر التوريد: كل خانة خامة بتقول اسم طبقتها حسب السنة (سنه B / ظهر B ...) */
+    if (type === 'SO') { var soPh = function () { lines.forEach(function (l, i) { var lb = reqLabels(l.flute); REQ_KEYS.forEach(function (k) { var e = $('[data-l="' + k + '"][data-i="' + i + '"]', T); if (e) { e.placeholder = lb[k]; e.title = lb[k]; } }); }); }; soPh(); $$('[data-l="flute"]', T).forEach(function (e) { e.addEventListener('change', function () { lines[+e.dataset.i].flute = e.value; soPh(); }); e.addEventListener('input', function () { lines[+e.dataset.i].flute = e.value; soPh(); }); }); }
     if (dt.stock !== 'IN') $$('[data-l="reel"]', T).forEach(function (el) { if (!el.value) el.placeholder = tt('اختار من المتاح تحت أو الصق الكود', 'Pick below or paste code'); });
     /* اختيار بكرة من المتاح بضغطة: بيمشي بنفس طريق لصق الكود (الوزن من رصيد المخزن + تحذير الحجز) */
     $$('[data-pick]', T).forEach(function (b) { b.onclick = function () { var inp = $('[data-l="reel"][data-i="' + b.dataset.pick + '"]', T); if (!inp) return; inp.value = b.dataset.rc; inp.dispatchEvent(new Event('change')); }; });
@@ -10849,6 +10950,42 @@ function docEditor(c, R0) {
       if (a === 'reject' || a === 'cancel' || a === 'return') ask(t(a), t('reason'), run); else confirmBox(t(a) + ' — ' + docName(type) + ' ' + (d.no || ''), function () { run(''); });
     });
   });
+  /* مراحل المستند تحت الإذن جنب بعض (زي كل الأذون): 1 التسجيل ثم كل مرحلة في الدورة — تحت كل مرحلة مين نفذها وإمتى،
+     وزرار المرحلة شغال بس لليوزر اللي من اختصاصه والمرحلة عليها الدور، وغير كده باهت — علشان تكمّل الاعتماد من غير ما تخرج من الإذن */
+  (function stageCards() {
+    if (!S.meta.flows) return;
+    var fk = dt.flow === 'STORE' && n((S.meta.settings || {}).STORE_APPROVAL) ? 'STORE2' : dt.flow, fl = S.meta.flows[fk]; if (!fl || !fl.length) return;
+    var chain = [], cur0 = 'DRAFT', g0 = 0; while (g0++ < 12) { var st0 = fl.filter(function (x) { return x.s === cur0; })[0]; if (!st0 || chain.some(function (x) { return x.s === st0.s; })) break; chain.push(st0); cur0 = st0.to; }
+    var ACT_FN = {}; $$('button', bar).forEach(function (b) { chain.forEach(function (st) { if (b.textContent === t(st.act)) { ACT_FN[st.act] = b.onclick; b.style.display = 'none'; } }); });
+    var stt = d.status === 'RETURNED' || d.status === 'REJECTED' ? 'DRAFT' : (d.status || 'DRAFT'), bad = d.status === 'CANCELLED';
+    var ci = chain.map(function (x) { return x.s; }).indexOf(stt); if (ci < 0 && d.id && !bad) ci = chain.length;   // خلص دورته
+    var ap = (R0.approvals || []).filter(function (x) { return x.action; });
+    function lastAp(act) { return ap.filter(function (x) { return x.action === act; }).slice(-1)[0]; }
+    function rolesOf(st) { var r = st.role === '@creator' ? dt.creator : st.role === '@approver' ? dt.approver : st.role === '@mgr' ? (dt.mgr || (dt.mod === 'production' ? 'prodMgr' : 'storeMgr')) : st.role; return String(r || '').split(',').map(function (k) { k = k.trim(); return L(S.meta.roles[k] || { ar: k }); }).join(' / '); }
+    function card(no, title, state, who, btnLbl, fn, hint, force) {
+      var on = fn && (state === 'cur' || force), bd = state === 'done' ? '#16a34a' : state === 'cur' ? 'var(--pri)' : 'var(--line, #e5e7eb)';
+      return '<div class="stc" style="flex:1;min-width:190px;border:1.5px solid ' + bd + ';border-radius:12px;padding:10px 12px;background:var(--card,#fff)">' +
+        '<div style="display:flex;gap:8px;align-items:center;font-weight:800"><span style="width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;background:' + (state === 'done' ? '#dcfce7;color:#166534' : state === 'cur' ? 'var(--pri);color:#fff' : '#f1f5f9;color:#64748b') + '">' + (state === 'done' ? '✔' : no) + '</span>' + esc(title) + '</div>' +
+        '<div class="small" style="min-height:34px;margin:6px 0;color:' + (state === 'done' ? '#166534' : '#64748b') + '">' + (who || esc(hint || '')) + '</div>' +
+        '<button class="btn ' + (on ? 'p' : '') + '" style="width:100%' + (on ? '' : ';opacity:.45;cursor:not-allowed') + '" ' + (on ? 'data-stc="' + no + '"' : 'disabled') + '>' + esc(btnLbl) + '</button></div>';
+    }
+    var FN = {}, h0 = '';
+    // 1) التسجيل: حفظ المستند
+    var saveFn = ed ? function () { save().then(function (r) { toast(t('saved'), 'ok'); go('doc/' + r.doc.id); }).catch(fail); } : null;
+    FN[1] = saveFn;
+    h0 += card(1, tt('التسجيل', 'Registration'), d.id ? 'done' : 'cur', d.id ? tt('سجّله: ', 'By: ') + '<b>' + esc(d.createdBy || '') + '</b> ' + esc(String(d.createdAt || d.date || '').substring(0, 16)) : '', d.id ? (ed ? tt('حفظ التعديل', 'Save changes') : tt('اتسجل', 'Registered')) : tt('حفظ وتسجيل', 'Save & register'), d.id && !ed ? null : saveFn, '', !!(d.id && ed));
+    chain.forEach(function (st, i) {
+      var no = i + 2, state = bad ? 'todo' : i < ci ? 'done' : i === ci ? 'cur' : 'todo', a0 = lastAp(st.act), mine = (R0.actions || []).indexOf(st.act) >= 0 && ACT_FN[st.act];
+      var who = state === 'done' && a0 ? tt('نفذها: ', 'Done by: ') + '<b>' + esc(a0.by || '') + '</b> ' + esc(String(a0.at || '').substring(0, 16)) : state === 'done' ? '✔' : '';
+      var hint = state === 'todo' ? tt('بانتظار المرحلة السابقة', 'Waiting for previous stage') : !d.id ? tt('احفظ الأول', 'Save first') : mine ? tt('عليك الدور', 'Your turn') : tt('مش من صلاحيتك — مستنية: ', 'Not your permission — waiting for: ') + rolesOf(st);
+      FN[no] = mine ? ACT_FN[st.act] : null;
+      h0 += card(no, t(st.act), state, who, t(st.act), FN[no], hint);
+    });
+    var box = document.createElement('div'); box.className = 'card stcards';
+    box.innerHTML = '<h3 style="margin-bottom:8px">' + tt('مراحل المستند', 'Document stages') + (bad ? ' <span class="pill bad">' + esc(statusName(d.status)) + '</span>' : d.status === 'RETURNED' || d.status === 'REJECTED' ? ' <span class="pill bad">↩ ' + esc(statusName(d.status)) + tt(' — عدّل واحفظ وابعته تاني', ' — edit, save and resend') + '</span>' : '') + '</h3><div style="display:flex;gap:10px;flex-wrap:wrap">' + h0 + '</div>';
+    var tl = $('.timeline', c), anchor = tl && tl.closest('.grid'); if (anchor) anchor.parentNode.insertBefore(box, anchor); else c.appendChild(box);
+    $$('[data-stc]', box).forEach(function (b) { b.onclick = function () { var f = FN[+b.dataset.stc]; if (f) f.call(b); }; });
+  })();
   if (d.id) addBtn('🖨 ' + t('print'), '', function () { askOrient(function (o, m) { if (type === 'SO') { docPrintLog(d, 'print'); doPrint('<div dir="rtl">' + docStampWrap(soSheet(d, lines), d, R0.approvals) + '</div>', o, m); } else printDoc(d, lines, o, m, R0.approvals); }); });
   if (d.id) addBtn('📄 PDF', '', function () { if (type === 'SO') { docPrintLog(d, 'pdf'); doPdf('<div dir="rtl">' + docStampWrap(soSheet(d, lines), d, R0.approvals) + '</div>', 'landscape', String(d.no || 'SO').replace(/[\\/:*?"<>|]/g, '-')); } else printDoc(d, lines, 'portrait', 'color', R0.approvals, true); });
   /* نسخة مماثلة: مستند جديد بنفس البيانات والسطور (مسودة جديدة برقم جديد) — كود البكرة في الوارد بيتشال لأنه لازم يبقى جديد */
@@ -11298,14 +11435,32 @@ function askOrient(cb) {
   $('#pGo', b).onclick = function () { LS.set('orient', o); LS.set('pmode', m); b.remove(); cb(o, m); };
 }
 /* ---------- طباعة أمر التوريد الداخلي (أمر البيع) بنفس شكل نموذج كويك باك ---------- */
+/* أسماء الطبقات حسب نوع السنة (زي ورقة المصنع): سنة واحدة B ← وش · سنه B · ظهر B — دبل B و C ← وش · سنه B · ظهر B · سنه C · ظهر C */
+var REQ_KEYS = ['reqFace', 'reqFl1', 'reqMed', 'reqFl2', 'reqBack'];
+function fluteLetters(fl) { return (String(fl || '').toUpperCase().match(/[A-Z]/g) || []).filter(function (x, i, a) { return a.indexOf(x) === i; }); }
+function reqLabels(fl) {
+  var L = fluteLetters(fl), o = { reqFace: 'وش' };
+  if (L.length >= 2) { o.reqFl1 = 'سنه ' + L[0]; o.reqMed = 'ظهر ' + L[0]; o.reqFl2 = 'سنه ' + L[1]; o.reqBack = 'ظهر ' + L[1]; }
+  else if (L.length === 1) { o.reqFl1 = 'سنه ' + L[0]; o.reqMed = 'حشو'; o.reqFl2 = 'سنه 2'; o.reqBack = 'ظهر ' + L[0]; }
+  else { o.reqFl1 = 'سنه 1'; o.reqMed = 'حشو'; o.reqFl2 = 'سنه 2'; o.reqBack = 'ظهر'; }
+  return o;
+}
+/* أعمدة الخامات في الطباعة: المكتوب بس، بالترتيب: وش، ثم سنه/ظهر لكل نوع سنة (E ثم B ثم C ...) */
+function reqCols(rows) {
+  var seen = {}, ord = ['وش'];
+  ['E', 'B', 'C', 'A', 'F', 'N'].concat('DGHIJKLMOPQRSTUVWXYZ'.split('')).forEach(function (x) { ord.push('سنه ' + x, 'ظهر ' + x); });
+  ord.push('سنه 1', 'حشو', 'سنه 2', 'ظهر');
+  rows.forEach(function (l) { if (l._tot) return; var lb = reqLabels(l.flute); REQ_KEYS.forEach(function (k) { if (String(l[k] || '').trim()) seen[lb[k]] = 1; }); });
+  var cols = ord.filter(function (x) { return seen[x]; });
+  return cols.length ? cols : ['وش', 'سنه 1', 'ظهر'];
+}
+function reqCell(l, col) { var lb = reqLabels(l.flute), v = ''; REQ_KEYS.forEach(function (k) { if (lb[k] === col && String(l[k] || '').trim()) v = l[k]; }); return v; }
 function soSheet(d, lines) {
   var cu = mapOf('Customers')[d.party] || {}, ex = d.extra || {}, multi = lines.length > 1;
   var h = '<div class="pso" style="page-break-after:always">';
   h += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><div style="font-size:20px;font-weight:800">' + esc(S.meta.settings.COMPANY_NAME || '') + ' ( <span class="wo-acc">إدارة المبيعات</span> )</div><div style="text-align:center"><div style="font-weight:800">أمر توريد داخلي</div><div style="border:1.5px solid #333;padding:4px 14px;font-weight:800;font-size:16px;margin-top:4px">' + esc(d.no || '') + '</div></div></div>';
   h += '<div style="display:flex;gap:16px;margin-bottom:10px"><table class="wo" style="flex:1"><tr><td class="h" style="width:28%">اسم العميل</td><td class="b">' + esc(cu.nameAr || d.party) + '</td></tr><tr><td class="h">كود العميل</td><td>' + esc(cu.salesCode || d.party) + '</td></tr><tr><td class="h">عنوان العميل</td><td>' + esc(cu.address || '') + '</td></tr></table>' +
     '<table class="wo" style="flex:1"><tr><td class="h" style="width:35%">عناية المهندس</td><td>' + esc(ex.engineer || cu.salesRep || '') + '</td></tr><tr><td class="h">تاريخ أمر البيع</td><td>' + esc(d.date || '') + '</td></tr><tr><td class="h">فترة الائتمان</td><td>' + esc(ex.creditDays || cu.creditDays || '') + (ex.creditDays || cu.creditDays ? ' يوم' : '') + '</td></tr></table></div>';
-  h += '<table class="wo"><tr><td class="hb" rowspan="2">رقم أمر التشغيل</td><td class="hb" rowspan="2">اسم العميل</td><td class="hb" rowspan="2">التاريخ</td><td class="hb" rowspan="2">الصنف</td><td class="hb" colspan="3">المقاس</td><td class="hb" colspan="5">الخامات المطلوبة</td><td class="hb" colspan="9">البيانات</td></tr>' +
-    '<tr><td class="h">طول</td><td class="h">عرض</td><td class="h">ارتفاع</td><td class="h">وش</td><td class="h">سنه1</td><td class="h">حشو</td><td class="h">سنه 2</td><td class="h">ظهر</td><td class="h">السنه</td><td class="h">الكمية</td><td class="h">السعر</td><td class="h">الطباعة</td><td class="h">لون الطباعة</td><td class="h">اللوجو / الكتابة</td><td class="h">التشطيب</td><td class="h">طبالي وشرنك</td><td class="h">البلتات</td></tr>';
   var rows = [];
   lines.forEach(function (l, i) {
     var no = d.no ? (multi ? d.no + '.' + (i + 1) : d.no) : '';
@@ -11313,10 +11468,13 @@ function soSheet(d, lines) {
       rows.push({ _tot: 1, batch: l.batch || no, desc: l.desc, qty: sumBy(l.subs, 'qty'), price: l.price, n: l.subs.length }); }
     else { var r0 = {}; for (var k0 in l) r0[k0] = l[k0]; r0.batch = l.batch || no; rows.push(r0); }
   });
+  var RC = reqCols(rows);   // الطبقات المكتوبة بس، بأسماء السنة
+  h += '<table class="wo"><tr><td class="hb" rowspan="2">رقم أمر التشغيل</td><td class="hb" rowspan="2">اسم العميل</td><td class="hb" rowspan="2">التاريخ</td><td class="hb" rowspan="2">الصنف</td><td class="hb" colspan="3">المقاس</td><td class="hb" colspan="' + RC.length + '">الخامات المطلوبة</td><td class="hb" colspan="9">البيانات</td></tr>' +
+    '<tr><td class="h">طول</td><td class="h">عرض</td><td class="h">ارتفاع</td>' + RC.map(function (x) { return '<td class="h">' + esc(x) + '</td>'; }).join('') + '<td class="h">السنه</td><td class="h">الكمية</td><td class="h">السعر</td><td class="h">الطباعة</td><td class="h">لون الطباعة</td><td class="h">اللوجو / الكتابة</td><td class="h">التشطيب</td><td class="h">طبالي وشرنك</td><td class="h">البلتات</td></tr>';
   rows.forEach(function (l, i) {
-    if (l._tot) { h += '<tr><td class="h" colspan="13" style="text-align:start">إجمالي الصنف ' + esc(l.batch) + ' — ' + esc(l.desc || '') + ' (' + l.n + ' أوامر فرعية باختلاف الطباعة / الكتابة)</td><td class="h">' + fmt(l.qty) + '</td><td class="h">' + fmt(l.price, 2) + '</td><td class="h" colspan="7" style="text-align:start">' + money(n(l.qty) * n(l.price)) + '</td></tr>'; return; }
+    if (l._tot) { h += '<tr><td class="h" colspan="' + (8 + RC.length) + '" style="text-align:start">إجمالي الصنف ' + esc(l.batch) + ' — ' + esc(l.desc || '') + ' (' + l.n + ' أوامر فرعية باختلاف الطباعة / الكتابة)</td><td class="h">' + fmt(l.qty) + '</td><td class="h">' + fmt(l.price, 2) + '</td><td class="h" colspan="7" style="text-align:start">' + money(n(l.qty) * n(l.price)) + '</td></tr>'; return; }
     h += '<tr><td class="b">' + esc(l.batch) + '</td><td>' + esc(cu.nameAr || d.party) + '</td><td>' + esc(d.date || '') + '</td><td class="b">' + esc(l.desc || '') + '</td><td>' + fmt(l.L, 1) + '</td><td>' + fmt(l.W, 1) + '</td><td>' + fmt(l.H, 1) + '</td>' +
-      ['reqFace', 'reqFl1', 'reqMed', 'reqFl2', 'reqBack'].map(function (k) { return '<td>' + esc(l[k] || '') + '</td>'; }).join('') +
+      RC.map(function (col) { return '<td>' + esc(reqCell(l, col)) + '</td>'; }).join('') +
       '<td>' + esc(l.flute || '') + '</td><td class="b">' + fmt(l.qty) + '</td><td class="b">' + fmt(l.price, 2) + (/^TON/.test(String((d.extra || {}).priceType || '')) ? ' /طن' + (n(l.estWt) ? '<br><span style="font-weight:400">' + fmt(l.estWt, 3) + ' كجم/ق</span>' : '') : '') + '</td><td>' + esc(l.printing || '') + '</td><td>' + esc(l.printColor || '') + '</td><td>' + esc(l.logo || '') + '</td><td>' + esc(l.finishing || '') + '</td><td>' + esc(l.pallets || '') + '</td><td>' + esc(l.palletCount || '') + '</td></tr>';
   });
   h += '</table>';
@@ -12178,7 +12336,7 @@ ROUTES.runs = function (c) {
     var runs = R[0], el = R[1], elMap = {}; el.forEach(function (x) { elMap[x.batch] = x; });
     var h = '<div class="card"><h3 style="display:flex;gap:8px;align-items:center">🔗 ' + tt('ربط جديد', 'New combined run') + ' ' + seqPill('') + '<span class="sp"></span><button class="btn" id="rnSug">💡 ' + tt('اقترح ربط', 'Suggest pairs') + '</button></h3>' +
       '<div class="small muted" style="margin-bottom:8px">' + tt('أقصى أوردرين في الربط، ونفس الخامات، والطول المتري واحد: التشغيلة بتشتغل لحد ما الأوردر الأصغر يخلص، والباقي من الأكبر يتخطط في تشغيلة تانية. عرض الماكينة ', 'Max 2 orders, same materials, same meters. Machine width ') + '<b>' + fmt(n(st.MAX_REEL_WIDTH) || 185) + tt(' سم', ' cm') + '</b>' + (n(st.MIN_TRIM) ? ' — ' + tt('أقل حرف ', 'min trim ') + fmt(st.MIN_TRIM) + tt(' سم', ' cm') : '') + '</div>' +
-      '<div class="fld"><label>' + tt('الباتش الأول', 'First batch') + '</label>' + selHtml(el.map(function (x) { return { v: x.batch, l: x.batch + ' — ' + (nameOf('Customers', x.customer) || '') + ' — ' + tt('باقي ', 'rem ') + fmt(x.remaining) + ' — ' + fmt(x.width, 1) + '×' + fmt(x.len, 1) + ' — ' + x.flute + ' ' + x.layers }; }), '', 'id="rnA"') + '</div><div id="rnC"></div><div id="rnE"></div></div>';
+      '<div class="fld"><label>' + tt('الباتش الأول', 'First batch') + '</label>' + selHtml(el.map(function (x) { return { v: x.batch, l: x.batch + ' — ' + (nameOf('Customers', x.customer) || '') + ' — ' + tt('باقي ', 'rem ') + fmt(x.remaining) + ' — ' + fmt(x.width, 1) + '×' + fmt(x.len, 1) + ' — ' + x.flute + ' ' + x.layers }; }), '', 'id="rnA"') + '<a href="javascript:void 0" class="small" id="rnWhy">❓ ' + tt('باتش مش ظاهر هنا؟ اعرف ليه', 'Batch missing? See why') + '</a></div><div id="rnC"></div><div id="rnE"></div></div>';
     h += '<div class="card"><h3>📋 ' + tt('التشغيلات المربوطة', 'Combined runs') + '</h3>' + (runs.length ? table([
       { l: tt('التشغيلة', 'Run'), k: 'tag', f: function (r) { return '<b>' + esc(r.tag) + '</b>'; } }, { l: t('date'), k: 'date' },
       { l: tt('الباتشات', 'Batches'), k: 'batchA', f: function (r) { return esc(r.batchA) + ' <span class="muted">×' + r.stripsA + '</span> + ' + esc(r.batchB) + ' <span class="muted">×' + r.stripsB + '</span>'; } },
@@ -12188,6 +12346,13 @@ ROUTES.runs = function (c) {
       { l: '', k: 'x', f: function (r) { return '<button class="btn sm" data-rp="' + esc(r.tag) + '">🖨</button>' + (r.status === 'PLANNED' && !r.stg ? ' <button class="btn sm ghost red" data-rx="' + esc(r.tag) + '">' + tt('إلغاء', 'Cancel') + '</button>' : ''); } }], runs) : '<div class="empty">' + tt('لسه مفيش تشغيلات مربوطة', 'No combined runs yet') + '</div>') + '</div>';
     c.innerHTML = h;
     $$('[data-rp]', c).forEach(function (b) { b.onclick = function () { api('run.get', { tag: b.dataset.rp }).then(printRun).catch(fail); }; });
+    /* الباتشات اللي مش بتظهر في الربط وسبب كل واحد */
+    $('#rnWhy', c).onclick = function () {
+      api('run.excluded', {}).then(function (xs) {
+        var RS = { NO_PLAN: tt('ملوش خطة محفوظة (أو المقاسات فاضية)', 'No saved plan'), NO_MAT: tt('الخطة مفيهاش خامات — اكتب نوع الورق والجرام لكل طبقة في الخطة', 'Plan has no materials'), DONE_CORR: tt('اتشغل على الخط بالكامل', 'Fully run on the corrugator'), IN_RUNS: tt('كميته كلها متخططة في تشغيلات مربوطة تانية', 'All qty already in other runs'), STATUS: tt('حالة الباتش مش مسموح تتربط (لازم معتمد/مخطط/اتصرف له/في الإنتاج)', 'Batch status not allowed') };
+        modal(tt('باتشات مش ظاهرة في الربط', 'Batches not offered for combining'), xs.length ? table([{ l: tt('الباتش', 'Batch'), k: 'batch', f: function (x) { return '<b>' + esc(x.batch) + '</b>'; } }, { l: t('customer'), k: 'customer', f: function (x) { return esc(nameOf('Customers', x.customer) || ''); } }, { l: t('status'), k: 'status' }, { l: tt('السبب', 'Reason'), k: 'reason', f: function (x) { return esc(RS[x.reason] || x.reason); } }], xs) : '<div class="empty">' + tt('كل الباتشات المفتوحة ظاهرة', 'All open batches are offered') + '</div>', [{ t: t('close') }], { w: 760 });
+      }).catch(fail);
+    };
     $$('[data-rx]', c).forEach(function (b) { b.onclick = function () { modal(tt('إلغاء التشغيلة', 'Cancel run'), '<p>' + tt('تلغي التشغيلة ', 'Cancel run ') + esc(b.dataset.rx) + tt('؟ الكميات بترجع للباتشات تتخطط تاني.', '? Quantities return to the batches.') + '</p>', [{ t: t('cancel') }, { t: tt('إلغاء التشغيلة', 'Cancel run'), cls: 'p', fn: function () { api('run.cancel', { tag: b.dataset.rx }).then(function () { toast(t('saved'), 'ok'); ROUTES.runs(c); }).catch(fail); } }], { w: 420 }); }; });
     function cand() {
       var a = $('#rnA').value; $('#rnE').innerHTML = ''; if (!a) { $('#rnC').innerHTML = ''; return; }
@@ -12247,6 +12412,7 @@ ROUTES.runs = function (c) {
     };
   }).catch(fail);
 };
+var LAYER_AR = { Face: 'وش', Fl1: 'سنه 1', Med: 'حشو', Fl2: 'سنه 2', Back: 'ظهر' };
 /* أمر شغل التشغيلة المربوطة (للخط) */
 function printRun(R) {
   var cb = R.cfg || {}, s = S.meta.settings || {}, cu = function (x) { return esc(nameOf('Customers', x.customer) || ''); };
@@ -12260,7 +12426,8 @@ function printRun(R) {
     row(tt('مقاس الشيت (عرض × طول)', 'Sheet (w × l)'), fmt(R.widA, 1) + ' × ' + fmt(R.lenA, 1), fmt(R.widB, 1) + ' × ' + fmt(R.lenB, 1)) +
     row(tt('الشرائح', 'Strips'), '<b>' + R.stripsA + '</b>', '<b>' + R.stripsB + '</b>') + row(tt('الكمية في التشغيلة', 'Qty in run'), '<b>' + fmt(R.qtyA) + '</b>', '<b>' + fmt(R.qtyB) + '</b>') +
     row(tt('الباقي يتخطط تاني', 'Leftover'), fmt(R.leftA), fmt(R.leftB)) + '</table>' +
-    '<table><tr><th>' + tt('الطبقة', 'Layer') + '</th><th>' + tt('الورق', 'Paper') + '</th><th>' + tt('الكمية كجم', 'kg') + '</th></tr>' + (cb.layers || []).map(function (l) { return '<tr><td>' + esc(l.layer) + '</td><td>' + esc((nameOf('PaperTypes', l.paperType) || l.paperType || '') + ' ' + l.gsm + 'g') + '</td><td>' + fmt(l.kg, 1) + '</td></tr>'; }).join('') + '</table>' +
+    '<table><tr><th>' + tt('الطبقة', 'Layer') + '</th><th>' + tt('الورق', 'Paper') + '</th><th>' + tt('الكمية كجم', 'kg') + '</th></tr>' + ((cb.layers || []).length ? (cb.layers || []).map(function (l) { return '<tr><td>' + esc(LAYER_AR[l.layer] || l.layer) + '</td><td>' + esc((nameOf('PaperTypes', l.paperType) || l.paperType || '') + ' ' + l.gsm + 'g') + '</td><td>' + fmt(l.kg, 1) + '</td></tr>'; }).join('') + '<tr><th colspan="2">' + tt('الإجمالي', 'Total') + '</th><th>' + fmt(cb.totalKg, 1) + '</th></tr>'
+      : '<tr><td colspan="3" style="color:#b91c1c;font-weight:700;padding:8px">' + tt('⚠ خطة الباتش مفيهاش خامات (نوع الورق والجرام لكل طبقة) — كمّل الخامات في خطة ', '⚠ The batch plan has no materials — complete paper/gsm in plan ') + esc(R.batchA) + tt(' وبعدين اطبع تاني', ' then print again') + '</td></tr>') + '</table>' +
     '<div class="sig"><div>' + tt('التخطيط', 'Planning') + '</div><div>' + tt('مشرف الخط', 'Line supervisor') + '</div><div>' + tt('المخزن', 'Store') + '</div></div></div>';
   doPrint(h, 'portrait');
 }
@@ -12484,6 +12651,77 @@ ROUTES.pipeline = function (c) {
   }
   $('#pLate').onchange = draw; $('#pDept').onchange = draw; $('#pExp').onclick = function () { csv(cols, rows, 'pipeline'); };
   api('rep.pipeline', {}).then(function (r) { rows = r; draw(); }).catch(fail);
+};
+/* ---------- متابعة الدورة المستندية: كل مستند في كل إدارة واقف فين، مستني مين، وبقاله كام يوم — والدخول منه لاستكمال المرحلة حسب اختصاص اليوزر ---------- */
+var DC_MODS = ['sales', 'purchasing', 'planning', 'stores', 'production', 'finance', 'hr', 'maintenance', 'security'];
+/* fixMod: لما الشاشة تتفتح كتبويب جوه الإدارة (أو doccycle/sales) بتبقى متفلترة على الإدارة دي بس */
+ROUTES.doccycle = function (c, fixMod, embedded) {
+  var en = S.lang === 'en'; if (DC_MODS.indexOf(fixMod) < 0) fixMod = '';
+  if (!embedded) setTitle((en ? 'Document cycle tracking' : 'متابعة الدورة المستندية') + (fixMod ? ' — ' + L(S.meta.MODULES[fixMod] || { ar: fixMod }) : ''));
+  var MODS = fixMod ? [fixMod] : DC_MODS;
+  var st0 = LS.get('dcF', '{}'); try { st0 = JSON.parse(st0) || {}; } catch (e) { st0 = {}; } if (fixMod) st0.m = fixMod;
+  c.innerHTML = '<div class="card"><div id="dcK" class="kpis" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"></div>' +
+    '<div class="toolbar" style="flex-wrap:wrap;gap:6px">' +
+    '<select class="in" id="dcM" style="max-width:170px' + (fixMod ? ';display:none' : '') + '"><option value="">' + (en ? 'All departments' : 'كل الإدارات') + '</option>' + MODS.map(function (m) { return '<option value="' + m + '">' + esc(L(S.meta.MODULES[m] || { ar: m })) + '</option>'; }).join('') + '</select>' +
+    '<select class="in" id="dcT" style="max-width:230px"><option value="">' + (en ? 'All document types' : 'كل أنواع المستندات') + '</option></select>' +
+    '<input class="in" id="dcQ" style="max-width:200px" placeholder="' + (en ? 'No. / party / batch' : 'رقم / عميل أو مورد / باتش') + '">' +
+    '<input type="date" class="in" id="dcF" style="max-width:150px"><input type="date" class="in" id="dcTo" style="max-width:150px">' +
+    '<label class="chk"><input type="checkbox" id="dcMine"> <b>' + (en ? 'Waiting for me only' : 'المطلوب مني أنا بس') + '</b></label>' +
+    '<label class="chk"><input type="checkbox" id="dcLate"> ' + (en ? 'Late only' : 'المتأخر بس') + '</label>' +
+    '<span class="sp"></span><button class="btn sm" id="dcR">⟳ ' + (en ? 'Refresh' : 'تحديث') + '</button><button class="btn sm" id="dcX">' + t('export') + '</button></div><div id="dcB"><div class="empty">' + t('loading') + '</div></div></div>';
+  var rows = [];
+  function actL(a) { return t(a); }
+  function roleL(x, r) { return String(x.waitingRoles || '').split(',').map(function (k) { k = k.trim(); return k === '@creator' ? (en ? 'Creator' : 'منشئ المستند') : L(S.meta.roles[k] || { ar: k }); }).join(' / '); }
+  function stepper(x) {
+    return '<div style="display:flex;flex-wrap:wrap;gap:3px;align-items:center">' + x.steps.map(function (s0, i) {
+      var bg = s0.state === 'done' ? '#dcfce7;color:#166534' : s0.state === 'cur' ? (x.late ? '#fee2e2;color:#991b1b' : '#fef3c7;color:#92400e') : '#f1f5f9;color:#94a3b8';
+      return (i ? '<span style="color:#cbd5e1">←</span>' : '') + '<span style="padding:2px 7px;border-radius:10px;font-size:11.5px;background:' + bg + ';' + (s0.state === 'cur' ? 'font-weight:800;outline:1.5px solid currentColor' : '') + '">' + (s0.state === 'done' ? '✔ ' : s0.state === 'cur' ? '● ' : '') + esc(actL(s0.act)) + '</span>';
+    }).join('') + (x.back ? ' <span class="pill bad">' + (en ? 'returned for correction' : 'راجع للتعديل') + '</span>' : '') + '</div>';
+  }
+  var cols = [
+    { l: en ? 'Department' : 'الإدارة', k: 'mod', f: function (x) { return esc(L(S.meta.MODULES[x.mod] || { ar: x.mod })); }, raw: function (x) { return L(S.meta.MODULES[x.mod] || { ar: x.mod }); } },
+    { l: t('docs'), k: 'type', f: function (x) { return esc(docName(x.type)); }, raw: function (x) { return docName(x.type); } },
+    { l: t('no'), k: 'no', f: function (x) { return '<b>' + esc(x.no || '') + '</b>'; } }, { l: t('date'), k: 'date' },
+    { l: t('party'), k: 'party', f: function (x) { return esc(partyName(x.partyType === 'SUPP' ? 'SUPP' : 'CUST', x.party) || x.party || ''); }, raw: function (x) { return partyName(x.partyType === 'SUPP' ? 'SUPP' : 'CUST', x.party) || x.party || ''; } },
+    { l: t('net'), k: 'net', n: 1, f: function (x) { return x.net ? money(x.net) : ''; } },
+    { l: en ? 'Cycle stages' : 'مراحل الدورة', k: 'status', f: stepper, raw: function (x) { return x.steps.map(function (s0) { return (s0.state === 'cur' ? '[' : '') + actL(s0.act) + (s0.state === 'cur' ? ']' : ''); }).join(' ← '); } },
+    { l: en ? 'Waiting for' : 'مستني مين', k: 'waitingRoles', f: function (x) { return '<b>' + esc(roleL(x)) + '</b>' + (x.waitingUsers.length ? '<div class="small muted">' + esc(x.waitingUsers.slice(0, 4).join('، ') + (x.waitingUsers.length > 4 ? ' +' + (x.waitingUsers.length - 4) : '')) + '</div>' : ''); }, raw: function (x) { return roleL(x) + ' — ' + x.waitingUsers.join('، '); } },
+    { l: en ? 'Days here' : 'بقاله (يوم)', k: 'age', n: 1, f: function (x) { return '<span class="' + (x.late ? 'red b' : '') + '">' + x.age + '</span>'; } },
+    { l: en ? 'Your action' : 'المطلوب منك', k: 'myActions', f: function (x) { return x.myActions.length ? x.myActions.map(function (a) { return '<span class="pill info">' + esc(t(a)) + '</span>'; }).join(' ') : (x.mine ? '<span class="pill warn">' + (en ? 'edit' : 'تعديل') + '</span>' : '<span class="muted small">' + (en ? 'view' : 'اطلاع') + '</span>'); }, raw: function (x) { return x.myActions.map(t).join(' / '); } }];
+  function fl() {
+    var m = $('#dcM').value, ty = $('#dcT').value, q = $('#dcQ').value.trim().toLowerCase();
+    return rows.filter(function (x) {
+      if (m && x.mod !== m) return false; if (ty && x.type !== ty) return false;
+      if ($('#dcMine').checked && !x.mine) return false; if ($('#dcLate').checked && !x.late) return false;
+      if (q && [x.no, x.party, x.batch, partyName(x.partyType === 'SUPP' ? 'SUPP' : 'CUST', x.party)].join(' ').toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    });
+  }
+  function draw() {
+    if (fixMod) $('#dcM').value = fixMod; else LS.set('dcF', JSON.stringify({ m: $('#dcM').value, ty: $('#dcT').value, mine: $('#dcMine').checked, late: $('#dcLate').checked }));
+    var by = {}; rows.forEach(function (x) { var b = by[x.mod] || (by[x.mod] = { n: 0, late: 0, mine: 0 }); b.n++; if (x.late) b.late++; if (x.mine) b.mine++; });
+    var mineN = rows.filter(function (x) { return x.mine; }).length;
+    $('#dcK').innerHTML = '<div class="kpi k1" data-km="" style="cursor:pointer;min-width:130px"><div class="l">' + (en ? 'Waiting for me' : 'مطلوب مني') + '</div><div class="v">' + mineN + '</div></div>' + MODS.filter(function (m) { return by[m]; }).map(function (m) { var b = by[m]; return '<div class="kpi ' + (b.late ? 'k4' : 'k2') + '" data-km="' + m + '" style="cursor:pointer;min-width:130px;' + ($('#dcM').value === m ? 'outline:2px solid var(--pri)' : '') + '"><div class="l">' + esc(L(S.meta.MODULES[m] || { ar: m })) + '</div><div class="v">' + b.n + '</div><div class="small">' + (b.late ? '<span class="red b">' + b.late + (en ? ' late' : ' متأخر') + '</span>' : (en ? 'on time' : 'في الميعاد')) + '</div></div>'; }).join('');
+    $$('[data-km]', $('#dcK')).forEach(function (k) { k.onclick = function () { if (k.dataset.km === '') { $('#dcMine').checked = !$('#dcMine').checked; } else { $('#dcM').value = $('#dcM').value === k.dataset.km ? '' : k.dataset.km; fillTypes(); } draw(); }; });
+    var l = fl();
+    $('#dcB').innerHTML = (l.length ? '<div class="small muted" style="margin:4px 0">' + l.length + (en ? ' documents — click a row to open it and continue its stage' : ' مستند — دوس على المستند يفتح وتكمّل مرحلته حسب اختصاصك') + '</div>' + table(cols, l, { click: 1 }) : '<div class="empty">' + (en ? 'Nothing pending 🎉' : 'مفيش مستندات واقفة 🎉') + '</div>');
+    bindRows($('#dcB'), l, function (x) { go('doc/' + x.id); });
+  }
+  function fillTypes() {
+    var m = $('#dcM').value, cur = $('#dcT').value, ts = {}; rows.forEach(function (x) { if (!m || x.mod === m) ts[x.type] = (ts[x.type] || 0) + 1; });
+    $('#dcT').innerHTML = '<option value="">' + (en ? 'All document types' : 'كل أنواع المستندات') + '</option>' + Object.keys(ts).sort(function (a, b) { return docName(a).localeCompare(docName(b)); }).map(function (k) { return '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + esc(docName(k)) + ' (' + ts[k] + ')</option>'; }).join('');
+  }
+  function load() {
+    api('rep.docCycle', { from: $('#dcF').value, to: $('#dcTo').value }).then(function (r) {
+      rows = (r || []).filter(function (x) { return (!fixMod || x.mod === fixMod) && (typeof docLevel !== 'function' || docLevel(x.type) !== 'none'); });
+      fillTypes(); if (st0.ty) { $('#dcT').value = st0.ty; st0.ty = ''; } draw();
+    }).catch(fail);
+  }
+  if (st0.m) $('#dcM').value = st0.m; $('#dcMine').checked = !!st0.mine; $('#dcLate').checked = !!st0.late;
+  $('#dcM').onchange = function () { fillTypes(); draw(); }; $('#dcT').onchange = draw; $('#dcQ').oninput = draw; $('#dcMine').onchange = draw; $('#dcLate').onchange = draw;
+  $('#dcF').onchange = load; $('#dcTo').onchange = load; $('#dcR').onclick = load;
+  $('#dcX').onclick = function () { csv(cols, fl(), 'doc-cycle'); };
+  load();
 };
 ROUTES.incomplete = function (c) {
   setTitle(t('incomplete'));
@@ -13780,7 +14018,8 @@ ROUTES.datatools = function (c) {
   c.innerHTML = '<div class="grid g2"><div class="card"><h3>' + (en ? 'Backup copy' : 'نسخة احتياطية جديدة') + '</h3><p>' + (en ? 'Creates a full copy of the spreadsheet (all data, settings and users) in your Google Drive with date and time in its name.' : 'ينشئ نسخة كاملة من ملف جوجل شيت (كل البيانات والإعدادات والمستخدمين) في Google Drive باسم يحمل التاريخ والوقت. يمكنك فتحها أو الرجوع لها في أي وقت.') + '</p>' +
     '<div class="fld"><label>' + (en ? 'Label (optional)' : 'وصف النسخة (اختياري)') + '</label><input class="in" id="bkL" placeholder="' + (en ? 'e.g. before month close' : 'مثال: قبل إقفال الشهر') + '"></div><div class="toolbar" style="margin-top:10px"><button class="btn p" id="bkGo">' + (en ? 'Create backup now' : 'إنشاء نسخة الآن') + '</button></div><div id="bkRes"></div></div>' +
     '<div class="card sev-H"><h3 class="red">' + (en ? 'Reset data (for testing)' : 'مسح البيانات (بعد التجربة)') + '</h3><p>' + (en ? 'A backup copy is created automatically before anything is deleted.' : 'يتم عمل نسخة احتياطية تلقائياً قبل المسح.') + '</p>' +
-    '<label class="chk" style="margin-bottom:8px"><input type="radio" name="rsM" value="TX" checked> <b>' + (en ? 'Transactions only' : 'مسح الحركات فقط') + '</b> — ' + (en ? 'documents, stock, journal, batches, plans, production, gate, attendance, payroll. Keeps master data, chart of accounts, users and settings.' : 'المستندات والمخزون والقيود والباتشات والمحاضر والإنتاج والأمن والحضور والرواتب. يحتفظ بالبيانات الأساسية ودليل الحسابات والمستخدمين والإعدادات.') + '</label>' +
+    '<label class="chk" style="margin-bottom:8px"><input type="radio" name="rsM" value="OPS" checked> <b>' + (en ? 'Transactions, keep opening balances' : 'مسح العمليات مع الاحتفاظ بالرصيد الافتتاحي') + '</b> — ' + (en ? 'deletes all documents except opening stock (OB-) and the opening balances entry (OP-); deletes batches, plans and runs. Opening reels go back in store, unreserved. Keeps master data, attendance, payroll, users and settings. Sales order / batch numbering restarts from P1/' : 'بيمسح كل المستندات ماعدا رصيد أول المدة المخزني (OB-) وقيد الأرصدة الافتتاحية (OP-)، وبيمسح الباتشات والخطط والتشغيلات. البكر الافتتاحي بيرجع في المخزن من غير حجز. البيانات الأساسية والحضور والمرتبات واليوزرات والإعدادات زي ما هي. ترقيم أوامر التوريد (الباتش) يبدأ من P1/') + esc(String((S.meta.settings || {}).SO_START_NO || 1)) + '</label>' +
+    '<label class="chk" style="margin-bottom:8px"><input type="radio" name="rsM" value="TX"> <b>' + (en ? 'Transactions only' : 'مسح الحركات فقط') + '</b> — ' + (en ? 'documents, stock, journal, batches, plans, production, gate, attendance, payroll. Keeps master data, chart of accounts, users and settings.' : 'المستندات والمخزون والقيود والباتشات والمحاضر والإنتاج والأمن والحضور والرواتب. يحتفظ بالبيانات الأساسية ودليل الحسابات والمستخدمين والإعدادات.') + '</label>' +
     '<label class="chk"><input type="radio" name="rsM" value="ALL"> <b>' + (en ? 'Everything' : 'مسح كل شيء') + '</b> — ' + (en ? 'also customers, suppliers, items, employees… then restores the default setup. Keeps users and settings.' : 'ومعها العملاء والموردين والأصناف والعاملين… ثم يعيد التهيئة الافتراضية (المخازن، دليل الحسابات، الورديات…). يحتفظ بالمستخدمين والإعدادات.') + '</label>' +
     '<div class="fld" style="margin-top:12px"><label>' + (en ? 'Type DELETE to confirm' : 'اكتب كلمة "مسح" للتأكيد') + '</label><input class="in" id="rsC"></div><div class="toolbar" style="margin-top:10px"><button class="btn bad" id="rsGo">' + (en ? 'Delete data' : 'مسح البيانات') + '</button></div><div id="rsRes"></div>' +
     (window.DEMO_MODE ? '<hr><p class="small muted">' + t('demo') + '</p><button class="btn" id="rstDemo2">' + t('resetDemo') + '</button>' : '') + '</div></div>';
@@ -13788,8 +14027,8 @@ ROUTES.datatools = function (c) {
   $('#bkGo').onclick = function () { api('admin.backup', { label: $('#bkL').value }).then(function (r) { $('#bkRes').innerHTML = r.ok ? '<p class="green">✔ ' + esc(r.name) + '<br><a href="' + esc(r.url) + '" target="_blank" rel="noopener">' + (en ? 'Open copy' : 'فتح النسخة') + '</a></p>' : '<p class="muted">' + (en ? 'Not available in the browser demo — works in Google Sheets.' : 'غير متاح في النسخة التجريبية — يعمل على جوجل شيت.') + '</p>'; }).catch(fail); };
   $('#rsGo').onclick = function () {
     var mode = $$('[name="rsM"]').filter(function (x) { return x.checked; })[0].value, cf = $('#rsC').value.trim();
-    confirmBox((en ? 'Delete ' : 'سيتم مسح ') + (mode === 'ALL' ? (en ? 'ALL data' : 'كل البيانات') : (en ? 'all transactions' : 'كل الحركات')) + ' — ' + t('sure'), function () {
-      api('admin.reset', { mode: mode, confirm: cf }).then(function (r) { BATCHES = null; REELS = null; return reloadMeta().then(function () { $('#rsRes').innerHTML = '<p class="green">✔ ' + r.cleared.length + (en ? ' tables cleared' : ' جدول تم مسحه') + (r.supabase && r.supabase !== 'غير متوصّل' ? '<br>Supabase: ' + esc(r.supabase) : '') + (r.backup && r.backup.url ? '<br><a href="' + esc(r.backup.url) + '" target="_blank" rel="noopener">' + (en ? 'Backup before reset' : 'النسخة قبل المسح') + '</a>' : '') + '</p>'; refreshInbox(); }); }).catch(fail);
+    confirmBox((en ? 'Delete ' : 'سيتم مسح ') + (mode === 'ALL' ? (en ? 'ALL data' : 'كل البيانات') : mode === 'OPS' ? (en ? 'all transactions except opening balances' : 'كل العمليات ماعدا الرصيد الافتتاحي') : (en ? 'all transactions' : 'كل الحركات')) + ' — ' + t('sure'), function () {
+      api('admin.reset', { mode: mode, confirm: cf }).then(function (r) { BATCHES = null; REELS = null; if (r.mode === 'OPS') return reloadMeta().then(function () { var rm = r.removed || {}; $('#rsRes').innerHTML = '<p class="green">✔ ' + (en ? 'Done. Kept ' : 'تم. اتحفظ ') + r.keptDocs + (en ? ' opening documents and ' : ' مستند رصيد افتتاحي و') + rm.reelsKept + (en ? ' opening reels. Deleted ' : ' بكرة افتتاحية. اتمسح ') + (rm.Docs || 0) + (en ? ' documents, ' : ' مستند، ') + (rm.Batches || 0) + (en ? ' batches. Next sales order: P1/' : ' باتش. أول أمر توريد جاي: P1/') + r.soStart + '</p>' + (r.backup && r.backup.url ? '<a href="' + esc(r.backup.url) + '" target="_blank" rel="noopener">' + (en ? 'Backup copy' : 'النسخة الاحتياطية') + '</a>' : ''); }); return reloadMeta().then(function () { $('#rsRes').innerHTML = '<p class="green">✔ ' + r.cleared.length + (en ? ' tables cleared' : ' جدول تم مسحه') + (r.supabase && r.supabase !== 'غير متوصّل' ? '<br>Supabase: ' + esc(r.supabase) : '') + (r.backup && r.backup.url ? '<br><a href="' + esc(r.backup.url) + '" target="_blank" rel="noopener">' + (en ? 'Backup before reset' : 'النسخة قبل المسح') + '</a>' : '') + '</p>'; refreshInbox(); }); }).catch(fail);
     });
   };
   if ($('#rstDemo2')) $('#rstDemo2').onclick = function () { confirmBox(t('resetDemo'), function () { window.resetDemo && window.resetDemo(); }); };
