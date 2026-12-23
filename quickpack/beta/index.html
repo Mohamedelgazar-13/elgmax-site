@@ -1694,7 +1694,7 @@ var TABLES = {
     F_('basic', 'الأساسي', 'Basic salary', 'money'), F_('allow', 'البدلات', 'Allowances', 'money'), F_('insSalary', 'أجر التأمين', 'Insured salary', 'money'),
     F_('dayRate', 'أجر اليومية', 'Daily rate', 'money'), F_('otRate', 'معامل الإضافي', 'OT multiplier', 'num'), F_('hourRate', 'تكلفة ساعة التشغيل (اختياري)', 'Hourly cost (optional)', 'money'),
     F_('nid', 'الرقم القومي', 'National ID'), F_('phone', 'التليفون', 'Phone'), F_('bank', 'حساب البنك', 'Bank account'),
-    F_('status', 'الحالة', 'Status', 'sel', { opts: ['ACTIVE', 'LEAVE', 'SUSPENDED', 'LEFT'], optAr: ['على رأس العمل', 'إجازة', 'موقوف', 'ترك العمل'] }),
+    F_('status', 'الحالة', 'Status', 'sel', { opts: ['ACTIVE', 'LEAVE', 'SUSPENDED', 'INACTIVE', 'LEFT'], optAr: ['يعمل', 'إجازة', 'موقوف', 'لا يعمل', 'ترك العمل'], optEn: ['Working', 'On leave', 'Suspended', 'Not working', 'Left'] }),
     F_('position', 'الوظيفة في الهيكل', 'Position', 'ref', { ref: 'Positions' }), F_('fpId', 'رقم البصمة', 'Fingerprint ID'),
     F_('insNo', 'الرقم التأميني', 'Insurance no.'), F_('insDate', 'تاريخ الاشتراك في التأمينات', 'Insurance start', 'date'), F_('totalWage', 'الأجر الشامل', 'Total wage', 'money'),
     F_('transport', 'بدل انتقال شهري ثابت', 'Monthly transport', 'money'), F_('birthDate', 'تاريخ الميلاد', 'Birth date', 'date'),
@@ -4214,7 +4214,7 @@ var HR = {
   ACTIONS: {
     HIRE: 'تعيين', CONTRACT: 'تجديد عقد', TRANSFER: 'نقل', PROMOTE: 'ترقية', RAISE: 'علاوة/زيادة', LEAVE: 'إجازة', ABSENCE: 'غياب',
     PENALTY: 'جزاء', BONUS: 'مكافأة', ADVANCE: 'سلفة', ADVANCE_DED: 'خصم قسط سلفة', SUSPEND: 'إيقاف', RESIGN: 'استقالة', TERMINATE: 'إنهاء خدمة',
-    INCENTIVE: 'حافز', TRANSPORT: 'انتقالات', MISSION: 'مأمورية', ALLOWANCE: 'بدل إضافي', OT: 'ساعات إضافي (يدوي)', DEDUCT: 'خصم آخر', RETURN: 'عودة للعمل'
+    INCENTIVE: 'حافز', TRANSPORT: 'انتقالات', MISSION: 'مأمورية', ALLOWANCE: 'بدل إضافي', OT: 'ساعات إضافي (يدوي)', DEDUCT: 'خصم آخر', RETURN: 'عودة للعمل', STOP: 'لا يعمل (توقف عن العمل)'
   },
   /** حدود أجر الاشتراك التأميني حسب السنة: {"2026":[2700,16700],"2027":[3200,19300]} */
   insLimits: function (year) {
@@ -4236,6 +4236,7 @@ var HR = {
       var p = {};
       if (a.action === 'TERMINATE' || a.action === 'RESIGN') p.status = 'LEFT';
       if (a.action === 'SUSPEND') p.status = 'SUSPENDED';
+      if (a.action === 'STOP') p.status = 'INACTIVE';   // لا يعمل — بيرجع «يعمل» بمؤثر «عودة للعمل»
       if (a.action === 'RETURN') p.status = 'ACTIVE';
       if (a.action === 'HIRE') { p.status = 'ACTIVE'; p.hireDate = a.date; }
       if (a.action === 'RAISE' && U.n(a.amount)) p.basic = U.n(e.basic) + U.n(a.amount);
@@ -8321,7 +8322,11 @@ var HRX = {
     return { total: act.length, left: left, turnover: act.length ? U.r(acts.filter(function (a) { return a.action === 'RESIGN' || a.action === 'TERMINATE'; }).length / act.length * 100, 1) : 0, planned: planned,
       byDept: cnt(act, 'dept'), byContract: cnt(act, 'contract'), byGender: cnt(act, 'gender'), byShift: cnt(act, 'shift'), byAge: cnt(act, age), byService: cnt(act, svc), byLevel: cnt(act, function (e) { var x = e.position ? DB.get('Positions', e.position) : null; return x ? x.level : ''; }),
       months: months, penalties: acts.filter(function (a) { return a.action === 'PENALTY'; }).length, leaves: acts.filter(function (a) { return a.action === 'LEAVE'; }).length,
-      absentPct: att.length ? U.r(absent / att.length * 100, 1) : 0, otHours: U.r(U.sum(att, 'ot'), 1), docsMissing: docsMissing, notes: notes };
+      absentPct: att.length ? U.r(absent / att.length * 100, 1) : 0, otHours: U.r(U.sum(att, 'ot'), 1), docsMissing: docsMissing, notes: notes,
+      // حالة الموظف (من المؤثرات): يعمل / إجازة / موقوف / لا يعمل / ترك — بالعدد والإدارة، وآخر حركات تغيير الحالة
+      byStatus: cnt(all, function (e) { return e.status || 'ACTIVE'; }), working: all.filter(function (e) { return !e.status || e.status === 'ACTIVE'; }).length,
+      statusByDept: (function () { var m = {}; all.forEach(function (e) { var d = e.dept || '—', st = e.status || 'ACTIVE'; m[d] = m[d] || {}; m[d][st] = (m[d][st] || 0) + 1; }); return m; })(),
+      statusMoves: DB.all('HRActions', function (a) { return ['HIRE', 'SUSPEND', 'STOP', 'RESIGN', 'TERMINATE', 'RETURN'].indexOf(a.action) >= 0; }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); }).slice(0, 15).map(function (a) { var e = DB.get('Employees', a.emp) || {}; return { date: a.date, emp: a.emp, name: e.name || '', action: a.action, details: a.details || '' }; }) };
   }
 };
 
@@ -10211,14 +10216,22 @@ ROUTES.table = function (c, tn) {
   function setGroup(k) { IG = ITEM_GROUPS.filter(function (g) { return g.k === k; })[0] || ITEM_GROUPS[0]; LS.set('itemsTab', IG.k);
     listF = IG.list.map(function (x) { return byK[x]; }).filter(Boolean); fields = IG.form ? IG.form.map(function (x) { return byK[x]; }).filter(Boolean) : allF; }
   if (tn === 'Items') setGroup(LS.get('itemsTab', 'RAW'));
-  c.innerHTML = '<div class="card">' + (tn === 'Items' ? '<div class="toolbar" id="igTabs" style="flex-wrap:wrap;gap:6px;margin-bottom:8px"></div>' : '') + '<div class="toolbar"><input class="in" id="tq" placeholder="' + t('search') + '" style="max-width:280px">' + (tn === 'Items' ? '<label class="chk small" id="igFgB" style="display:none"><input type="checkbox" id="igFgBc"> ' + tt('اعرض أصناف الباتشات كمان', 'Show batch items too') + '</label>' : '') + '<span class="sp"></span>' +
+  c.innerHTML = '<div class="card">' + (tn === 'Items' ? '<div class="toolbar" id="igTabs" style="flex-wrap:wrap;gap:6px;margin-bottom:8px"></div>' : '') + (tn === 'Employees' ? '<div class="toolbar" id="empSt" style="flex-wrap:wrap;gap:6px;margin-bottom:8px"></div>' : '') + '<div class="toolbar"><input class="in" id="tq" placeholder="' + t('search') + '" style="max-width:280px">' + (tn === 'Items' ? '<label class="chk small" id="igFgB" style="display:none"><input type="checkbox" id="igFgBc"> ' + tt('اعرض أصناف الباتشات كمان', 'Show batch items too') + '</label>' : '') + '<span class="sp"></span>' +
     (def.edit ? '<button class="btn p" id="tAdd">+ ' + t('add') + '</button><button class="btn" id="tImp">' + t('import') + '</button>' : '') + '<button class="btn" id="tExp">' + t('export') + '</button></div><div id="tBody"></div></div>';
   function cols() {
-    var cs = listF.map(function (f) { return { l: fieldLabel(f), k: f.k, n: f.t === 'num' || f.t === 'money', f: function (r) { return fmtField(f, r[f.k]); }, raw: function (r) { return r[f.k]; } }; });
+    var cs = listF.map(function (f) { return { l: fieldLabel(f), k: f.k, n: f.t === 'num' || f.t === 'money', f: tn === 'Employees' && f.k === 'status' ? function (r) { var k = r.status || 'ACTIVE'; return '<span class="pill" style="background:' + (EST_C[k] || '#64748b') + '22;color:' + (EST_C[k] || '#64748b') + ';font-weight:700">' + esc(fmtField(f, k)) + '</span>'; } : function (r) { return fmtField(f, r[f.k]); }, raw: function (r) { return r[f.k]; } }; });
     if (tn === 'Reels') cs.push({ l: t('balance'), k: 'balance', n: 1, f: function (r) { return fmt(r.balance); } });
     return cs;
   }
-  function inGroup(r) { if (!IG || !IG.types) return true; if (IG.types.indexOf(r.type) < 0) return false; if (IG.k === 'FG' && !fgBatch && r.batch) return false; return true; }
+  /* العاملين: فلتر بالحالة (يعمل / إجازة / موقوف / لا يعمل / ترك) + عمود الحالة ملون — الحالة بتتغير من المؤثرات */
+  var EST = tn === 'Employees' ? LS.get('empStatus', 'ACTIVE') : null, EST_C = { ACTIVE: '#16a34a', LEAVE: '#0284c7', SUSPENDED: '#d97706', INACTIVE: '#64748b', LEFT: '#dc2626' };
+  if (tn === 'Employees' && byK.status && listF.indexOf(byK.status) < 0) listF = listF.slice(0, 8).concat([byK.status]);
+  function empTabs() {
+    var tb = $('#empSt'); if (!tb) return; var opts = byK.status.opts, ar = byK.status.optAr || opts, cnt = {}; rows.forEach(function (r) { var k = r.status || 'ACTIVE'; cnt[k] = (cnt[k] || 0) + 1; });
+    tb.innerHTML = ['ALL'].concat(opts).map(function (k, i) { var lb = k === 'ALL' ? tt('الكل', 'All') : (S.lang === 'en' ? ((byK.status.optEn || opts)[i - 1]) : ar[i - 1]); return '<button class="btn sm' + (k === EST ? ' p' : '') + '" data-est="' + k + '" style="' + (k !== 'ALL' && k !== EST ? 'border-color:' + EST_C[k] + ';color:' + EST_C[k] : '') + '">' + esc(lb) + ' <span class="pill" style="margin-inline-start:4px">' + (k === 'ALL' ? rows.length : (cnt[k] || 0)) + '</span></button>'; }).join('');
+    $$('[data-est]', tb).forEach(function (b) { b.onclick = function () { EST = b.dataset.est; LS.set('empStatus', EST); empTabs(); draw(); }; });
+  }
+  function inGroup(r) { if (EST && EST !== 'ALL' && (r.status || 'ACTIVE') !== EST) return false; if (!IG || !IG.types) return true; if (IG.types.indexOf(r.type) < 0) return false; if (IG.k === 'FG' && !fgBatch && r.batch) return false; return true; }
   function tabs() {
     var tb = $('#igTabs'); if (!tb) return;
     tb.innerHTML = ITEM_GROUPS.map(function (g) { var nn = rows.filter(function (r) { return !g.types || (g.types.indexOf(r.type) >= 0 && !(g.k === 'FG' && r.batch)); }).length; return '<button class="btn sm' + (g.k === IG.k ? ' p' : '') + '" data-ig="' + g.k + '">' + esc(S.lang === 'en' ? g.en : g.ar) + ' <span class="pill" style="margin-inline-start:4px">' + nn + '</span></button>'; }).join('');
@@ -10258,7 +10271,7 @@ ROUTES.table = function (c, tn) {
     $$('[data-ac]', m).forEach(function (inp) { var rt = inp.dataset.ac; attachAC(inp, function () { return optList(rt); }); });
   }
   function load(refreshMeta) {
-    api('table.list', { t: tn }).then(function (r) { rows = r; tabs(); draw(); if (refreshMeta) reloadMeta(); }).catch(function (e) { $('#tBody').innerHTML = '<div class="red">' + esc(errText(e)) + '</div>'; });
+    api('table.list', { t: tn }).then(function (r) { rows = r; tabs(); empTabs(); draw(); if (refreshMeta) reloadMeta(); }).catch(function (e) { $('#tBody').innerHTML = '<div class="red">' + esc(errText(e)) + '</div>'; });
   }
   $('#tq').oninput = draw;
   if ($('#igFgBc')) $('#igFgBc').onchange = function () { fgBatch = this.checked; draw(); };
@@ -13308,8 +13321,19 @@ ROUTES.hrhome = function (c) {
     var bars = function (o) { return hBars(Object.keys(o || {}).map(function (k) { return { l: lbl[k] || nameOf('Departments', k) || nameOf('Shifts', k) || k, v: o[k] }; }).sort(function (a, b) { return b.v - a.v; })); };
     var tone = { ok: 'ok', warn: 'warn', bad: 'err' };
     var last = D.months.length ? D.months[D.months.length - 1] : null;
-    c.querySelector('#hhB').innerHTML = '<div class="grid g6" style="margin-bottom:14px">' +
-      hrKpi(tt('عدد الموظفين', 'Headcount'), fmt(D.total), D.planned ? tt('المخطط ', 'Planned ') + fmt(D.planned) : '') +
+    /* حالة الموظفين (من المؤثرات): كروت بالعدد — تدوس على الحالة تفتح العاملين متفلترين عليها */
+    var STL = { ACTIVE: [tt('يعمل', 'Working'), '#16a34a'], LEAVE: [tt('إجازة', 'On leave'), '#0284c7'], SUSPENDED: [tt('موقوف', 'Suspended'), '#d97706'], INACTIVE: [tt('لا يعمل', 'Not working'), '#64748b'], LEFT: [tt('ترك العمل', 'Left'), '#dc2626'] };
+    var ACTL = { HIRE: tt('تعيين', 'Hire'), SUSPEND: tt('إيقاف', 'Suspend'), STOP: tt('لا يعمل', 'Stop'), RESIGN: tt('استقالة', 'Resign'), TERMINATE: tt('إنهاء خدمة', 'Terminate'), RETURN: tt('عودة للعمل', 'Return') };
+    var BS = D.byStatus || {}, allN = Object.keys(BS).reduce(function (s0, k) { return s0 + BS[k]; }, 0);
+    var stHtml = '<div class="card" style="margin-bottom:14px"><h3>' + tt('حالة الموظفين (من المؤثرات)', 'Employee status (from HR actions)') + ' <span class="small muted">' + tt('الإجمالي ', 'Total ') + fmt(allN) + '</span></h3><div style="display:flex;gap:10px;flex-wrap:wrap">' +
+      Object.keys(STL).map(function (k) { return '<a href="#/table/Employees" data-hst="' + k + '" style="flex:1;min-width:130px;text-decoration:none;border:1.5px solid ' + STL[k][1] + ';border-radius:12px;padding:10px 14px;color:inherit"><div class="small" style="color:' + STL[k][1] + ';font-weight:800">' + STL[k][0] + '</div><div style="font-size:26px;font-weight:800">' + fmt(BS[k] || 0) + '</div><div class="small muted">' + (allN ? fmt((BS[k] || 0) / allN * 100, 1) + '%' : '') + '</div></a>'; }).join('') + '</div>';
+    var SD = D.statusByDept || {}, dks = Object.keys(SD).sort(function (a, b) { return nameOf('Departments', a).localeCompare(nameOf('Departments', b)); });
+    if (dks.length) stHtml += '<div style="overflow:auto;margin-top:10px"><table class="t"><thead><tr><th>' + tt('الإدارة', 'Department') + '</th>' + Object.keys(STL).map(function (k) { return '<th style="color:' + STL[k][1] + '">' + STL[k][0] + '</th>'; }).join('') + '<th>' + tt('الإجمالي', 'Total') + '</th></tr></thead><tbody>' +
+      dks.map(function (d) { var r = SD[d], tot = Object.keys(r).reduce(function (s0, k) { return s0 + r[k]; }, 0); return '<tr><td>' + esc(nameOf('Departments', d) || d) + '</td>' + Object.keys(STL).map(function (k) { return '<td class="n">' + (r[k] ? fmt(r[k]) : '') + '</td>'; }).join('') + '<td class="n b">' + fmt(tot) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    if ((D.statusMoves || []).length) stHtml += '<h4 style="margin-top:12px">' + tt('آخر تغييرات الحالة', 'Latest status changes') + '</h4>' + table([{ l: t('date'), k: 'date' }, { l: tt('الموظف', 'Employee'), k: 'name', f: function (x) { return esc(x.emp + ' — ' + x.name); } }, { l: tt('المؤثر', 'Action'), k: 'action', f: function (x) { return esc(ACTL[x.action] || x.action); } }], D.statusMoves);
+    stHtml += '</div>';
+    c.querySelector('#hhB').innerHTML = stHtml + '<div class="grid g6" style="margin-bottom:14px">' +
+      hrKpi(tt('يعمل', 'Working'), fmt(D.working != null ? D.working : D.total), (D.planned ? tt('المخطط ', 'Planned ') + fmt(D.planned) + ' — ' : '') + tt('على القوة ', 'on payroll ') + fmt(D.total)) +
       hrKpi(tt('تكلفة الأجور آخر شهر', 'Last month wage cost'), last ? money(last.cost) : '—', last ? last.period : '', 'k2') +
       hrKpi(tt('نسبة الغياب', 'Absence rate'), fmt(D.absentPct, 1) + '%', tt('من أول السنة', 'year to date'), 'k3') +
       hrKpi(tt('ساعات إضافي', 'Overtime hours'), fmt(D.otHours, 1), tt('من أول السنة', 'year to date')) +
@@ -13324,6 +13348,7 @@ ROUTES.hrhome = function (c) {
       '<div class="card"><h3>' + tt('حسب السن', 'By age') + '</h3>' + bars(D.byAge) + '</div>' +
       '<div class="card"><h3>' + tt('حسب المستوى الوظيفي', 'By level') + '</h3>' + bars(D.byLevel) + '</div>' +
       '<div class="card"><h3>' + tt('حسب النوع', 'By gender') + '</h3>' + bars(D.byGender) + '</div></div>';
+    $$('[data-hst]', c).forEach(function (a0) { a0.onclick = function () { LS.set('empStatus', a0.dataset.hst); }; });
   }).catch(fail);
 };
 
