@@ -2104,8 +2104,8 @@ function buildMenu(){
   /* اللي قبل أول مجموعة (لوحة التحكم) + متابعة الدورة المستندية لكل الأقسام */
   G.filter(g=>!g.n).forEach(g=>g.it.forEach(m=>{ h+=mi(m,'top','#0f766e'); }));
   if(menuItem('approvals')) h+=`<a class="mi" style="--gc:#0f766e" data-r="approvals" onclick="go('approvals')"><span class="e">${E3('🔄',20)}</span><span class="t">متابعة الدورة المستندية</span></a>`;
-  DEPTS.forEach((d,di)=>{ if(!deptOn(d)) return; const gk='d'+di, c=closed[d.n]?1:0, col=deptCol(di);
-    h+=`<div class="grp ${c?'closed':''}" style="--gc:${col}" data-g="${gk}" data-n="${esc(d.n)}" title="${esc(d.n)}" onclick="deptGrpClick(this,'${d.id}')"><span class="gi">${E3(d.e,20)}</span><span class="gt">${esc(d.n)}</span><span class="car" onclick="event.stopPropagation();toggleGrp(this.parentNode)">${c?'+':'−'}</span></div>`;
+  DEPTS.forEach((d,di)=>{ if(!deptOn(d)) return; const gk='d'+di, c=closed[d.n]===0?0:1, col=deptCol(di);
+    h+=`<div class="grp ${c?'closed':''}" style="--gc:${col}" data-g="${gk}" data-n="${esc(d.n)}" title="${esc(d.n)}" onclick="deptGrpClick(this,'${d.id}')"><span class="gi">${E3(d.e,20)}</span><span class="gt">${esc(d.n)}</span><span class="car" onclick="event.stopPropagation();deptTog(this.parentNode)">${c?'+':'−'}</span></div>`;
     const sub=(r,e,t)=>`<a class="mi ${c?'gh':''}" style="--gc:${col}" data-gi="${gk}" data-r="${r}" onclick="go('${r}')"><span class="e">${E3(e,20)}</span><span class="t">${t}</span></a>`;
     if(deptTypes(d).length) h+=sub('flow:'+d.id,'🔄','متابعة الدورة المستندية');
     DKIND.forEach(k=>{ if(deptItems(d,k[0]).length) h+=sub('dept:'+d.id+':'+k[0],k[2],k[1]); });
@@ -2120,6 +2120,8 @@ function buildMenu(){
 }
 /* الضغط على اسم القسم يفتح شاشة المربعات، وفتح البنود تحته بزرار + بس */
 function deptGrpClick(el,id){ go('dept:'+id); }
+/* القسم مقفول لحد ما تدوس + (بيتحفظ مفتوح بقيمة 0) */
+function deptTog(el){ toggleGrp(el); if(!el.classList.contains('closed')){ let c={}; try{ c=JSON.parse(load('tw_menu_closed')||'null')||{}; }catch(e){} c[el.dataset.n]=0; store('tw_menu_closed',JSON.stringify(c)); } }
 
 /* ============ الرئيسية: مربع لكل قسم + باقي المجموعات ============ */
 function pgHome(){ const G=menuGroups();

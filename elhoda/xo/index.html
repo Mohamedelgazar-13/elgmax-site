@@ -5483,27 +5483,30 @@ body[data-theme="sportx"] .nav-group-title{color:#9CA3AF;border-top-color:#E5E7E
 <script>
 /* ===== تقسيم الأقسام زي XOXO: كل قسم شاشته فيها إضافات / عمليات / تقارير (+ متابعة الدورة المستندية) ===== */
 var XO47={depts:[
- {id:'sales',n:'المبيعات',ic:'cart',a:['customers'],o:['sales','bookings','issues','returns','collections'],r:['reservations','dailySalesReport','dailyCollectionsReport','categoryReport']},
+ {id:'sales',n:'المبيعات',ic:'cart',a:['customers'],o:['sales','issues','returns','collections'],r:['dailySalesReport','dailyCollectionsReport','categoryReport','dailySummary']},
  {id:'pur',n:'المشتريات',ic:'bag',a:['suppliers'],o:['purchases','receipt','supplierPayments'],r:['dailyPurchaseReport','dailyPaymentsReport']},
- {id:'stock',n:'المخازن والأصناف',ic:'package',a:['items','warehouses'],o:['issues','receipt'],r:['stock','stockReports']},
- {id:'acc',n:'المحاسبة والخزينة',ic:'book',a:['accounts','inventoryCostPolicy'],o:['cashReceipt','cashPayment','journals','cashCount'],r:['ledger','trialBalance','partyStatement','treasuryReport','dailyExpensesReport','balanceSheet','incomeStatement','cashFlowStatement']}
-],kinds:[['a','إضافات'],['o','عمليات'],['r','تقارير']],old:['التشغيل','العملاء والموردين','المخزون والبيانات','المحاسبة']};
+ {id:'fin',n:'المالية',ic:'book',a:['accounts','inventoryCostPolicy'],o:['cashReceipt','cashPayment','journals','cashCount'],r:['ledger','trialBalance','partyStatement','treasuryReport','dailyExpensesReport','balanceSheet','incomeStatement','cashFlowStatement']},
+ {id:'stock',n:'المخزون',ic:'package',a:['items','warehouses'],o:['issues','receipt'],r:['stock','stockReports']},
+ {id:'cs',n:'خدمة العملاء',ic:'users',a:['customers'],o:['bookings','collections'],r:['reservations','partyStatement']}
+],kinds:[['a','إضافات'],['o','عمليات'],['r','تقارير']],old:['التشغيل','العملاء والموردين','المخزون والبيانات','المحاسبة','القوائم المالية']};
 function xoNav47(pg){var a=document.querySelectorAll('.side .nav[data-page="'+pg+'"]');for(var i=0;i<a.length;i++){if(a[i].tagName!=='A'&&a[i].style.display!=='none')return a[i];}return null;}
 function xoItems47(d,k){var out=[];(d[k]||[]).forEach(function(pg){var n=xoNav47(pg);if(n)out.push(n);});return out;}
 function xoOn47(d){return XO47.kinds.some(function(k){return xoItems47(d,k[0]).length;});}
 function xoBuild47(){var list=document.querySelector('.side .s47-list');if(!list||list.getAttribute('data-xo'))return;list.setAttribute('data-xo','1');
- var st=document.createElement('style');st.textContent='.side .xo-old{display:none!important}body.xo-q .side .xo-old{display:block!important}body.xo-q .side .s47-g.xo-old{display:flex!important}.xo-chips{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 14px}.xo-chips button{border-radius:20px;padding:6px 14px;font-size:13px;border:1px solid var(--line,#e5e7eb);background:#fff;color:inherit;cursor:pointer;font-family:inherit}.xo-chips button.on{background:var(--acc,#29A8E0);color:#fff;border-color:var(--acc,#29A8E0)}h3.xo-sec{margin:18px 0 10px;font-weight:600;font-size:15px}.side .nav.xo-k{cursor:pointer}';document.head.appendChild(st);
+ var st=document.createElement('style');st.textContent='.side .xo-old{display:none!important}body.xo-q .side .xo-old{display:block!important}body.xo-q .side .s47-g.xo-old{display:flex!important}.xo-chips{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 14px}.xo-chips button{border-radius:20px;padding:6px 14px;font-size:13px;border:1px solid var(--line,#e5e7eb);background:#fff;color:inherit;cursor:pointer;font-family:inherit}.xo-chips button.on{background:var(--acc,#29A8E0);color:#fff;border-color:var(--acc,#29A8E0)}h3.xo-sec{margin:18px 0 10px;font-weight:600;font-size:15px}.side .nav.xo-k{cursor:pointer}.side .s47-g.xo-d{font-size:14px;font-weight:700;padding:9px 10px;letter-spacing:0}body[data-theme="sportx"] .side .s47-g,body[data-theme="sportx"] .side .s47-g.open{color:#1f2937}body[data-theme="sportx"] .side .s47-g:hover{background:rgba(41,168,224,.08)}';document.head.appendChild(st);
  /* المجموعات القديمة تفضل في الصفحة (للصلاحيات والبحث) ومستخبية */
  S47.groups.forEach(function(g){if(XO47.old.indexOf(g.t)>-1){g.h.classList.add('xo-old');g.box.classList.add('xo-old');}});
  var first=S47.groups.length?S47.groups[0].h:null,frag=document.createDocumentFragment();
- XO47.depts.forEach(function(d){var h=document.createElement('div');h.className='s47-g open xo-d';h.setAttribute('data-xo',d.id);h.title=d.n;
+ XO47.depts.forEach(function(d){var h=document.createElement('div');h.className='s47-g xo-d';h.setAttribute('data-xo',d.id);h.title=d.n;
   h.innerHTML=ic47(d.ic)+'<span class="t">'+d.n+'</span><span class="car">'+ic47('chev')+'</span>';
   var box=document.createElement('div');box.className='s47-items xo-box';
   h.onclick=function(e){if(e.target.closest('.car')){h.classList.toggle('open');return;}xoDept47(d.id,'');};
   frag.appendChild(h);frag.appendChild(box);d.h=h;d.box=box;});
  if(first)list.insertBefore(frag,first);else list.appendChild(frag);
- /* روابط الكاشير وشاشات الانتظار (روابط خارجية) بتنتقل لقسم المبيعات */
- XO47.depts[0].anchors=Array.prototype.slice.call(document.querySelectorAll('.side .xo-old a.nav'));
+ /* رابط الكاشير بينتقل لقسم المبيعات، وشاشات أرقام الانتظار لقسم خدمة العملاء */
+ var anc=Array.prototype.slice.call(document.querySelectorAll('.side .xo-old a.nav'));
+ XO47.depts[0].anchors=anc.filter(function(a){return a.getAttribute('data-page')!=='queue';});
+ XO47.depts[4].anchors=anc.filter(function(a){return a.getAttribute('data-page')==='queue';});
  var inp=document.querySelector('.side .s47-search input');if(inp)inp.addEventListener('input',function(){document.body.classList.toggle('xo-q',!!inp.value.trim());});
  xoLinks47();setInterval(xoLinks47,3000);}
 /* روابط كل قسم في القائمة: متابعة الدورة المستندية / إضافات / عمليات / تقارير (حسب صلاحيات المستخدم) */

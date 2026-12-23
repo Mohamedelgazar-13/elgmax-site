@@ -168,7 +168,7 @@
     const [gid, kk] = id.split(":");
     const g = MENU.find(x => x.id === gid); if (!g || !g.c) return dash();
     const tile = c => `<a class="card tile big ${DONE.has(c[0]) ? "" : "soon-item"}" href="#/p/${c[0]}"><span class="tic">${icon(c[2] || "dot")}</span><span class="tt">${c[1]}</span></a>`;
-    if (kk === "t" && DEPT_GROUPS.has(gid)) { S.open.add(gid); renderNav(); return trackPage(DEPT_TRACK[gid] || "none", g.t, gid); }
+    if (kk === "t" && DEPT_GROUPS.has(gid)) { renderNav(); return trackPage(DEPT_TRACK[gid] || "none", g.t, gid); }
     if (!DEPT_GROUPS.has(gid)) {
       setCrumb(g.t);
       $("#view").innerHTML = `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">${g.t}</h2>${TILE_PICK()}</div><p class="sub">اختر الشاشة المطلوبة</p><div class="grid">${visChildren(g).map(tile).join("")}</div>`;
@@ -179,7 +179,7 @@
         `<h3 style="margin:18px 0 10px;font-weight:400">متابعة الدورة المستندية</h3><div class="grid"><a class="card tile big" href="#/g/${gid}:t"><span class="tic">${icon("list")}</span><span class="tt">متابعة الدورة المستندية — ${g.t}</span></a></div>` +
         show.map(k => `<h3 style="margin:18px 0 10px;font-weight:400">${k[1]}</h3><div class="grid">${kindItems(g, k[0]).map(tile).join("")}</div>`).join("");
     }
-    S.open.add(gid); renderNav();
+    renderNav();
   }
   function dash() {
     setCrumb("الرئيسية");
