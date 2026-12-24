@@ -12,6 +12,8 @@
  * إعدادات اختيارية قبل السطر:  window.ELG_BRAND = { splash:false, login:false, footer:false, eye:false };
  *   eyeOnly:true ← العين بس من غير أي لوجو (لصفحات فرعية زي شاشة التحليلات).
  *   أي خانة عليها data-no-eye مش بتاخد عين.
+ *  - صفحات البرامج على elgmax.com: لو المتصفح فتح نسخة قديمة من الكاش، أو التاب مفتوح من قبل آخر تحديث،
+ *    الصفحة بتعرف وتحدّث نفسها (أول ما تفتح) أو تظهر شريط «فيه تحديث جديد» (لو حد بيكتب). update:false يقفلها.
  */
 (function () {
   if (window.__elgBrand) return; window.__elgBrand = 1;
@@ -235,10 +237,47 @@
     [].forEach.call(document.querySelectorAll('input[type=password]:not([data-eye])'), addEye);
   }
 
+  /* آخر تحديث دايماً: صفحات البرامج على elgmax.com ملفات ثابتة، والمتصفح ممكن يفتح نسخة من الكاش أو تاب مفتوح من بدري.
+     بنسأل السيرفر عن تاريخ آخر نسخة من الصفحة (طلب صغير HEAD) ونقارنه بالنسخة المفتوحة. */
+  function updates() {
+    if (O.update === false || !window.fetch) return;
+    var h = location.hostname; if (h !== 'elgmax.com' && h !== 'www.elgmax.com') return;
+    var mine = Date.parse(document.lastModified) || 0, t0 = Date.now(), last = 0, bar = null, KEY = 'elg_upd:' + location.pathname;
+    if (!mine) return;
+    function typing() { var a = document.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value); }
+    function fresh() { return fetch(location.pathname, { cache: 'reload', credentials: 'same-origin' }).catch(function () {}).then(function () { location.reload(); }); }
+    function show() {
+      if (bar) return;
+      bar = document.createElement('div'); bar.id = 'elg-upd'; bar.setAttribute('dir', 'rtl');
+      bar.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:2147483600;background:#0f172a;color:#fff;font:14px Cairo,Tahoma,Arial,sans-serif;padding:10px 14px;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.35);display:flex;gap:10px;align-items:center;max-width:92vw';
+      bar.innerHTML = '<span>فيه تحديث جديد للبرنامج</span><button type="button" style="background:#29A8E0;color:#fff;border:0;border-radius:8px;padding:6px 12px;font:inherit;cursor:pointer">تحديث الآن</button><button type="button" aria-label="إغلاق" style="background:transparent;color:#94a3b8;border:0;font:18px Arial;cursor:pointer">×</button>';
+      var b = bar.querySelectorAll('button');
+      b[0].onclick = function () { b[0].disabled = true; b[0].textContent = '...'; fresh(); };
+      b[1].onclick = function () { bar.remove(); bar = null; last = Date.now() + 30 * 60 * 1000; };
+      document.body.appendChild(bar);
+    }
+    function check() {
+      if (Date.now() - last < 60000 || document.hidden) return; last = Date.now();
+      fetch(location.pathname, { method: 'HEAD', cache: 'no-store', credentials: 'same-origin' }).then(function (r) {
+        var lm = Date.parse(r.headers.get('last-modified') || '') || 0;
+        if (!r.ok || !lm || lm - mine < 2000) return;
+        var seen = ''; try { seen = sessionStorage.getItem(KEY) || ''; } catch (e) {}
+        // أول ما الصفحة تفتح ومحدش بيكتب: نحدّث على طول (مرة واحدة بس، علشان مانلفّش لو الكاش عنيد)
+        if (Date.now() - t0 < 10000 && !typing() && seen !== String(lm)) { try { sessionStorage.setItem(KEY, String(lm)); } catch (e) {} fresh(); return; }
+        show();
+      }).catch(function () {});
+    }
+    setTimeout(check, 1200);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+    window.addEventListener('focus', check);
+    setInterval(check, 10 * 60 * 1000);
+  }
+
   var t = 0;
   function run() { if (!ONLY) { try { replaceOld(); login(); footer(); beside(); } catch (e) {} } try { eyes(); } catch (e) {} }
   function scan() { clearTimeout(t); t = setTimeout(run, 150); }
   function start() {
+    try { updates(); } catch (e) {}
     run();
     if (!ONLY) { try { splash(); } catch (e) {} }
     try { new MutationObserver(function () { if (!ONLY) { try { replaceOld(); } catch (e) {} } scan(); }).observe(document.body, { childList: true, subtree: true }); } catch (e) {}

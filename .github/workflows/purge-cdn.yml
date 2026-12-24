@@ -1,0 +1,20 @@
+# brand.js والصور بيتحمّلوا في كل البرامج من jsDelivr (@main). jsDelivr بيحفظ نسخة لحد 12 ساعة،
+# فبعد أي تعديل بنمسح النسخة المحفوظة علشان التحديث يظهر في كل البرامج خلال دقايق.
+name: Purge jsDelivr cache
+on:
+  push:
+    branches: [main]
+    paths: ['brand.js', 'logo.png', 'icon.png', 'banner.jpg']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  purge:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Purge
+        run: |
+          for f in brand.js logo.png icon.png banner.jpg; do
+            echo "purge $f"
+            curl -sS --retry 3 "https://purge.jsdelivr.net/gh/${GITHUB_REPOSITORY}@main/$f" | head -c 400; echo
+          done
