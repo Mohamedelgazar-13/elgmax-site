@@ -2925,6 +2925,135 @@ async function pageStageOwners(){
     c.classList.remove('ready');c.classList.add('locked');let n=c.querySelector('.nt');if(!n){n=document.createElement('div');n.className='nt';c.insertBefore(n,b||null);}n.textContent='المسئول: '+stageWho9(d.type,i);});
   const bk=box.querySelector('.stg9x button.err');if(bk&&!stageMine9(d.type,1)&&!stageMine9(d.type,2))bk.parentNode.removeChild(bk);
   return box.innerHTML;};})();
+/* ============ القرى والجمعيات • استدعاء الأذون في الفواتير • طباعة أكواد الأصناف ============ */
+Object.assign(I18N.ar,{villages:'القرى والجمعيات',labels:'طباعة أكواد الأصناف'});Object.assign(I18N.en,{villages:'Villages & Associations',labels:'Print Item Labels'});
+(function(){const cp=canPage;canPage=function(k){if(k==='villages')return can('dir:Customers');if(k==='labels')return can('dir:Items');return cp.apply(this,arguments);};
+ try{PICON.villages='🏘️';PICON.labels='🏷️';}catch(e){}
+ const gs=MENU.find(x=>x.g==='g_sales');if(gs&&!gs.it.some(i=>i[0]==='villages'))gs.it.push(['villages','sales']);
+ const gk=MENU.find(x=>x.g==='g_stock');if(gk&&!gk.it.some(i=>i[0]==='labels'))gk.it.push(['labels','stock']);
+ try{const ds=DEPT9.find(d=>d.id==='sales');if(ds&&ds.a.indexOf('villages')<0)ds.a.push('villages');const dk=DEPT9.find(d=>d.id==='stock');if(dk&&dk.o.indexOf('labels')<0)dk.o.push('labels');}catch(e){}
+ const go0=go;go=function(p){if(p==='villages'||p==='labels'){if(!canPage(p)){toast('ليس لديك صلاحية على هذه الشاشة','e');return go0('dash');}ST.page=p;try{markNav();}catch(e){}const n=document.querySelector('nav');if(n)n.classList.remove('open');return p==='villages'?pageVillages():pageLabels();}return go0.apply(this,arguments);};})();
+
+/* ---------- القرى: تصنيف «القرية» على دليل العملاء (العملاء والجمعيات) ---------- */
+const VIL_NM='القرية';
+function vilType(){return (ST.B.lk.ClassTypes||[]).find(x=>x.entity==='Customers'&&String(x.nameAr).trim()===VIL_NM&&isTrue(x.active));}
+function vilList(){const tp=vilType();return tp?clsVals(tp.code).slice().sort((a,b)=>String(rn(a)).localeCompare(String(rn(b)),'ar')):[];}
+function vilOf(c){const tp=vilType();return tp&&c?(pcls(c)[tp.code]||''):'';}
+function vilName(v){const x=(ST.B.lk.ClassValues||[]).find(z=>z.code===String(v));return x?rn(x):'';}
+function isAssocC(c){if(String(c.custType)==='assoc')return true;const ws=String(ST.B.settings.assoc_words||'جمعي').split(/[,،]/).map(w=>normAr(w)).filter(Boolean);const n=normAr(c.nameAr);return ws.some(w=>n.indexOf(w)>=0);}
+async function vilEnable(){const r=await call('saveClassType',{entity:'Customers',nameAr:VIL_NM,nameEn:'Village',kind:'list',required:false,active:true,sort:''},true);ST.B.lk=r.lk;toast(t('saved'),'o');}
+async function vilAdd(){const tp=vilType();if(!tp)return '';const n=prompt('اسم القرية الجديدة');if(!n||!n.trim())return '';const r=await call('saveClassValue',{type:tp.code,nameAr:n.trim()},true);ST.B.lk=r.lk;toast(t('saved'),'o');return r.code;}
+async function vilRename(code){const tp=vilType(),v=(ST.B.lk.ClassValues||[]).find(z=>z.code===code);if(!tp||!v)return;const n=prompt('اسم القرية',v.nameAr);if(!n||!n.trim()||n.trim()===v.nameAr)return;
+ const r=await call('saveClassValue',{code,type:tp.code,nameAr:n.trim(),nameEn:v.nameEn||''},false);ST.B.lk=r.lk;toast(t('saved'),'o');vilDraw();}
+async function vilSet(code,v){const tp=vilType(),c=ST.B.lk.Customers.find(x=>String(x.code)===String(code));if(!tp||!c)return;
+ const cls=Object.assign({},pcls(c));if(v)cls[tp.code]=v;else delete cls[tp.code];
+ const o={code:c.code,nameAr:c.nameAr,account:c.account,cls};if(c.custType)o.custType=c.custType;
+ const r=await call('saveDir','Customers',o,false);ST.B.lk=r.lk;toast(t('saved'),'o');}
+const VILV={from:'',to:'',assoc:true,sales:{},q:''};
+async function pageVillages(){if(!VILV.from){VILV.from=today().slice(0,4)+'-01-01';VILV.to=today();}
+ $('#main').innerHTML=`<div class="card"><div class="bar"><h2>🏘️ ${t('villages')}</h2></div><div id="vilB"></div></div>`;
+ if(!vilType()){$('#vilB').innerHTML=`<p class="mu" style="line-height:1.9">القرى بتتسجل كتصنيف «القرية» على دليل العملاء، فكل عميل أو جمعية بتختارله قريته من كارت العميل أو من الشاشة دي أو من الفاتورة، وبعدها التقرير بيجمّع الجمعيات بالقرى.</p>
+  ${can('classes')?`<button class="pri" onclick="vilEnable().then(pageVillages)">🏘️ تفعيل القرى</button>`:'<p>اطلب من مدير النظام تفعيل القرى.</p>'}`;return;}
+ await vilLoad();}
+async function vilLoad(){const b=$('#vilB');b.innerHTML='<p class="mu">⏳ بيحمّل المبيعات…</p>';const s={};
+ try{for(const tp of ['SAL','SRT']){if(!canPage('docs:'+tp))continue;const rows=await call('listDocs',tp,{status:'approved',from:VILV.from,to:VILV.to,limit:100000});
+  rows.forEach(d=>{const k=String(d.party||'');if(!k)return;const x=s[k]||(s[k]={n:0,v:0});const v=+d.net||+d.total||0;if(tp==='SAL'){x.n++;x.v+=v;}else x.v-=v;});}}catch(e){toast(e.message||e,'e');}
+ VILV.sales=s;vilDraw();}
+function vilDraw(){const b=$('#vilB');if(!b)return;const w=can('dir:Customers'),VL=vilList(),q=normAr(VILV.q);
+ const cs=ST.B.lk.Customers.filter(c=>(!VILV.assoc||isAssocC(c))&&(!q||normAr(c.nameAr+' '+c.code+' '+vilName(vilOf(c))).indexOf(q)>=0));
+ const by={};cs.forEach(c=>{const v=vilOf(c);(by[v]=by[v]||[]).push(c);});
+ const groups=VL.map(v=>[v.code,rn(v)]).concat([['','بدون قرية']]).filter(g=>by[g[0]]&&by[g[0]].length||(!q&&g[0]!==''));
+ const opt=v=>`<option value=""></option>`+VL.map(x=>`<option value="${esc(x.code)}" ${x.code===v?'selected':''}>${esc(rn(x))}</option>`).join('');
+ let tv=0,tn=0;
+ const body=groups.map(g=>{const L=(by[g[0]]||[]).sort((a,c)=>String(a.nameAr).localeCompare(String(c.nameAr),'ar'));let gv=0,gn=0;L.forEach(c=>{const x=VILV.sales[c.code]||{};gv+=x.v||0;gn+=x.n||0;});tv+=gv;tn+=gn;
+  return `<tr class="b" style="background:var(--bg)"><td colspan="2">🏘️ ${esc(g[1])} ${g[0]&&w?`<a href="#" class="noexp" style="font-weight:400;font-size:12px" onclick="vilRename('${esc(g[0])}');return false">✏️ تعديل الاسم</a>`:''}</td><td class="n">${L.length}</td><td class="n">${gn}</td><td class="n">${fmt(gv)}</td><td class="noexp"></td></tr>`+
+   L.map(c=>{const x=VILV.sales[c.code]||{};return `<tr><td>${esc(c.code)}</td><td>${esc(rn(c))}${isAssocC(c)?' <span class="badge s-priced">جمعية</span>':''}</td><td class="n mu">${esc(c.phone||c.whatsapp||'')}</td><td class="n">${x.n||''}</td><td class="n">${x.v?fmt(x.v):''}</td>
+    <td class="noexp">${w?`<select onchange="vilSet('${esc(c.code)}',this.value).then(vilDraw)" style="min-width:140px">${opt(vilOf(c))}</select>`:esc(vilName(vilOf(c)))}</td></tr>`;}).join('');}).join('');
+ b.innerHTML=`<div class="grid" style="align-items:end"><div class="fld"><label>${t('from')}</label><input type="date" id="vilF" value="${esc(VILV.from)}"></div><div class="fld"><label>${t('to')}</label><input type="date" id="vilT" value="${esc(VILV.to)}"></div>
+  <div class="fld"><label>بحث</label><input id="vilQ" value="${esc(VILV.q)}" placeholder="اسم الجمعية أو القرية" oninput="VILV.q=this.value;clearTimeout(window._vq);window._vq=setTimeout(()=>{vilDraw();const e=$('#vilQ');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}},300)"></div>
+  <div class="fld"><label>الجمعيات بس</label><input type="checkbox" id="vilA" ${VILV.assoc?'checked':''} onchange="VILV.assoc=this.checked;vilDraw()"></div></div>
+  <div class="bar" style="margin-top:10px"><button class="pri" onclick="VILV.from=$('#vilF').value;VILV.to=$('#vilT').value;vilLoad()">🔄 عرض</button>${w?`<button onclick="vilAdd().then(c=>{if(c)vilDraw();})">➕ قرية جديدة</button>`:''}${expBar('vilTbl',t('villages')+' ('+VILV.from+' → '+VILV.to+')')}</div>
+  <p class="mu" style="margin:6px 0">${VL.length} قرية • المبيعات = فواتير البيع المعتمدة ناقص المرتجعات في الفترة. ${w?'غيّر قرية أي جمعية من العمود الأخير، أو من كارت العميل.':''}</p>
+  <div class="tbl"><table id="vilTbl"><thead><tr><th>الكود</th><th>العميل / الجمعية</th><th class="n">التليفون</th><th class="n">عدد الفواتير</th><th class="n">صافي المبيعات</th><th class="noexp">القرية</th></tr></thead>
+  <tbody>${body||`<tr><td class="mu" colspan="6">${t('noData')}</td></tr>`}</tbody><tfoot><tr><td colspan="3">الإجمالي</td><td class="n">${tn}</td><td class="n">${fmt(tv)}</td><td class="noexp"></td></tr></tfoot></table></div>`;}
+
+/* القرية جنب العميل في المبيعات والأذون */
+const VIL_DOC=['SAL','SRT','DLV','SRN'];
+function vilDocBox(){const d=D.doc;if(!d||VIL_DOC.indexOf(d.type)<0||!vilType())return;const sel=$('#dh [data-k=party]');if(!sel)return;
+ const fld=sel.closest('.fld');if(!fld)return;let box=fld.querySelector('.vil9');if(!box){box=document.createElement('div');box.className='vil9';box.style.cssText='font-size:12px;margin-top:3px';fld.appendChild(box);}
+ const c=ST.B.lk.Customers.find(x=>String(x.code)===String(sel.value));
+ if(!c){box.innerHTML='';return;}const v=vilOf(c);
+ box.innerHTML=`🏘️ القرية: <b>${v?esc(vilName(v)):'<span class="mu">مش محددة</span>'}</b>${can('dir:Customers')?` <a href="#" onclick="vilPick('${esc(c.code)}');return false">${v?'تغيير':'اختيار'}</a>`:''}`;}
+function vilPick(code){const c=ST.B.lk.Customers.find(x=>String(x.code)===String(code));if(!c)return;const v=vilOf(c);
+ modal(`<h3>🏘️ قرية ${esc(rn(c))}</h3><div class="fld"><label>القرية</label><select id="vilS" data-ss><option value=""></option>${vilList().map(x=>`<option value="${esc(x.code)}" ${x.code===v?'selected':''}>${esc(rn(x))}</option>`).join('')}</select></div>
+  <div class="bar" style="margin-top:14px"><button class="pri" onclick="vilSet('${esc(c.code)}',$('#vilS').value).then(()=>{closeModal();vilDocBox();})">${t('save')}</button><button onclick="vilAdd().then(k=>{if(k){closeModal();vilPick('${esc(c.code)}');setTimeout(()=>{const s=$('#vilS');if(s){s.value=k;ssSync(s);}},50);}})">➕ قرية جديدة</button><button onclick="closeModal()">${t('close')}</button></div>`);
+ setTimeout(()=>{const s=$('#vilS');if(s)enhanceSelect(s);},30);}
+
+/* ---------- استدعاء إذن مخزني في الفاتورة ---------- */
+const PULL9={PUR:'GRN',SAL:'DLV',PRT:'PRN',SRT:'SRN'};
+function pullBtn9(){const d=D.doc;if(!d||d.id||!PULL9[d.type]||!can('cap:price')||!canPage('docs:'+PULL9[d.type]))return;
+ const bar=$('#main .card .bar');if(!bar||bar.querySelector('.pull9'))return;
+ bar.insertAdjacentHTML('beforeend',`<button class="pull9" onclick="pullDlg9()">📥 استدعاء ${esc(L(ST.B.docTypes[PULL9[d.type]]))}</button>`);}
+async function pullDlg9(){const tp=D.doc.type,nt=PULL9[tp],NT=ST.B.docTypes[nt];const ps=$('#dh [data-k=party]'),party=ps?ps.value:'';
+ const rows=await call('listDocs',nt,{status:'sent'});const pn=c=>nm('Customers',c)!==c?nm('Customers',c):nm('Suppliers',c);
+ const draw=all=>{const L=rows.filter(r=>all||!party||String(r.party)===String(party));
+  $('#pl9').innerHTML=L.length?`<div class="tbl" style="max-height:360px;overflow:auto"><table><thead><tr><th>${t('docNo')}</th><th>${t('h_date')}</th><th>${t('h_party')}</th><th>${t('h_refNo')}</th><th>${t('h_notes')}</th><th></th></tr></thead><tbody>
+   ${L.map(r=>`<tr><td>${esc(r.id)}</td><td>${esc(r.date)}</td><td>${esc(r.party?r.party+' - '+pn(r.party):'')}</td><td>${esc(r.refNo||'')}</td><td class="mu">${esc(r.notes||'')}</td><td><button class="ok" onclick="pullDo9('${esc(r.id)}')">استدعاء</button></td></tr>`).join('')}</tbody></table></div>`
+   :`<p class="mu">مفيش ${esc(L(NT))} مستني فاتورة${party&&!all?' للطرف ده':''}. الإذن لازم يتحفظ ويتبعت (زرار «إرسال») عشان يظهر هنا.</p>`;};
+ modal(`<h3>📥 استدعاء ${esc(L(NT))} في ${esc(L(ST.B.docTypes[tp]))}</h3><p class="mu" style="margin-top:0">اختار الإذن، والبرنامج هيعمل الفاتورة بنفس الأصناف والكميات بأسعار الدليل، وتقدر تعدّل الأسعار قبل الحفظ النهائي. الإذن بيتقفل ويتربط بالفاتورة.</p>
+  ${party?`<label style="font-size:13px"><input type="checkbox" id="plAll" onchange="window._pl9(this.checked)"> كل الأطراف (مش بس الطرف المختار)</label>`:''}<div id="pl9"></div><div class="bar" style="margin-top:12px"><button onclick="closeModal()">${t('close')}</button></div>`);
+ window._pl9=draw;draw(false);}
+async function pullDo9(id){if(!confirm('هيتعمل فاتورة من '+id+' — متأكد؟'))return;const nid=await call('grnToInvoice',id);closeModal();toast(t('done'),'o');go('doc:'+docTypeOf(nid)+':'+nid);}
+(function(){const dd=drawDoc;drawDoc=function(){dd.apply(this,arguments);try{pullBtn9();}catch(e){console.log(e);}
+ try{vilDocBox();const s=$('#dh [data-k=party]');if(s&&!s._vil9){s._vil9=1;s.addEventListener('change',()=>{try{vilDocBox();}catch(e){}});}}catch(e){console.log(e);}};})();
+
+/* ---------- طباعة أكواد الأصناف (باركود Code 128) ---------- */
+const C128=['212222','222122','222221','121223','121322','131222','122213','122312','132212','221213','221312','231212','112232','122132','122231','113222','123122','123221','223211','221132','221231','213212','223112','312131','311222','321122','321221','312212','322112','322211','212123','212321','232121','111323','131123','131321','112313','132113','132311','211313','231113','231311','112133','112331','132131','113123','113321','133121','313121','211331','231131','213113','213311','213131','311123','311321','331121','312113','312311','332111','314111','221411','431111','111224','111422','121124','121421','141122','141221','112214','112412','122114','122411','142112','142211','241211','221114','413111','241112','134111','111242','121142','121241','114212','124112','124211','411212','421112','421211','212141','214121','412121','111143','111341','131141','114113','114311','411113','411311','113141','114131','311141','411131','211412','211214','211232','2331112'];
+function c128Codes(s){s=String(s);
+ if(/^[0-9]+$/.test(s)&&s.length%2===0&&s.length>=4){const cc=[105];for(let i=0;i<s.length;i+=2)cc.push(+s.substr(i,2));let sm=105;for(let i=1;i<cc.length;i++)sm+=cc[i]*i;cc.push(sm%103);cc.push(106);return cc;}   // أرقام بس: Code C (أقصر)
+ const codes=[104];for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);if(c<32||c>126)return null;codes.push(c-32);}
+ let sum=104;for(let i=1;i<codes.length;i++)sum+=codes[i]*i;codes.push(sum%103);codes.push(106);return codes;}
+function c128Svg(s,h){const codes=c128Codes(s);if(!codes)return '';let x=10,bars='';
+ codes.forEach(k=>{const p=C128[k];for(let i=0;i<p.length;i++){const w=+p[i];if(i%2===0)bars+=`<rect x="${x}" y="0" width="${w}" height="${h}"/>`;x+=w;}});
+ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${x+10} ${h}" preserveAspectRatio="none" class="bc">${bars}</svg>`;}
+const LBV={sel:{},q:'',size:'a4',name:true,price:false,code:true};
+const LBSZ={a4:{n:'A4 — 24 ملصق (3×8)',w:'70mm',h:'37mm',page:'A4',cols:3,m:'0'},r50:{n:'رول 50×25 مم',w:'50mm',h:'25mm',page:'50mm 25mm',cols:1,m:'0'},r38:{n:'رول 38×25 مم',w:'38mm',h:'25mm',page:'38mm 25mm',cols:1,m:'0'},r40:{n:'رول 40×30 مم',w:'40mm',h:'30mm',page:'40mm 30mm',cols:1,m:'0'}};
+const lbCode=it=>String(it.barcode||'').trim()&&c128Codes(String(it.barcode).trim())?String(it.barcode).trim():String(it.code);
+function pageLabels(){$('#main').innerHTML=`<div class="card"><div class="bar"><h2>🏷️ ${t('labels')}</h2></div>
+ <p class="mu" style="margin-top:0;line-height:1.8">اختار الأصناف وعدد النسخ من كل صنف. الملصق عليه باركود (باركود الصنف لو متسجل، وإلا كود الصنف) واسم الصنف${seeP()?' وسعر البيع لو حبيت':''}. ممكن كمان تجيب الأصناف والكميات من مستند (فاتورة شراء أو إذن استلام).</p>
+ <div class="grid" style="align-items:end"><div class="fld" style="grid-column:span 2"><label>بحث في الأصناف</label><input id="lbQ" value="${esc(LBV.q)}" placeholder="الاسم أو الكود أو الباركود" oninput="LBV.q=this.value;clearTimeout(window._lq);window._lq=setTimeout(lbList,250)"></div>
+  <div class="fld"><label>من مستند (رقمه)</label><div style="display:flex;gap:6px"><input id="lbD" placeholder="PUR-000123"><button onclick="lbFromDoc()">جلب</button></div></div>
+  <div class="fld"><label>مقاس الملصق</label><select id="lbS" onchange="LBV.size=this.value">${Object.keys(LBSZ).map(k=>`<option value="${k}" ${LBV.size===k?'selected':''}>${LBSZ[k].n}</option>`).join('')}</select></div>
+  <div class="fld"><label>الاسم على الملصق</label><input type="checkbox" ${LBV.name?'checked':''} onchange="LBV.name=this.checked"></div>
+  <div class="fld"><label>الكود تحت الباركود</label><input type="checkbox" ${LBV.code?'checked':''} onchange="LBV.code=this.checked"></div>
+  ${seeP()?`<div class="fld"><label>سعر البيع</label><input type="checkbox" ${LBV.price?'checked':''} onchange="LBV.price=this.checked"></div>`:''}</div>
+ <div class="bar" style="margin-top:10px"><button class="pri" onclick="lbPrint()">🖨 طباعة الملصقات</button><button onclick="LBV.sel={};lbList()">مسح الاختيار</button><span class="mu" id="lbC"></span></div>
+ <div id="lbL"></div></div>`;lbList();}
+function lbItems(){return ST.B.lk.Items.filter(i=>i.kind!=='service'&&i.active!==false&&i.active!=='FALSE');}
+function lbList(){const q=normAr(LBV.q),all=lbItems();const sel=Object.keys(LBV.sel).filter(k=>LBV.sel[k]>0);
+ const L=(q?all.filter(i=>normAr(i.code+' '+i.nameAr+' '+(i.barcode||'')+' '+(i.mfrCode||'')).indexOf(q)>=0):all.filter(i=>LBV.sel[i.code]>0)).slice(0,300);
+ const rows=L;
+ $('#lbC').textContent=sel.length?('مختار '+sel.length+' صنف • '+sel.reduce((s,k)=>s+(+LBV.sel[k]||0),0)+' ملصق'):'';
+ $('#lbL').innerHTML=rows.length?`<div class="tbl" style="max-height:480px;overflow:auto"><table><thead><tr><th>الكود</th><th>الصنف</th><th>الباركود اللي هيتطبع</th>${seeP()?'<th class="n">سعر البيع</th>':''}<th class="n">عدد النسخ</th></tr></thead><tbody>
+  ${rows.map(i=>`<tr><td>${esc(i.code)}</td><td>${esc(rn(i))}</td><td style="direction:ltr;text-align:start">${esc(lbCode(i))}</td>${seeP()?`<td class="n">${i.sellPrice?fmt(i.sellPrice):''}</td>`:''}<td class="n"><input type="number" min="0" step="1" style="width:80px" value="${LBV.sel[i.code]||''}" onchange="LBV.sel['${esc(i.code)}']=Math.max(0,Math.round(+this.value||0));lbCount()"></td></tr>`).join('')}</tbody></table></div>${q&&L.length>=300?'<p class="mu">بيظهر أول 300 نتيجة — دقّق البحث لو الصنف مش ظاهر.</p>':''}`
+  :`<p class="mu">${q?t('noData'):'دوّر على صنف أو هات أصناف من مستند.'}</p>`;}
+function lbCount(){const sel=Object.keys(LBV.sel).filter(k=>LBV.sel[k]>0);$('#lbC').textContent=sel.length?('مختار '+sel.length+' صنف • '+sel.reduce((s,k)=>s+(+LBV.sel[k]||0),0)+' ملصق'):'';}
+async function lbFromDoc(){const id=String($('#lbD').value||'').trim().toUpperCase();if(!id)return;const r=await call('getDoc',id);let n=0;
+ (r.lines||[]).forEach(l=>{if(!l.item)return;const q=Math.round(+l.baseQty||+l.qty||0);if(q>0){LBV.sel[l.item]=(LBV.sel[l.item]||0)+q;n++;}});
+ toast(n?('اتضاف '+n+' صنف من '+id):'المستند مفيهوش أصناف','o');LBV.q='';$('#lbQ').value='';lbList();}
+function lbPrint(){const I={};ST.B.lk.Items.forEach(i=>I[i.code]=i);const sz=LBSZ[LBV.size]||LBSZ.a4,cur=ST.B.settings.currency||'';const L=[];
+ Object.keys(LBV.sel).forEach(k=>{const it=I[k],n=+LBV.sel[k]||0;if(!it||n<=0)return;for(let j=0;j<n;j++)L.push(it);});
+ if(!L.length){toast('اختار صنف واحد على الأقل وعدد النسخ','e');return;}
+ if(L.length>3000){toast('أقصى عدد في المرة 3000 ملصق','e');return;}
+ const lab=it=>{const c=lbCode(it);return `<div class="lb">${LBV.name?`<div class="nm">${esc(rn(it))}</div>`:''}${c128Svg(c,40)}${LBV.code?`<div class="cd">${esc(c)}</div>`:''}${LBV.price&&seeP()&&it.sellPrice?`<div class="pr">${fmt(it.sellPrice)} ${esc(cur)}</div>`:''}</div>`;};
+ const w=window.open('','_blank');if(!w){toast('اسمح بالنوافذ المنبثقة للطباعة','e');return;}
+ const a4=LBV.size==='a4';
+ w.document.write(`<!DOCTYPE html><html dir="rtl"><head><meta charset="utf-8"><title>${esc(t('labels'))}</title><style>
+ @page{size:${sz.page};margin:${a4?'10mm 0 0 0':'0'}}*{box-sizing:border-box}body{margin:0;font-family:Tahoma,Arial,sans-serif;color:#000}
+ .wrap{display:grid;grid-template-columns:repeat(${sz.cols},${sz.w});justify-content:center}
+ .lb{width:${sz.w};height:${sz.h};padding:1.5mm 2mm;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;page-break-inside:avoid;${a4?'':'page-break-after:always;'}}
+ .nm{font-size:${a4?'10pt':'8pt'};font-weight:700;line-height:1.15;max-height:2.4em;overflow:hidden}.bc{width:92%;height:${a4?'14mm':'10mm'};margin:1mm 0 0;fill:#000}.cd{font-size:8pt;direction:ltr;letter-spacing:1px}.pr{font-size:${a4?'11pt':'9pt'};font-weight:700}
+ </style></head><body><div class="wrap">${L.map(lab).join('')}</div><script>window.onload=function(){setTimeout(function(){window.print();},400);};<\/script></body></html>`);w.document.close();}
 </script>
 </body>
 </html>
