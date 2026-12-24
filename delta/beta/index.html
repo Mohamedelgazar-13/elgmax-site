@@ -1176,12 +1176,17 @@ function pageMigrate(){$('#main').innerHTML=`<div class="card"><div class="bar">
  <div class="fld"><label>اسم شيت القيود</label><input data-k="journalSheet" value="القيود"></div><div class="fld"><label>اسم شيت شجرة الحسابات</label><input data-k="chartSheet" value="شجره الحسابات"></div>
  <div class="fld"><label>اسم الشركة</label><input data-k="company" value="${esc(ST.B.settings.companyName||'شركة دلتا')}"></div>
  <div class="fld"><label>سياسة التكلفة</label><select data-k="costing"><option value="AVG">${t('o_AVG')}</option><option value="FIFO">${t('o_FIFO')}</option></select></div>
- <div class="fld"><label>استبدال البيانات الحالية</label><input type="checkbox" data-k="replace"></div><div class="fld"><label>${t('password')}</label><input type="password" data-k="password"></div></div>
+ <div class="fld"><label>استبدال البيانات الحالية</label><input type="checkbox" data-k="replace" onchange="mgRep(this)"></div><div class="fld"><label>${t('password')}</label><input type="password" data-k="password"></div>
+ <div class="fld" id="mgCw" style="display:none"><label>اكتب «مسح» للتأكيد</label><input data-k="confirm" autocomplete="off"></div></div>
+ <p id="mgWarn" style="display:none;color:var(--err);line-height:1.9;margin:10px 0 0">⚠ الاستبدال بيمسح <b>كل</b> بيانات البرنامج الحالية (الحسابات والأصناف والعملاء والموردين والمستندات والقيود) ويحط مكانها اللي في الملف القديم. البرنامج هياخد نسخة احتياطي من الملف قبل الكتابة، ولو الاستيراد طلع فاضي مش هيغيّر حاجة.<br>لو عايز تضيف اللي اتسجل في الملفات القديمة بعد الاستيراد الأول، استخدم «استكمال الربط مع الملفات القديمة» اللي فوق، مش الزرار ده.</p>
  <div class="bar" style="margin-top:14px"><button class="pri" onclick="runMigrate()">📥 بدء الاستيراد</button><span class="mu">العملية ممكن تاخد دقيقة أو اتنين حسب حجم البيانات.</span></div></div><div id="mgR"></div>`;}
-async function runMigrate(){const o=readForm($('#mgF'));if(!confirm(t('confirm')))return;const r=await call('migrateLegacy',o);ST.B.lk=r.lk;ST.B.settings=(await call('boot')).settings;
+function mgRep(el){$('#mgCw').style.display=el.checked?'':'none';$('#mgWarn').style.display=el.checked?'':'none';}
+async function runMigrate(){const o=readForm($('#mgF'));
+ if(o.replace&&String(o.confirm||'').trim()!=='مسح'){toast('اكتب كلمة التأكيد: مسح','e');return;}
+ if(!confirm(o.replace?'الاستبدال هيمسح كل بيانات البرنامج الحالية ويحط مكانها اللي في '+(o.url?'الملف القديم':'نفس الملف ده')+' — متأكد؟':t('confirm')))return;const r=await call('migrateLegacy',o);ST.B.lk=r.lk;ST.B.settings=(await call('boot')).settings;
  const L=[['الفترة',r.from+' → '+r.to],['الحسابات',r.accounts],['الأصناف',r.items],['العملاء',r.customers],['الموردين',r.suppliers],['مراكز التكلفة',r.costCenters],['المستندات',r.docs],['سطور القيود',r.journal],['حركات المخزون',r.moves],['طبقات FIFO',r.layers],['إجمالي مدين',fmt(r.debit)],['إجمالي دائن',fmt(r.credit)]];
  $('#mgR').innerHTML=`<div class="card"><h3 style="margin-top:0;color:var(--ok)">✔ تم الاستيراد</h3><div class="kpi">${L.map(x=>`<div><span>${x[0]}</span><b>${typeof x[1]==='number'?fmt(x[1],0):esc(x[1])}</b></div>`).join('')}</div>
- <div class="bar"><button onclick="go('reports')">📊 ${t('reports')}</button><button onclick="go('closing')">🔒 ${t('closing')}</button></div></div>`;renderNav();}
+ ${r.backup?`<p class="mu">النسخة الاحتياطي اللي اتاخدت قبل الاستبدال: <a href="${esc(r.backup)}" target="_blank">فتح ↗</a></p>`:''}<div class="bar"><button onclick="go('reports')">📊 ${t('reports')}</button><button onclick="go('closing')">🔒 ${t('closing')}</button></div></div>`;renderNav();}
 
 /* ---------------- منظومة الفاتورة الإلكترونية ---------------- */
 let ETAV={tab:'docs',rows:[],sel:new Set(),info:null};
