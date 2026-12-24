@@ -443,7 +443,7 @@ const I18N={ar:{
  price:'مطابقة الحسابات وتسجيل الأسعار ✔',approve:'اعتماد وترحيل ✔✔',reopen:'إرجاع للمخزن',cancel:'إلغاء المستند',attach:'إرفاق ملف',atts:'المرفقات',addLine:'+ سطر',
  status:'الحالة',all:'الكل',from:'من',to:'إلى',run:'عرض التقرير',total:'الإجمالي',vat:'الضريبة',net:'الصافي',actions:'إجراءات',confirm:'هل أنت متأكد؟',
  draft:'مسودة',priced:'مُطابق ومُسعّر',sent:'مُرسل للتسعير',invoiced:'تم تحويله لفاتورة',send:'إرسال للمشتريات ➜',sendDLV:'إرسال للمبيعات ➜',toInvoice:'إنشاء فاتورة من الإذن',dlvq:'أذون (صرف/ارتجاع) بانتظار التسعير',dlvNote:'الإذن بالكميات فقط — الأسعار تُسجّل في فاتورة المبيعات / مرتجع المبيعات من الحسابات.',reopenGrn:'إرجاع للتعديل',fromGrn:'من الإذن',invoiceLink:'الفاتورة',grnq:'أذون (استلام/ارتجاع) بانتظار التسعير',qtyLocked:'الأصناف والكميات من الإذن ولا تتعدّل هنا — أي فرق يُعالج بمرتجع.',grnNote:'الإذن بالكميات فقط — الأسعار تُسجّل في فاتورة الشراء / مرتجع المشتريات من الحسابات.',approved:'معتمد',cancelled:'ملغي',saved:'تم الحفظ',done:'تم',logout:'خروج',
- h_date:'التاريخ',h_branch:'الفرع',h_wh:'المخزن',h_wh2:'إلى مخزن',h_party:'الجهة',h_partyS:'المورد',h_partyC:'العميل',h_refNo:'رقم فاتورة/مرجع',h_payMethod:'طريقة الدفع',
+ h_village:'القرية',h_date:'التاريخ',h_branch:'الفرع',h_wh:'المخزن',h_wh2:'إلى مخزن',h_party:'الجهة',h_partyS:'المورد',h_partyC:'العميل',h_refNo:'رقم فاتورة/مرجع',h_payMethod:'طريقة الدفع',
  h_payMethod2:'طريقة الدفع',h_payAcc:'حساب النقدية/البنك',h_counterAcc:'الحساب المقابل',h_dept:'القسم',h_cc:'مركز التكلفة',h_extraCost:'تكاليف تصنيع إضافية',
  h_chqNo:'رقم الشيك',h_chqBank:'البنك',h_chqDue:'تاريخ الاستحقاق',h_vatOn:'خاضع للضريبة',h_notes:'ملاحظات',h_partyAny:'العميل/المورد',
  l_item:'الصنف',l_unit:'الوحدة',l_qty:'الكمية',l_price:'السعر',l_value:'القيمة',l_cost:'التكلفة',l_dir:'الاتجاه',l_acc:'الحساب',l_amount:'المبلغ',l_debit:'مدين',l_credit:'دائن',l_memo:'البيان',l_cc:'م.تكلفة',l_emp:'الموظف',
@@ -478,7 +478,7 @@ const I18N={ar:{
  cheques:'Cheque Portfolio',reports:'Reports',users:'Users',settings:'Settings',pending:'Pending Approval',new:'New',save:'Save',del:'Delete',close:'Close',search:'Search...',print:'Print',exportXls:'Excel',exportCsv:'CSV',exportPdf:'PDF',exportSheet:'Google Sheet',
  price:'Match & Price ✔',approve:'Approve & Post ✔✔',reopen:'Return to Warehouse',cancel:'Cancel',attach:'Attach file',atts:'Attachments',addLine:'+ Line',status:'Status',all:'All',from:'From',to:'To',run:'Run',total:'Total',vat:'VAT',net:'Net',actions:'Actions',confirm:'Are you sure?',
  draft:'Draft',priced:'Matched & Priced',sent:'Sent for pricing',invoiced:'Invoiced',send:'Send to Purchasing ➜',sendDLV:'Send to Sales ➜',toInvoice:'Create invoice',dlvq:'Deliveries awaiting pricing',dlvNote:'Delivery note holds quantities only — prices are entered on the sales invoice by Accounts.',reopenGrn:'Return for edit',fromGrn:'From note',invoiceLink:'Invoice',grnq:'Receipts awaiting pricing',qtyLocked:'Items and quantities come from the note and are locked — handle differences with a return.',grnNote:'Goods receipt holds quantities only — prices are entered on the purchase invoice by Accounts.',approved:'Approved',cancelled:'Cancelled',saved:'Saved',done:'Done',logout:'Logout',
- h_date:'Date',h_branch:'Branch',h_wh:'Warehouse',h_wh2:'To Warehouse',h_party:'Party',h_partyS:'Supplier',h_partyC:'Customer',h_refNo:'Invoice/Ref No',h_payMethod:'Payment',h_payMethod2:'Payment',h_payAcc:'Cash/Bank Account',h_counterAcc:'Counter Account',
+ h_village:'Village',h_date:'Date',h_branch:'Branch',h_wh:'Warehouse',h_wh2:'To Warehouse',h_party:'Party',h_partyS:'Supplier',h_partyC:'Customer',h_refNo:'Invoice/Ref No',h_payMethod:'Payment',h_payMethod2:'Payment',h_payAcc:'Cash/Bank Account',h_counterAcc:'Counter Account',
  h_dept:'Department',h_cc:'Cost Center',h_extraCost:'Extra Mfg Costs',h_chqNo:'Cheque No',h_chqBank:'Bank',h_chqDue:'Due Date',h_vatOn:'Taxable',h_notes:'Notes',h_partyAny:'Customer/Supplier',
  l_item:'Item',l_unit:'Unit',l_qty:'Qty',l_price:'Price',l_value:'Value',l_cost:'Cost',l_dir:'Direction',l_acc:'Account',l_amount:'Amount',l_debit:'Debit',l_credit:'Credit',l_memo:'Memo',l_cc:'CC',l_emp:'Employee',
  o_credit:'Credit',o_cash:'Cash',o_bank:'Bank',o_cheque:'Cheque',o_in:'In (finished)',o_out:'Out (raw)',o_asset:'Asset',o_liability:'Liability',o_equity:'Equity',o_revenue:'Revenue',o_expense:'Expense',
@@ -736,13 +736,13 @@ async function loadDocs(type){let rows=await call('listDocs',type,{status:$('#fs
 /* ======================= محرر المستند ======================= */
 const DOCF={
  GRN:{h:['date','branch','wh','partyS','refNo','notes'],ln:'stock',noPrice:true,sig:['sig_wh','sig_rcv','sig_acc']},
- DLV:{h:['date','branch','wh','partyC','refNo','notes'],ln:'stock',noPrice:true,sig:['sig_wh','sig_rcv','sig_acc']},
- SRN:{h:['date','branch','wh','partyC','refNo','notes'],ln:'stock',noPrice:true,sig:['sig_wh','sig_rcv','sig_acc']},
+ DLV:{h:['date','branch','wh','partyC','village','refNo','notes'],ln:'stock',noPrice:true,sig:['sig_wh','sig_rcv','sig_acc']},
+ SRN:{h:['date','branch','wh','partyC','village','refNo','notes'],ln:'stock',noPrice:true,sig:['sig_wh','sig_rcv','sig_acc']},
  PRN:{h:['date','branch','wh','partyS','refNo','notes'],ln:'stock',noPrice:true,sig:['sig_wh','sig_rcv','sig_acc']},
  PUR:{h:['date','branch','wh','partyS','refNo','payMethod','payAcc','vatOn','notes'],ln:'stock',price:'buyPrice',sig:['sig_wh','sig_acc','sig_rev','sig_mgr']},
  PRT:{h:['date','branch','wh','partyS','refNo','payMethod','payAcc','vatOn','notes'],ln:'stock',price:'buyPrice',sig:['sig_wh','sig_acc','sig_rev','sig_mgr']},
- SAL:{h:['date','branch','wh','partyC','refNo','payMethod','payAcc','vatOn','notes'],ln:'stock',price:'sellPrice',sig:['sig_wh','sig_acc','sig_rev','sig_rcv']},
- SRT:{h:['date','branch','wh','partyC','refNo','payMethod','payAcc','vatOn','notes'],ln:'stock',price:'sellPrice',sig:['sig_wh','sig_acc','sig_rev','sig_mgr']},
+ SAL:{h:['date','branch','wh','partyC','village','refNo','payMethod','payAcc','vatOn','notes'],ln:'stock',price:'sellPrice',sig:['sig_wh','sig_acc','sig_rev','sig_rcv']},
+ SRT:{h:['date','branch','wh','partyC','village','refNo','payMethod','payAcc','vatOn','notes'],ln:'stock',price:'sellPrice',sig:['sig_wh','sig_acc','sig_rev','sig_mgr']},
  RCV:{h:['date','branch','wh','counterAcc','refNo','notes'],ln:'stock',price:'buyPrice',sig:['sig_wh','sig_acc','sig_rev']},
  ISS:{h:['date','branch','wh','dept','cc','counterAcc','notes'],ln:'stock',noPrice:true,sig:['sig_wh','sig_rcv','sig_acc','sig_rev']},
  TRF:{h:['date','branch','wh','wh2','notes'],ln:'stock',noPrice:true,sig:['sig_wh','sig_rcv','sig_acc','sig_rev']},
@@ -756,7 +756,7 @@ const DOCF={
  CNT:{h:['date','branch','wh','notes'],ln:'count',noPrice:true,imp:'count',sig:['sig_wh','sig_acc','sig_rev','sig_mgr']},
  CHQ:{h:['date','refNo','notes'],ln:'none',sig:['sig_acc','sig_rev']}
 };
-const HF={date:['date','date'],branch:['branch','ref:Branches'],wh:['wh','ref:Warehouses'],wh2:['wh2','ref:Warehouses'],partyS:['party','ref:Suppliers'],partyC:['party','ref:Customers'],
+const HF={date:['date','date'],branch:['branch','ref:Branches'],wh:['wh','ref:Warehouses'],wh2:['wh2','ref:Warehouses'],partyS:['party','ref:Suppliers'],partyC:['party','ref:Customers'],village:['village','ref:Villages'],
  partyAny:['party','party'],refNo:['refNo','text'],payMethod:['payMethod','sel:credit,cash'],payMethod2:['payMethod','sel:cash,bank,cheque'],payAcc:['payAcc','acc'],counterAcc:['counterAcc','acc'],
  dept:['dept','ref:Departments'],cc:['cc','ref:CostCenters'],extraCost:['extraCost','num'],chqNo:['chqNo','text'],chqBank:['chqBank','text'],chqDue:['chqDue','date'],vatOn:['vatOn','bool'],notes:['notes','text']};
 let D=null;
@@ -2926,68 +2926,59 @@ async function pageStageOwners(){
   const bk=box.querySelector('.stg9x button.err');if(bk&&!stageMine9(d.type,1)&&!stageMine9(d.type,2))bk.parentNode.removeChild(bk);
   return box.innerHTML;};})();
 /* ============ القرى والجمعيات • استدعاء الأذون في الفواتير • طباعة أكواد الأصناف ============ */
-Object.assign(I18N.ar,{villages:'القرى والجمعيات',labels:'طباعة أكواد الأصناف'});Object.assign(I18N.en,{villages:'Villages & Associations',labels:'Print Item Labels'});
-(function(){const cp=canPage;canPage=function(k){if(k==='villages')return can('dir:Customers');if(k==='labels')return can('dir:Items');return cp.apply(this,arguments);};
- try{PICON.villages='🏘️';PICON.labels='🏷️';}catch(e){}
+Object.assign(I18N.ar,{villages:'تقرير القرى والجمعيات',labels:'طباعة أكواد الأصناف'});Object.assign(I18N.en,{villages:'Villages & Associations',labels:'Print Item Labels'});
+(function(){const cp=canPage;canPage=function(k){if(k==='villages'||k==='dir:Villages')return can('dir:Villages')||can('dir:Customers');if(k==='labels')return can('dir:Items');return cp.apply(this,arguments);};
+ try{PICON.villages='🏘️';PICON['dir:Villages']='🏘️';PICON.labels='🏷️';}catch(e){}
  const gs=MENU.find(x=>x.g==='g_sales');if(gs&&!gs.it.some(i=>i[0]==='villages'))gs.it.push(['villages','sales']);
+ const gd=MENU.find(x=>x.g==='g_dirs');if(gd&&!gd.it.some(i=>i[0]==='dir:Villages'))gd.it.push(['dir:Villages']);
  const gk=MENU.find(x=>x.g==='g_stock');if(gk&&!gk.it.some(i=>i[0]==='labels'))gk.it.push(['labels','stock']);
- try{const ds=DEPT9.find(d=>d.id==='sales');if(ds&&ds.a.indexOf('villages')<0)ds.a.push('villages');const dk=DEPT9.find(d=>d.id==='stock');if(dk&&dk.o.indexOf('labels')<0)dk.o.push('labels');}catch(e){}
+ try{const ds=DEPT9.find(d=>d.id==='sales');if(ds&&ds.a.indexOf('dir:Villages')<0)ds.a.push('dir:Villages');if(ds&&ds.r.indexOf('villages')<0)ds.r.push('villages');const dk=DEPT9.find(d=>d.id==='stock');if(dk&&dk.o.indexOf('labels')<0)dk.o.push('labels');}catch(e){}
  const go0=go;go=function(p){if(p==='villages'||p==='labels'){if(!canPage(p)){toast('ليس لديك صلاحية على هذه الشاشة','e');return go0('dash');}ST.page=p;try{markNav();}catch(e){}const n=document.querySelector('nav');if(n)n.classList.remove('open');return p==='villages'?pageVillages():pageLabels();}return go0.apply(this,arguments);};})();
 
-/* ---------- القرى: تصنيف «القرية» على دليل العملاء (العملاء والجمعيات) ---------- */
-const VIL_NM='القرية';
-function vilType(){return (ST.B.lk.ClassTypes||[]).find(x=>x.entity==='Customers'&&String(x.nameAr).trim()===VIL_NM&&isTrue(x.active));}
-function vilList(){const tp=vilType();return tp?clsVals(tp.code).slice().sort((a,b)=>String(rn(a)).localeCompare(String(rn(b)),'ar')):[];}
-function vilOf(c){const tp=vilType();return tp&&c?(pcls(c)[tp.code]||''):'';}
-function vilName(v){const x=(ST.B.lk.ClassValues||[]).find(z=>z.code===String(v));return x?rn(x):'';}
-function isAssocC(c){if(String(c.custType)==='assoc')return true;const ws=String(ST.B.settings.assoc_words||'جمعي').split(/[,،]/).map(w=>normAr(w)).filter(Boolean);const n=normAr(c.nameAr);return ws.some(w=>n.indexOf(w)>=0);}
-async function vilEnable(){const r=await call('saveClassType',{entity:'Customers',nameAr:VIL_NM,nameEn:'Village',kind:'list',required:false,active:true,sort:''},true);ST.B.lk=r.lk;toast(t('saved'),'o');}
-async function vilAdd(){const tp=vilType();if(!tp)return '';const n=prompt('اسم القرية الجديدة');if(!n||!n.trim())return '';const r=await call('saveClassValue',{type:tp.code,nameAr:n.trim()},true);ST.B.lk=r.lk;toast(t('saved'),'o');return r.code;}
-async function vilRename(code){const tp=vilType(),v=(ST.B.lk.ClassValues||[]).find(z=>z.code===code);if(!tp||!v)return;const n=prompt('اسم القرية',v.nameAr);if(!n||!n.trim()||n.trim()===v.nameAr)return;
- const r=await call('saveClassValue',{code,type:tp.code,nameAr:n.trim(),nameEn:v.nameEn||''},false);ST.B.lk=r.lk;toast(t('saved'),'o');vilDraw();}
-async function vilSet(code,v){const tp=vilType(),c=ST.B.lk.Customers.find(x=>String(x.code)===String(code));if(!tp||!c)return;
- const cls=Object.assign({},pcls(c));if(v)cls[tp.code]=v;else delete cls[tp.code];
- const o={code:c.code,nameAr:c.nameAr,account:c.account,cls};if(c.custType)o.custType=c.custType;
- const r=await call('saveDir','Customers',o,false);ST.B.lk=r.lk;toast(t('saved'),'o');}
-const VILV={from:'',to:'',assoc:true,sales:{},q:''};
-async function pageVillages(){if(!VILV.from){VILV.from=today().slice(0,4)+'-01-01';VILV.to=today();}
- $('#main').innerHTML=`<div class="card"><div class="bar"><h2>🏘️ ${t('villages')}</h2></div><div id="vilB"></div></div>`;
- if(!vilType()){$('#vilB').innerHTML=`<p class="mu" style="line-height:1.9">القرى بتتسجل كتصنيف «القرية» على دليل العملاء، فكل عميل أو جمعية بتختارله قريته من كارت العميل أو من الشاشة دي أو من الفاتورة، وبعدها التقرير بيجمّع الجمعيات بالقرى.</p>
-  ${can('classes')?`<button class="pri" onclick="vilEnable().then(pageVillages)">🏘️ تفعيل القرى</button>`:'<p>اطلب من مدير النظام تفعيل القرى.</p>'}`;return;}
- await vilLoad();}
-async function vilLoad(){const b=$('#vilB');b.innerHTML='<p class="mu">⏳ بيحمّل المبيعات…</p>';const s={};
- try{for(const tp of ['SAL','SRT']){if(!canPage('docs:'+tp))continue;const rows=await call('listDocs',tp,{status:'approved',from:VILV.from,to:VILV.to,limit:100000});
-  rows.forEach(d=>{const k=String(d.party||'');if(!k)return;const x=s[k]||(s[k]={n:0,v:0});const v=+d.net||+d.total||0;if(tp==='SAL'){x.n++;x.v+=v;}else x.v-=v;});}}catch(e){toast(e.message||e,'e');}
- VILV.sales=s;vilDraw();}
-function vilDraw(){const b=$('#vilB');if(!b)return;const w=can('dir:Customers'),VL=vilList(),q=normAr(VILV.q);
- const cs=ST.B.lk.Customers.filter(c=>(!VILV.assoc||isAssocC(c))&&(!q||normAr(c.nameAr+' '+c.code+' '+vilName(vilOf(c))).indexOf(q)>=0));
- const by={};cs.forEach(c=>{const v=vilOf(c);(by[v]=by[v]||[]).push(c);});
- const groups=VL.map(v=>[v.code,rn(v)]).concat([['','بدون قرية']]).filter(g=>by[g[0]]&&by[g[0]].length||(!q&&g[0]!==''));
- const opt=v=>`<option value=""></option>`+VL.map(x=>`<option value="${esc(x.code)}" ${x.code===v?'selected':''}>${esc(rn(x))}</option>`).join('');
- let tv=0,tn=0;
- const body=groups.map(g=>{const L=(by[g[0]]||[]).sort((a,c)=>String(a.nameAr).localeCompare(String(c.nameAr),'ar'));let gv=0,gn=0;L.forEach(c=>{const x=VILV.sales[c.code]||{};gv+=x.v||0;gn+=x.n||0;});tv+=gv;tn+=gn;
-  return `<tr class="b" style="background:var(--bg)"><td colspan="2">🏘️ ${esc(g[1])} ${g[0]&&w?`<a href="#" class="noexp" style="font-weight:400;font-size:12px" onclick="vilRename('${esc(g[0])}');return false">✏️ تعديل الاسم</a>`:''}</td><td class="n">${L.length}</td><td class="n">${gn}</td><td class="n">${fmt(gv)}</td><td class="noexp"></td></tr>`+
-   L.map(c=>{const x=VILV.sales[c.code]||{};return `<tr><td>${esc(c.code)}</td><td>${esc(rn(c))}${isAssocC(c)?' <span class="badge s-priced">جمعية</span>':''}</td><td class="n mu">${esc(c.phone||c.whatsapp||'')}</td><td class="n">${x.n||''}</td><td class="n">${x.v?fmt(x.v):''}</td>
-    <td class="noexp">${w?`<select onchange="vilSet('${esc(c.code)}',this.value).then(vilDraw)" style="min-width:140px">${opt(vilOf(c))}</select>`:esc(vilName(vilOf(c)))}</td></tr>`;}).join('');}).join('');
- b.innerHTML=`<div class="grid" style="align-items:end"><div class="fld"><label>${t('from')}</label><input type="date" id="vilF" value="${esc(VILV.from)}"></div><div class="fld"><label>${t('to')}</label><input type="date" id="vilT" value="${esc(VILV.to)}"></div>
-  <div class="fld"><label>بحث</label><input id="vilQ" value="${esc(VILV.q)}" placeholder="اسم الجمعية أو القرية" oninput="VILV.q=this.value;clearTimeout(window._vq);window._vq=setTimeout(()=>{vilDraw();const e=$('#vilQ');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}},300)"></div>
-  <div class="fld"><label>الجمعيات بس</label><input type="checkbox" id="vilA" ${VILV.assoc?'checked':''} onchange="VILV.assoc=this.checked;vilDraw()"></div></div>
-  <div class="bar" style="margin-top:10px"><button class="pri" onclick="VILV.from=$('#vilF').value;VILV.to=$('#vilT').value;vilLoad()">🔄 عرض</button>${w?`<button onclick="vilAdd().then(c=>{if(c)vilDraw();})">➕ قرية جديدة</button>`:''}${expBar('vilTbl',t('villages')+' ('+VILV.from+' → '+VILV.to+')')}</div>
-  <p class="mu" style="margin:6px 0">${VL.length} قرية • المبيعات = فواتير البيع المعتمدة ناقص المرتجعات في الفترة. ${w?'غيّر قرية أي جمعية من العمود الأخير، أو من كارت العميل.':''}</p>
-  <div class="tbl"><table id="vilTbl"><thead><tr><th>الكود</th><th>العميل / الجمعية</th><th class="n">التليفون</th><th class="n">عدد الفواتير</th><th class="n">صافي المبيعات</th><th class="noexp">القرية</th></tr></thead>
-  <tbody>${body||`<tr><td class="mu" colspan="6">${t('noData')}</td></tr>`}</tbody><tfoot><tr><td colspan="3">الإجمالي</td><td class="n">${tn}</td><td class="n">${fmt(tv)}</td><td class="noexp"></td></tr></tfoot></table></div>`;}
-
-/* القرية جنب العميل في المبيعات والأذون */
+/* ---------- القرى: دليل القرى + القرية في فواتير البيع والمرتجع والأذون ---------- */
 const VIL_DOC=['SAL','SRT','DLV','SRN'];
-function vilDocBox(){const d=D.doc;if(!d||VIL_DOC.indexOf(d.type)<0||!vilType())return;const sel=$('#dh [data-k=party]');if(!sel)return;
- const fld=sel.closest('.fld');if(!fld)return;let box=fld.querySelector('.vil9');if(!box){box=document.createElement('div');box.className='vil9';box.style.cssText='font-size:12px;margin-top:3px';fld.appendChild(box);}
- const c=ST.B.lk.Customers.find(x=>String(x.code)===String(sel.value));
- if(!c){box.innerHTML='';return;}const v=vilOf(c);
- box.innerHTML=`🏘️ القرية: <b>${v?esc(vilName(v)):'<span class="mu">مش محددة</span>'}</b>${can('dir:Customers')?` <a href="#" onclick="vilPick('${esc(c.code)}');return false">${v?'تغيير':'اختيار'}</a>`:''}`;}
-function vilPick(code){const c=ST.B.lk.Customers.find(x=>String(x.code)===String(code));if(!c)return;const v=vilOf(c);
- modal(`<h3>🏘️ قرية ${esc(rn(c))}</h3><div class="fld"><label>القرية</label><select id="vilS" data-ss><option value=""></option>${vilList().map(x=>`<option value="${esc(x.code)}" ${x.code===v?'selected':''}>${esc(rn(x))}</option>`).join('')}</select></div>
-  <div class="bar" style="margin-top:14px"><button class="pri" onclick="vilSet('${esc(c.code)}',$('#vilS').value).then(()=>{closeModal();vilDocBox();})">${t('save')}</button><button onclick="vilAdd().then(k=>{if(k){closeModal();vilPick('${esc(c.code)}');setTimeout(()=>{const s=$('#vilS');if(s){s.value=k;ssSync(s);}},50);}})">➕ قرية جديدة</button><button onclick="closeModal()">${t('close')}</button></div>`);
- setTimeout(()=>{const s=$('#vilS');if(s)enhanceSelect(s);},30);}
+const isAssocC=c=>{if(String(c.custType)==='assoc')return true;const ws=String(ST.B.settings.assoc_words||'جمعي').split(/[,،]/).map(w=>normAr(w)).filter(Boolean);const n=normAr(c.nameAr);return ws.some(w=>n.indexOf(w)>=0);};
+const vilNm=v=>{const x=(ST.B.lk.Villages||[]).find(z=>String(z.code)===String(v));return x?rn(x):(v||'');};
+async function vilQuickAdd(){const n=prompt('اسم القرية الجديدة');if(!n||!n.trim())return;const r=await call('saveDir','Villages',{nameAr:n.trim()},true);ST.B.lk=r.lk;toast(t('saved')+' — '+r.code,'o');
+ const sel=$('#dh [data-k=village]');if(sel){sel.innerHTML=opts(ST.B.lk.Villages||[],r.code);sel.value=r.code;ssSync(sel);sel.dispatchEvent(new Event('change',{bubbles:true}));}}
+function vilDocUI(){const d=D.doc;if(!d||VIL_DOC.indexOf(d.type)<0)return;const sel=$('#dh [data-k=village]');if(!sel||sel._v9)return;sel._v9=1;
+ const fld=sel.closest('.fld');if(fld&&editable()&&can('dir:Villages')){const a=document.createElement('a');a.href='#';a.textContent='➕ قرية جديدة';a.style.cssText='font-size:12px;display:inline-block;margin-top:3px';a.onclick=e=>{e.preventDefault();vilQuickAdd();};fld.appendChild(a);}
+ /* القرى اللي اتباع فيها للعميل ده قبل كده بتظهر الأول في القايمة */
+ const ps=$('#dh [data-k=party]');const reorder=async()=>{if(!ps||!ps.value||!VILH.ready)return;const used=VILH.by[ps.value]||{};const L=(ST.B.lk.Villages||[]).slice().sort((x,y)=>(used[y.code]||0)-(used[x.code]||0));
+  const cur=sel.value;sel.innerHTML=`<option value=""></option>`+L.map(v=>`<option value="${esc(v.code)}" data-h="${used[v.code]?'اتباع فيها قبل كده':''}" ${String(v.code)===String(cur)?'selected':''}>${esc(rn(v))}</option>`).join('');ssSync(sel);};
+ if(ps)ps.addEventListener('change',reorder);vilHist().then(reorder);}
+const VILH={ready:false,by:{}};
+async function vilHist(){if(VILH.ready||VILH.loading)return;VILH.loading=true;try{for(const tp of ['SAL','SRT']){if(!canPage('docs:'+tp))continue;const rows=await call('listDocs',tp,{limit:100000});rows.forEach(d=>{if(!d.village||!d.party)return;const o=VILH.by[d.party]||(VILH.by[d.party]={});o[d.village]=(o[d.village]||0)+1;});}VILH.ready=true;}catch(e){}finally{VILH.loading=false;}}
+const VILV={from:'',to:'',view:'assoc',assoc:true,q:'',docs:null};
+async function pageVillages(){if(!VILV.from){VILV.from='2025-01-01';VILV.to=today();}
+ $('#main').innerHTML=`<div class="card"><div class="bar"><h2>🏘️ ${t('villages')}</h2>${can('dir:Villages')?`<button onclick="go('dir:Villages')">📚 دليل القرى (${(ST.B.lk.Villages||[]).length})</button>`:''}${isAdmin()?`<button onclick="vilImport()">📥 ملء القرى من بيانات المبيعات القديمة</button>`:''}</div><div id="vilR"></div><div id="vilB"></div></div>`;await vilLoad();}
+async function vilImport(){const b=$('#vilR');b.innerHTML='<p class="mu">⏳ بيقرا ملاحظات فواتير البيع والمرتجع القديمة…</p>';let r;try{r=await call('villagesImport',false);}catch(e){b.innerHTML=`<p style="color:var(--err)">${esc(e.message||e)}</p>`;return;}
+ b.innerHTML=`<div class="card" style="margin:10px 0"><h3 style="margin-top:0">📥 ملء القرى من بيانات المبيعات القديمة</h3>
+  <p>هيتضاف <b>${r.add}</b> قرية جديدة لدليل القرى، وهيتربط <b>${r.link}</b> فاتورة/إذن بقريتها. ${r.skippedDocs?`و<b>${r.skippedDocs}</b> مستند ملاحظته مش اسم قرية (هيفضل من غير قرية):`:''}</p>
+  ${r.skipped.length?`<p class="mu" style="font-size:12.5px">${r.skipped.map(x=>esc(x.name)+' ('+x.n+')').join(' ، ')}</p>`:''}
+  ${r.addList.length?`<details><summary>القرى اللي هتتضاف (${r.addList.length})</summary><p style="font-size:12.5px;line-height:1.9">${r.addList.map(x=>esc(x.name)+' ('+x.n+')').join(' ، ')}</p></details>`:''}
+  ${r.add||r.link?`<div class="bar" style="margin-top:10px"><button class="pri" onclick="vilImportDo()">✅ نفّذ</button></div>`:'<p style="color:var(--ok)">✔ كله متربط بالفعل.</p>'}</div>`;}
+async function vilImportDo(){if(!confirm('متأكد؟'))return;const b=$('#vilR');b.innerHTML='<p class="mu">⏳ جاري الملء والربط…</p>';let r;try{r=await call('villagesImport',true);}catch(e){b.innerHTML=`<p style="color:var(--err)">${esc(e.message||e)}</p>`;return;}
+ ST.B.lk=r.lk;VILH.ready=false;b.innerHTML=`<p style="color:var(--ok)">✔ اتضاف ${r.add} قرية واتربط ${r.link} مستند.</p>`;VILV.docs=null;vilLoad();}
+async function vilLoad(){const b=$('#vilB');b.innerHTML='<p class="mu">⏳ بيحمّل المبيعات…</p>';const L=[];
+ try{for(const tp of ['SAL','SRT']){if(!canPage('docs:'+tp))continue;const rows=await call('listDocs',tp,{status:'approved',from:VILV.from,to:VILV.to,limit:100000});rows.forEach(d=>L.push({tp,party:String(d.party||''),village:String(d.village||''),v:(+d.net||+d.total||0)*(tp==='SAL'?1:-1)}));}}catch(e){toast(e.message||e,'e');}
+ VILV.docs=L;vilDraw();}
+function vilDraw(){const b=$('#vilB');if(!b||!VILV.docs)return;const C={};ST.B.lk.Customers.forEach(c=>C[c.code]=c);const q=normAr(VILV.q);
+ const L=VILV.docs.filter(x=>{const c=C[x.party];if(VILV.assoc&&!(c&&isAssocC(c)))return false;if(q&&normAr((c?c.nameAr:x.party)+' '+vilNm(x.village)).indexOf(q)<0)return false;return true;});
+ const byA=VILV.view==='assoc';const g={};L.forEach(x=>{const k1=byA?x.party:x.village,k2=byA?x.village:x.party;const a=g[k1]||(g[k1]={v:0,n:0,s:{}});a.v+=x.v;if(x.tp==='SAL')a.n++;const s2=a.s[k2]||(a.s[k2]={v:0,n:0});s2.v+=x.v;if(x.tp==='SAL')s2.n++;});
+ const nm1=k=>byA?(C[k]?rn(C[k]):k||'—'):(k?vilNm(k):'بدون قرية'),nm2=k=>byA?(k?vilNm(k):'بدون قرية'):(C[k]?rn(C[k]):k||'—');
+ let tv=0,tn=0;const keys=Object.keys(g).sort((a,c)=>g[c].v-g[a].v);
+ const body=keys.map(k=>{const a=g[k];tv+=a.v;tn+=a.n;const subs=Object.keys(a.s).sort((x,y)=>a.s[y].v-a.s[x].v);
+  return `<tr class="b" style="background:var(--bg)"><td>${byA?'🏢':'🏘️'} ${esc(nm1(k))}</td><td class="n">${subs.length} ${byA?'قرية':'جمعية'}</td><td class="n">${a.n}</td><td class="n">${fmt(a.v)}</td></tr>`+
+   subs.map(k2=>`<tr><td style="padding-inline-start:28px">${esc(nm2(k2))}</td><td></td><td class="n">${a.s[k2].n}</td><td class="n">${fmt(a.s[k2].v)}</td></tr>`).join('');}).join('');
+ b.innerHTML=`<div class="grid" style="align-items:end;margin-top:10px"><div class="fld"><label>${t('from')}</label><input type="date" id="vilF" value="${esc(VILV.from)}"></div><div class="fld"><label>${t('to')}</label><input type="date" id="vilT" value="${esc(VILV.to)}"></div>
+  <div class="fld"><label>العرض</label><select onchange="VILV.view=this.value;vilDraw()"><option value="assoc" ${byA?'selected':''}>الجمعيات وقراها</option><option value="vil" ${byA?'':'selected'}>القرى والجمعيات فيها</option></select></div>
+  <div class="fld"><label>بحث</label><input id="vilQ" value="${esc(VILV.q)}" placeholder="جمعية أو قرية" oninput="VILV.q=this.value;clearTimeout(window._vq);window._vq=setTimeout(()=>{vilDraw();const e=$('#vilQ');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}},300)"></div>
+  <div class="fld"><label>الجمعيات بس</label><input type="checkbox" ${VILV.assoc?'checked':''} onchange="VILV.assoc=this.checked;vilDraw()"></div></div>
+  <div class="bar" style="margin-top:10px"><button class="pri" onclick="VILV.from=$('#vilF').value;VILV.to=$('#vilT').value;vilLoad()">🔄 عرض</button>${expBar('vilTbl',t('villages')+' ('+VILV.from+' → '+VILV.to+')')}</div>
+  <p class="mu" style="margin:6px 0">صافي المبيعات = فواتير البيع المعتمدة ناقص المرتجعات في الفترة، والقرية من خانة «القرية» في كل فاتورة.</p>
+  <div class="tbl"><table id="vilTbl"><thead><tr><th>${byA?'الجمعية / العميل ← القرية':'القرية ← الجمعية / العميل'}</th><th class="n">العدد</th><th class="n">عدد الفواتير</th><th class="n">صافي المبيعات</th></tr></thead>
+  <tbody>${body||`<tr><td class="mu" colspan="4">${t('noData')}</td></tr>`}</tbody><tfoot><tr><td colspan="2">الإجمالي</td><td class="n">${tn}</td><td class="n">${fmt(tv)}</td></tr></tfoot></table></div>`;}
 
 /* ---------- استدعاء إذن مخزني في الفاتورة ---------- */
 const PULL9={PUR:'GRN',SAL:'DLV',PRT:'PRN',SRT:'SRN'};
@@ -3005,7 +2996,7 @@ async function pullDlg9(){const tp=D.doc.type,nt=PULL9[tp],NT=ST.B.docTypes[nt];
  window._pl9=draw;draw(false);}
 async function pullDo9(id){if(!confirm('هيتعمل فاتورة من '+id+' — متأكد؟'))return;const nid=await call('grnToInvoice',id);closeModal();toast(t('done'),'o');go('doc:'+docTypeOf(nid)+':'+nid);}
 (function(){const dd=drawDoc;drawDoc=function(){dd.apply(this,arguments);try{pullBtn9();}catch(e){console.log(e);}
- try{vilDocBox();const s=$('#dh [data-k=party]');if(s&&!s._vil9){s._vil9=1;s.addEventListener('change',()=>{try{vilDocBox();}catch(e){}});}}catch(e){console.log(e);}};})();
+ try{vilDocUI();}catch(e){console.log(e);}};})();
 
 /* ---------- طباعة أكواد الأصناف (باركود Code 128) ---------- */
 const C128=['212222','222122','222221','121223','121322','131222','122213','122312','132212','221213','221312','231212','112232','122132','122231','113222','123122','123221','223211','221132','221231','213212','223112','312131','311222','321122','321221','312212','322112','322211','212123','212321','232121','111323','131123','131321','112313','132113','132311','211313','231113','231311','112133','112331','132131','113123','113321','133121','313121','211331','231131','213113','213311','213131','311123','311321','331121','312113','312311','332111','314111','221411','431111','111224','111422','121124','121421','141122','141221','112214','112412','122114','122411','142112','142211','241211','221114','413111','241112','134111','111242','121142','121241','114212','124112','124211','411212','421112','421211','212141','214121','412121','111143','111341','131141','114113','114311','411113','411311','113141','114131','311141','411131','211412','211214','211232','2331112'];
