@@ -442,7 +442,7 @@ $('#fLogin').addEventListener('submit',async e=>{e.preventDefault();
  login(u)});
 function login(u){S.me=u;$('#lerr').textContent='';$('#lp').value='';const p=pref();p.open={};save();
  S.f.br='all';S.page=p.tiles?'apps':(u.role==='admin'?'mgr':'dash');$('#gate').hidden=true;$('#app').hidden=false;render()}
-function logout(){if(CLOUD&&TOK){rpc('elx_logout',{p_token:TOK}).catch(()=>{});TOK=null;SNAP=null;try{sessionStorage.removeItem('elx_tok')}catch(e){}}S.me=null;$('#app').hidden=true;$('#gate').hidden=false;document.body.classList.remove('nav');showStage(2)}
+function logout(){if(CLOUD&&TOK){rpc('elx_logout',{p_token:TOK}).catch(()=>{});try{sessionStorage.removeItem('elx_tok');if(localStorage.getItem('elx_tok')===TOK)localStorage.removeItem('elx_tok')}catch(e){}TOK=null;SNAP=null;}S.me=null;$('#app').hidden=true;$('#gate').hidden=false;document.body.classList.remove('nav');showStage(2)}
 
 /* ---------- sidebar ---------- */
 function renderSide(){
@@ -886,7 +886,8 @@ function applyImport(rows){
 const CFG=window.ELG_CFG,CO='elassal';
 const CLOUD=!!(CFG&&CFG.url&&CFG.key);
 const API=CLOUD?CFG.url.replace(/\/+$/,'')+'/rest/v1/rpc/':'';
-let TOK=null;try{TOK=sessionStorage.getItem('elx_tok')}catch(e){}
+/* أكتر من تاب: الدخول بيتحفظ على الجهاز مش التاب بس، فأي تاب جديد بيفتح من غير دخول تاني والتاب القديم بيفضل شغال */
+let TOK=null;try{TOK=localStorage.getItem('elx_tok')||sessionStorage.getItem('elx_tok')}catch(e){}
 let LEG=[],PULLME=null,SNAP=null,syncing=false,again=false,SY='ok';
 const setSync=s=>{SY=s;const e=$('#sy');if(e){e.className='sy '+s;e.title={ok:'محفوظ على السيرفر',busy:'جاري الحفظ…',err:'لم يتم الحفظ — سيعاد المحاولة'}[s]}};
 const errMsg=e=>{const m=String(e&&e.message||e);return /BAD_LOGIN/.test(m)?'اسم المستخدم أو كلمة المرور غير صحيحة':/NO_PERMISSION/.test(m)?'ليس لديك صلاحية لهذه العملية':/PASSWORD_REQUIRED/.test(m)?'اكتب كلمة مرور للمستخدم الجديد':/SHORT_PASSWORD/.test(m)?'كلمة المرور قصيرة (4 حروف على الأقل)':/SESSION_EXPIRED/.test(m)?'انتهت الجلسة — ادخل تاني':/Failed to fetch|NetworkError|Load failed/i.test(m)?'تعذر الاتصال بالسيرفر — تأكد من الإنترنت':m};
@@ -928,7 +929,7 @@ function repairRaw(){let n=0;const flat=RAW.flatMap(([br,l])=>l.map(x=>({br,n:x[
  return n}
 function seedReal(){let i=0;D.customers=[];RAW.forEach(([br,list])=>list.forEach(([n,bal,last,rep,doc])=>D.customers.push({id:'c'+(++i),name:n,branch:br,open:bal,od:last,last,rep,doc,phone:'',limit:0,terms:2})));
  D.branches=RAW.map(r=>r[0]);D.openDate=TODAY;save();toast('تم تحميل أرصدة الكشف المبدئية ('+D.customers.length+' عميل)')}
-async function cloudLogin(u,p){const r=await rpc('elx_login',{p_company:CO,p_u:u,p_pw:p});TOK=r.token;try{sessionStorage.setItem('elx_tok',TOK)}catch(e){}await pull();return D.users.find(x=>x.u===r.user.u)||r.user}
+async function cloudLogin(u,p){const r=await rpc('elx_login',{p_company:CO,p_u:u,p_pw:p});TOK=r.token;try{localStorage.setItem('elx_tok',TOK)}catch(e){}await pull();return D.users.find(x=>x.u===r.user.u)||r.user}
 setInterval(async()=>{if(!CLOUD||!TOK||!S.me||document.hidden||syncing)return;if(pending()){sync();return}
  const ae=document.activeElement;if(dlg.open||(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)))return;
  try{if(await pull())render()}catch(e){}},40000);
@@ -942,7 +943,7 @@ if(!CLOUD&&repairRaw())save();
 applyLogo();
 const h=window.claude?.hot;
 h?.snapshot?.(()=>({u:S.me?.u||'',page:S.page,f:S.f}));
-const start=d=>{if(CLOUD){$('#lhint').hidden=true;if(TOK){pull().then(()=>{const me=PULLME;$('#gate').hidden=true;login(D.users.find(x=>x.u===me.u)||me)}).catch(()=>{TOK=null;runSplash()})}else runSplash();return}const u=d?.u&&D.users.find(x=>x.u===d.u);if(u){S.me=u;S.page=d.page||'dash';if(d.f)S.f=d.f;$('#gate').hidden=true;$('#app').hidden=false;render()}else runSplash()};
+const start=d=>{if(CLOUD){$('#lhint').hidden=true;if(TOK){pull().then(()=>{const me=PULLME;$('#gate').hidden=true;login(D.users.find(x=>x.u===me.u)||me)}).catch(()=>{try{if(localStorage.getItem('elx_tok')===TOK)localStorage.removeItem('elx_tok')}catch(e){}TOK=null;runSplash()})}else runSplash();return}const u=d?.u&&D.users.find(x=>x.u===d.u);if(u){S.me=u;S.page=d.page||'dash';if(d.f)S.f=d.f;$('#gate').hidden=true;$('#app').hidden=false;render()}else runSplash()};
 h?.ready?h.ready(start):start(h?.data??{});
 }
 </script>

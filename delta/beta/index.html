@@ -3046,5 +3046,22 @@ function lbPrint(){const I={};ST.B.lk.Items.forEach(i=>I[i.code]=i);const sz=LBS
  .nm{font-size:${a4?'10pt':'8pt'};font-weight:700;line-height:1.15;max-height:2.4em;overflow:hidden}.bc{width:92%;height:${a4?'14mm':'10mm'};margin:1mm 0 0;fill:#000}.cd{font-size:8pt;direction:ltr;letter-spacing:1px}.pr{font-size:${a4?'11pt':'9pt'};font-weight:700}
  </style></head><body><div class="wrap">${L.map(lab).join('')}</div><script>window.onload=function(){setTimeout(function(){window.print();},400);};<\/script></body></html>`);w.document.close();}
 </script>
+<script>
+/* ==================================================================================
+ * أكتر من تاب في نفس الوقت: الدخول بيتحفظ على الجهاز (localStorage) بدل التاب لوحده،
+ * فأي تاب جديد للبرنامج بيفتح على طول من غير دخول تاني، والتاب القديم بيفضل شغال زي ما هو.
+ * الخروج من تاب بيقفل الجلسة على السيرفر، فالتابات التانية بتطلب الدخول أول ما تعمل أي حاجة.
+ * ================================================================================== */
+(function(){
+ const K='erp_tok',get=()=>{try{return localStorage.getItem(K);}catch(e){return null;}},
+  put=v=>{try{v?localStorage.setItem(K,v):localStorage.removeItem(K);}catch(e){}};
+ const st0=start;start=function(){if(ST.token)put(ST.token);return st0.apply(this,arguments);};
+ /* شاشة الدخول: نمسح الدخول المحفوظ بس لو هو بتاع التاب ده (علشان تاب قديم مايخرّجش دخول أحدث) */
+ const sl0=showLogin;showLogin=function(){const mine=ST.token;if(mine&&get()===mine)put(null);return sl0.apply(this,arguments);};
+ const tk=get();if(!tk||ST.token)return;
+ busy(1);google.script.run.withSuccessHandler(B=>{busy(0);if(ST.token)return;ST.token=tk;start(B);})
+  .withFailureHandler(()=>{busy(0);if(get()===tk)put(null);}).api(tk,'boot',[]);
+})();
+</script>
 </body>
 </html>
