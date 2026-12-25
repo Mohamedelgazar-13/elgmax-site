@@ -2539,7 +2539,7 @@ var WF = {
   /** الرقم اللي عليه الدور للمستند الجديد (من غير ما يتحجز — بيتثبت مع الحفظ) */
   peekNo: function (user, type) {
     var dt = this.type(type), r = DB.get('Counters', 'DOC_' + type), n = (r ? Number(r.last || 0) : 0) + 1;
-    if (type === 'SO') return dt.prefix + (U.num('SO_START', 0) + n);
+    if (type === 'SO') { n = Math.max(n, soFloorNo_()); return dt.prefix + (U.num('SO_START', 0) + n); }
     var s = String(n); while (s.length < 5) s = '0' + s; return dt.prefix + s;
   },
   /** التنقل بين المستندات من نفس النوع: الأول / السابق / التالي / الأخير — حسب الرقم المسلسل، وفي حدود صلاحياته */
@@ -2646,6 +2646,7 @@ var WF = {
     rec.updatedAt = U.now();
     if (isNew) {
       rec.id = U.uid(); rec.status = 'DRAFT'; rec.createdBy = user.username; rec.createdAt = U.now();
+      if (doc.type === 'SO') soFloor_();   // ترقيم أوامر التوريد مايقلش عن أول رقم (P1/3374) حتى لو العداد اتمسح
       rec.no = DB.nextNo('DOC_' + doc.type, dt.prefix, doc.type === 'SO' ? 0 : 5);
       if (doc.type === 'SO') rec.no = dt.prefix + (U.num('SO_START', 0) + Number(rec.no.replace(dt.prefix, '')));
       DB.insert('Docs', rec);
@@ -2839,6 +2840,15 @@ var CHARGES = {
     return out;
   }
 };
+
+/** أول رقم لأمر التوريد / الباتش من الإعدادات (SO_START_NO، مثلًا 3374) */
+function soFloorNo_() { return Math.max(1, Math.floor(U.num('SO_START_NO', 1))); }
+/** لو عداد أوامر التوريد ناقص أو أقل من أول رقم (بعد مسح الحركات مثلًا) يترفع له، علشان الأمر الجاي ياخد P1/3374 مش P1/1 */
+function soFloor_() {
+  var st = soFloorNo_(), c = DB.get('Counters', 'DOC_SO');
+  if (!c) DB.insert('Counters', { name: 'DOC_SO', last: st - 1 });
+  else if (Number(c.last || 0) < st - 1) DB.update('Counters', 'DOC_SO', { last: st - 1 });
+}
 
 /**
  * 04_Inventory.gs : الحركة المخزنية، البكر بالسيريال، الأمانات، تحت التشغيل، التكلفة (متوسط مرجح - IAS 2)
@@ -5882,6 +5892,7 @@ var ADMIN = {
     if (mode === 'ALL') Object.keys(TABLES).forEach(function (t) { if (t !== 'Users' && t !== 'Settings' && list.indexOf(t) < 0) list.push(t); });
     list.forEach(function (t) { DB.clear(t); });
     if (mode === 'ALL') { DB.reset(); seedConfig_(); }
+    DB.reset(); soFloor_();   // ترقيم أوامر التوريد يرجع لأول رقم (P1/3374) زي «مسح العمليات»
     var sb = resetSupabase_(list);
     audit_(user.username, 'RESET_' + mode, 'Spreadsheet', '', { tables: list.length, backup: bk.url, supabase: sb });
     return { cleared: list, backup: bk, supabase: sb };
@@ -10030,7 +10041,7 @@ function doLogin() {
   var u = $('#lgUser').value.trim(), p = $('#lgPass').value;
   if (window.STANDALONE && $('#lgSrvIn')) LS.set('srv', $('#lgSrvIn').value.trim());
   api('login', { username: u, password: p }).then(function (r) {
-    S.token = r.token; S.user = r.user; try { sessionStorage.setItem('qp_tok', r.token); if (window.STANDALONE) localStorage.setItem('qp_tok_sa', r.token); } catch (e) {}
+    S.token = r.token; S.user = r.user; try { localStorage.setItem('qp_tok_sa', r.token); } catch (e) {} // الدخول على الجهاز: أي تاب جديد بيفتح من غير دخول تاني
     if (r.user.lang) applyLang(r.user.lang); if (r.user.theme) applyTheme(r.user.theme); if (r.user.font) applyFont(r.user.font);
     return boot();
   }).catch(fail);
@@ -10069,7 +10080,7 @@ function boot() {
 }
 function logout(silent) {
   if (!silent) api('logout', { token: S.token }).catch(function () {});
-  S.token = null; S.user = null; window.LOCAL = null; var fb = document.getElementById('fastBadge'); if (fb) fb.remove(); try { sessionStorage.removeItem('qp_tok'); localStorage.removeItem('qp_tok_sa'); } catch (e) {}
+  var mine = S.token; S.token = null; S.user = null; window.LOCAL = null; var fb = document.getElementById('fastBadge'); if (fb) fb.remove(); try { sessionStorage.removeItem('qp_tok'); if (mine && localStorage.getItem('qp_tok_sa') === mine) localStorage.removeItem('qp_tok_sa'); } catch (e) {} // تاب قديم مايخرّجش دخول أحدث
   $('#app').classList.add('hidden'); $('#login').classList.remove('hidden'); loginUI();
 }
 function passDialog(force) {
@@ -10085,7 +10096,7 @@ window.addEventListener('load', function init() {
   $('#lgPass').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
   $('#lgLang').onclick = function () { applyLang(S.lang === 'ar' ? 'en' : 'ar'); loginUI(); };
   OFF.init();
-  var tok = null; try { tok = sessionStorage.getItem('qp_tok') || (window.STANDALONE ? localStorage.getItem('qp_tok_sa') : null); } catch (e) {}
+  var tok = null; try { tok = localStorage.getItem('qp_tok_sa') || sessionStorage.getItem('qp_tok'); } catch (e) {} // أكتر من تاب: نفس الدخول
   if (tok) { S.token = tok; boot().catch(function () { logout(true); }); }
 });
 </script>
