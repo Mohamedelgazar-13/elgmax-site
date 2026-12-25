@@ -1484,7 +1484,9 @@ var ROLES = {
   hr:         { ar: 'شئون العاملين',       en: 'HR' },
   maintenance:{ ar: 'الصيانة',            en: 'Maintenance' },
   storeMgr:   { ar: 'مدير المخازن',        en: 'Stores Manager' },
-  prodMgr:    { ar: 'مدير الإنتاج',        en: 'Production Manager' }
+  prodMgr:    { ar: 'مدير الإنتاج',        en: 'Production Manager' },
+  transport:  { ar: 'الحركة',             en: 'Transport' },
+  transportMgr:{ ar: 'مدير الحركة',        en: 'Transport Manager' }
 };
 
 /* ---------- الموديولات وصلاحيات الرؤية الافتراضية ---------- */
@@ -1502,6 +1504,7 @@ var MODULES = {
   finance:    { ar: 'المالية والحسابات',  en: 'Finance',          roles: 'admin,mgmt,finance,cfo' },
   hr:         { ar: 'الموارد البشرية',    en: 'Human Resources',  roles: 'admin,mgmt,hr,finance,cfo' },
   maintenance:{ ar: 'الصيانة',           en: 'Maintenance',      roles: 'admin,mgmt,maintenance,store,finance,cfo' },
+  transport:  { ar: 'الحركة والنقل',      en: 'Transport',        roles: 'admin,mgmt,transport,transportMgr,finance,cfo,security,store,hr' },
   pricing:    { ar: 'التسعير والربحية',   en: 'Pricing & Profit', roles: 'admin' },
   reports:    { ar: 'التقارير والتحليلات', en: 'Reports & Analytics', roles: 'admin,mgmt,finance,cfo,planning,sales,production,store' },
   settings:   { ar: 'الإعدادات',          en: 'Settings',         roles: 'admin' }
@@ -1673,6 +1676,23 @@ var TABLES = {
     F_('classCode', 'التصنيف', 'Class', 'ref', { ref: 'Classes', filter: { type: 'ASSET' } }),
     F_('hourRate', 'تكلفة ساعة التشغيل', 'Hour rate', 'money'), F_('kwh', 'استهلاك كيلووات/ساعة', 'kWh per hour', 'num'), F_('capacity', 'الطاقة/ساعة', 'Capacity/hr', 'num'),
     F_('speed', 'السرعة (الخط: متر/دقيقة — الطباعة: كرتونة/دقيقة)', 'Speed (line m/min, printer pcs/min)', 'num'), F_('active', 'نشط', 'Active', 'bool') ] },
+  /* ===== الحركة والنقل ===== */
+  Vehicles: { ar: 'السيارات', en: 'Vehicles', key: 'code', mod: 'transport', fields: [
+    F_('code', 'الكود', 'Code', 'text', { req: 1 }), F_('plate', 'رقم اللوحة', 'Plate no', 'text', { req: 1 }), F_('nameAr', 'الوصف (النوع / الموديل)', 'Description'),
+    F_('kind', 'نوع العربية', 'Kind', 'sel', { opts: ['OWN', 'EXT'], optAr: ['عربية المصنع', 'عربية خارجية'], req: 1 }),
+    F_('capacity', 'الحمولة (طن)', 'Capacity (t)', 'num'), F_('driverEmp', 'السائق (من العاملين)', 'Driver (employee)', 'ref', { ref: 'Employees' }), F_('driver', 'أو اسم سائق خارجي', 'or external driver'),
+    F_('driverPhone', 'تليفون السائق', 'Driver phone'), F_('owner', 'صاحبها (مورد / مكتب نقل) — للعربية الخارجية', 'Owner (supplier) — external', 'ref', { ref: 'Suppliers' }),
+    F_('ccCode', 'مركز التكلفة (لعربية المصنع)', 'Cost center (own car)', 'ref', { ref: 'CostCenters' }),
+    F_('tripPrice', 'سعر النقلة الافتراضي', 'Default trip price', 'money'), F_('marketPrice', 'سعر نقلة السوق (للمقارنة)', 'Market trip price', 'money'),
+    F_('whtPct', 'ضريبة الخصم % (للخارجية)', 'WHT % (external)', 'num'), F_('active', 'نشط', 'Active', 'bool') ] },
+  Zones: { ar: 'المناطق وتسعيرة النولون', en: 'Zones & freight rates', key: 'code', mod: 'transport', fields: [
+    F_('code', 'الكود', 'Code', 'text', { req: 1 }), F_('nameAr', 'المنطقة', 'Zone', 'text', { req: 1 }), F_('km', 'المسافة (كم)', 'Distance (km)', 'num'),
+    F_('price', 'سعر النقلة (عربية خارجية)', 'Trip price (external)', 'money'), F_('tonPrice', 'أو سعر الطن', 'or price per ton', 'money'),
+    F_('custPrice', 'نولون على العميل (افتراضي)', 'Freight charged to customer', 'money'), F_('active', 'نشط', 'Active', 'bool') ] },
+  ShiftRoutes: { ar: 'خطوط نقل الورديات', en: 'Shift transport routes', key: 'code', mod: 'transport', fields: [
+    F_('code', 'الكود', 'Code', 'text', { req: 1 }), F_('nameAr', 'خط السير', 'Route', 'text', { req: 1 }), F_('vehicle', 'العربية', 'Vehicle', 'ref', { ref: 'Vehicles' }),
+    F_('shift', 'الوردية', 'Shift', 'ref', { ref: 'Shifts' }), F_('workers', 'عدد العمال', 'Workers', 'num'), F_('price', 'سعر النقلة', 'Trip price', 'money'),
+    F_('active', 'نشط', 'Active', 'bool') ] },
   Shifts: { ar: 'الورديات', en: 'Shifts', key: 'code', mod: 'production', fields: [
     F_('code', 'الكود', 'Code', 'text', { req: 1 }), F_('nameAr', 'الوردية', 'Shift', 'text', { req: 1 }), F_('nameEn', 'English', 'English name'),
     F_('start', 'من', 'Start'), F_('end', 'إلى', 'End'), F_('hours', 'عدد الساعات', 'Hours', 'num'), F_('supervisor', 'المشرف', 'Supervisor') ] },
@@ -1814,6 +1834,14 @@ var FLOWS = {
   // تشغيلي بدون أثر مالي مباشر: إعداد ← اعتماد
   SIMPLE: [
     { s: 'DRAFT', to: 'APPROVED', role: '@approver', act: 'approve' } ],
+  // الحركة والنقل: الحركة تسجل وتقدّم ← مدير الحركة يعتمد خطة التشغيل ← الحركة تنفذ (التحرك والوصول الفعلي والعداد) ← مالية تراجع ← مدير مالي يرحّل
+  //  (المسئولين الفعليين بيتحددوا من شاشة «مسئولي مراحل الدورة المستندية»)
+  TRANS: [
+    { s: 'DRAFT', to: 'SUBMITTED', role: '@creator', act: 'submit' },
+    { s: 'SUBMITTED', to: 'APPROVED', role: '@approver', act: 'approve' },
+    { s: 'APPROVED', to: 'EXECUTED', role: '@creator', act: 'execute' },
+    { s: 'EXECUTED', to: 'REVIEWED', role: 'finance', act: 'review' },
+    { s: 'REVIEWED', to: 'POSTED', role: 'cfo', act: 'post' } ],
   // إنتاج: إنتاج يسجل ← تخطيط/مدير إنتاج يعتمد ← مالية تراجع ← ترحيل
   PROD: [
     { s: 'DRAFT', to: 'APPROVED', role: 'planning,production', act: 'approve' },
@@ -1868,6 +1896,9 @@ var DOCTYPES = {
   SUBINV:{ ar: 'فاتورة تشغيل خارجي', en: 'Subcontract invoice', mod: 'production', prefix: 'SV-', flow: 'FIN', party: 'SUPP', creator: 'finance', gl: 'SUBINV', lines: 'INV', batchReq: 1 },
   MNT:   { ar: 'أمر صيانة خارجية', en: 'External maintenance order', mod: 'maintenance', prefix: 'MN-', flow: 'APPROVAL3', party: 'SUPP', creator: 'maintenance,production', needGate: 'OUT', lines: 'INV' },
   MNTINV:{ ar: 'فاتورة صيانة خارجية', en: 'Maintenance invoice', mod: 'maintenance', prefix: 'MI-', flow: 'FIN', party: 'SUPP', creator: 'finance', gl: 'MNTINV', lines: 'INV', refType: 'MNT' },
+  /* ===== الحركة والنقل ===== */
+  TRIP: { ar: 'أمر نقل (توزيع على العملاء)', en: 'Delivery trip', mod: 'transport', prefix: 'TP-', flow: 'TRANS', creator: 'transport', approver: 'transportMgr,mgmt', gl: 'TRIP', needGate: 'OUT', lines: 'TRIP' },
+  STRN: { ar: 'نقل الورديات (العمال)', en: 'Shift staff transport', mod: 'transport', prefix: 'SH-', flow: 'TRANS', creator: 'transport,hr', approver: 'transportMgr,mgmt', gl: 'STRN', lines: 'STRN' },
   /* ===== المالية ===== */
   OBGL: { ar: 'قيد الأرصدة الافتتاحية (حسابات وعملاء وموردين وخزائن)', en: 'Opening balances entry', mod: 'finance', prefix: 'OP-', flow: 'FIN', creator: 'finance', gl: 'OBGL', lines: 'OBGL' },
   CTRF: { ar: 'تحويل نقدية (خزينة / بنك / إيداع وتحصيل شيكات)', en: 'Cash / bank transfer', mod: 'finance', prefix: 'CT-', flow: 'FIN', creator: 'finance', gl: 'CTRF', lines: 'NONE' },
@@ -1898,6 +1929,8 @@ var LINESETS = {
   CHG:  ['elem', 'item', 'desc', 'qty', 'price', 'amount', 'account', 'ccCode'],
   JV:   ['account', 'desc', 'debit', 'credit', 'partyType', 'party', 'ccCode', 'batch'],
   OBGL: ['account', 'desc', 'debit', 'credit', 'partyType', 'party', 'lineDate', 'ccCode'],
+  TRIP: ['ref', 'party', 'desc', 'zone', 'qty', 'weight', 'amount', 'batch'],
+  STRN: ['route', 'shift', 'desc', 'workers', 'qty', 'price', 'amount'],
   NONE: []
 };
 
@@ -1915,7 +1948,8 @@ var GL_KEYS = [
   ['MNT_EXP', 'مصروفات صيانة', 'Maintenance expense'], ['MFG_SUP', 'مستلزمات إنتاج مصروفة على الورديات', 'Production supplies (shift issues)'], ['WAGES', 'أجور ومرتبات', 'Wages & salaries'], ['WAGES_PAY', 'رواتب مستحقة', 'Salaries payable'],
   ['INS_PAY', 'جاري الهيئة العامة للتأمينات', 'Social insurance payable'], ['INS_CO', 'حصة الشركة في التأمينات', 'Employer insurance expense'], ['TAX_PAY', 'ضريبة كسب العمل', 'Payroll tax payable'],
   ['ADV', 'سلف العاملين', 'Employee advances'], ['CASH', 'الخزينة الرئيسية', 'Main cash'], ['OPEN_EQ', 'أرصدة افتتاحية', 'Opening balance equity'], ['SUSP', 'الوسيط', 'Suspense'], ['EXP_GEN', 'مصروفات عمومية', 'General expenses'], ['BANK_FEES', 'مصروفات وعمولات بنكية', 'Bank charges'],
-  ['REV_FRT', 'إيراد نولون', 'Freight income'], ['EXP_FRT', 'نقل ونولون مبيعات', 'Freight out'], ['EXP_SELL', 'مصروفات بيعية أخرى', 'Other selling expenses']
+  ['REV_FRT', 'إيراد نولون', 'Freight income'], ['EXP_FRT', 'نقل ونولون مبيعات', 'Freight out'], ['EXP_SELL', 'مصروفات بيعية أخرى', 'Other selling expenses'],
+  ['EXP_STAFF_TRN', 'نقل العاملين (الورديات)', 'Staff transport (shifts)']
 ];
 
 /**
@@ -2262,15 +2296,15 @@ var AUTH = {
   /* ---------- صلاحيات لكل مستخدم: تنفيذ (e) / اعتماد (a) / اطلاع (v) على كل قسم — مش مربوطة بالإدارة اللي هو فيها ----------
      لو المستخدم ليه صلاحيات هنا، هي اللي بتحدد: الأقسام اللي بيشوفها، المستندات اللي بيعملها، والخطوات اللي بيعتمدها.
      الأدوار القديمة بتتحسب منها لوحدها (علشان باقي البرنامج يفضل شغال زي ما هو). المستخدم من غيرها بيفضل على أدواره القديمة. */
-  PERM_AREAS: ['sales', 'purchasing', 'planning', 'stores', 'production', 'quality', 'maintenance', 'finance', 'hr', 'security', 'masters', 'reports'],
+  PERM_AREAS: ['sales', 'purchasing', 'planning', 'stores', 'production', 'quality', 'maintenance', 'finance', 'hr', 'security', 'transport', 'masters', 'reports'],
   PERM_ROLES: {
-    e: { sales: 'sales', purchasing: 'purchasing', planning: 'planning', stores: 'store', production: 'production', quality: 'quality', maintenance: 'maintenance', finance: 'finance', hr: 'hr', security: 'security' },
-    a: { planning: 'planning', stores: 'storeMgr', production: 'prodMgr', quality: 'quality', maintenance: 'maintenance', finance: 'cfo', hr: 'hr' }
+    e: { sales: 'sales', purchasing: 'purchasing', planning: 'planning', stores: 'store', production: 'production', quality: 'quality', maintenance: 'maintenance', finance: 'finance', hr: 'hr', security: 'security', transport: 'transport' },
+    a: { planning: 'planning', stores: 'storeMgr', production: 'prodMgr', quality: 'quality', maintenance: 'maintenance', finance: 'cfo', hr: 'hr', transport: 'transportMgr' }
   },
   ROLE_AREA: { sales: 'sales', purchasing: 'purchasing', planning: 'planning', store: 'stores', storeMgr: 'stores', production: 'production', prodMgr: 'production', quality: 'quality',
-    maintenance: 'maintenance', finance: 'finance', cfo: 'finance', hr: 'hr', security: 'security' },
+    maintenance: 'maintenance', finance: 'finance', cfo: 'finance', hr: 'hr', security: 'security', transport: 'transport', transportMgr: 'transport' },
   MOD_AREAS: { sales: ['sales'], purchasing: ['purchasing'], planning: ['planning'], stores: ['stores'], production: ['production', 'quality'], security: ['security'], finance: ['finance'],
-    hr: ['hr'], maintenance: ['maintenance'], reports: ['reports'], masters: ['masters', 'sales', 'purchasing', 'stores', 'planning', 'finance'] },
+    hr: ['hr'], maintenance: ['maintenance'], transport: ['transport'], reports: ['reports'], masters: ['masters', 'sales', 'purchasing', 'stores', 'planning', 'finance'] },
   perms: function (u) {
     var p = u && u.perms; if (!p) return null;
     if (typeof p !== 'object') p = U.json(p, null); if (!p || typeof p !== 'object') return null;
@@ -2586,7 +2620,8 @@ var WF = {
     }
 
     if (dt.stock && (lines || []).some(function (l) { return !l.item && U.n(l.qty) && !l.desc; })) throw new Error('ERR_LINE_NO_ITEM');   // كمية من غير صنف = مش هتدخل الرصيد
-    lines = (lines || []).filter(function (l) { return l.item || l.account || l.stage || l.desc || l.elem || (dt.lines === 'STG' && l.batch) || (dt.lines === 'QC' && l.check); });
+    lines = (lines || []).filter(function (l) { return l.item || l.account || l.stage || l.desc || l.elem || (dt.lines === 'STG' && l.batch) || (dt.lines === 'QC' && l.check) || (TRANS.DOCS[doc.type] && (l.party || l.ref || l.route || U.n(l.weight))); });
+    if (TRANS.DOCS[doc.type]) TRANS.prep(doc, lines);   // الحركة والنقل: العنوان من العميل، وسعر النقلة والعمال من خط السير
     var total = 0, tax = 0, defTax = U.num('VAT_PCT', 14);
     // أمر البيع: نوع التسعير بالقطعة أو بالطن (تشغيل بالطن ورق العميل / بالطن ورق كويك) — بالطن: الكمية × وزن القطعة ÷ 1000 × سعر الطن
     var sx = doc.type === 'SO' ? (typeof doc.extra === 'object' && doc.extra ? doc.extra : U.json(doc.extra)) : {}, ton = doc.type === 'SO' && /^TON/.test(String(sx.priceType || ''));
@@ -2627,6 +2662,7 @@ var WF = {
     doc.wht = U.r((doc.total - U.n(doc.discount)) * whtPct / 100, 2);
     doc.net = U.r(doc.total - U.n(doc.discount) + doc.tax - doc.wht, 2);
     if (dt.lines === 'NONE' && !doc.net) doc.net = U.n(doc.total);
+    if (TRANS.DOCS[doc.type]) TRANS.calc(doc, lines);   // النولون + المصاريف، وضريبة الخصم على النولون بس، والطرف = صاحب العربية
     if (doc.type === 'JV') {
       var dr = U.sum(lines, 'debit'), cr = U.sum(lines, 'credit');
       if (Math.abs(dr - cr) > 0.01) throw new Error('ERR_UNBALANCED ' + U.r(dr) + ' / ' + U.r(cr));
@@ -2712,6 +2748,7 @@ var WF = {
       var st = this.flow(d.type).filter(function (s) { return s.s === from && s.act === action; })[0];
       to = st.to;
       this.checkPeriod(d.date, d.type);
+      if (TRANS.DOCS[d.type] && action === 'execute') { d = TRANS.exec(user, d, payload || {}); }   // التحرك والوصول الفعلي والعداد والمصاريف الفعلية
       HOOKS.before(user, d, lines, action, to);
     }
     var patch = { status: to, updatedAt: U.now() };
@@ -3922,6 +3959,9 @@ var ACC = {
         lines.forEach(function (l) { add(l.account, U.n(l.debit) || U.n(l.amount), 0, { ccCode: l.ccCode || d.ccCode || '', desc: l.desc, batch: l.batch || '' }); tot += U.n(l.debit) || U.n(l.amount); });
         if (d.cashBank) { var cbE = DB.get('CashBanks', d.cashBank); add(cbE.account, 0, tot); } else add(self.acc('AP'), 0, tot, P);
         break;
+      case 'TRIP': case 'STRN':
+        TRANS.entries(d, lines, add);
+        break;
       case 'PAYR':
         HR.payrollEntries(d).forEach(function (x) { add(x.account, x.debit, x.credit, x); });
         break;
@@ -4660,7 +4700,7 @@ var TABLE_EDIT = {
   Customers: 'sales,finance', Suppliers: 'purchasing,finance', Items: 'store,planning,purchasing,finance', Reels: 'store', Classes: 'finance,mgmt',
   Departments: 'hr,finance', CostCenters: 'finance,cfo', Warehouses: 'cfo', Accounts: 'cfo,finance', GLMap: 'cfo', CashBanks: 'cfo', PaperTypes: 'planning,store',
   Makers: 'store,purchasing', Flutes: 'planning', BoxStyles: 'planning', Stages: 'production,planning', Machines: 'production,maintenance', Shifts: 'production,hr',
-  MfgTemplates: 'planning,finance', MfgTemplateLines: 'planning,finance', PrintForms: 'planning', PaperPrices: 'admin', TonCosts: 'admin', PriceTiers: 'admin', Lists: 'planning,store,sales', Employees: 'hr', Positions: 'hr', LeaveTypes: 'hr', PenaltyRules: 'hr', EvalItems: 'hr', ChargeTypes: 'finance,cfo', Settings: 'admin', Users: 'admin'
+  MfgTemplates: 'planning,finance', MfgTemplateLines: 'planning,finance', PrintForms: 'planning', PaperPrices: 'admin', TonCosts: 'admin', PriceTiers: 'admin', Lists: 'planning,store,sales', Vehicles: 'transport,transportMgr,finance', Zones: 'transport,transportMgr,finance', ShiftRoutes: 'transport,transportMgr,hr', Employees: 'hr', Positions: 'hr', LeaveTypes: 'hr', PenaltyRules: 'hr', EvalItems: 'hr', ChargeTypes: 'finance,cfo', Settings: 'admin', Users: 'admin'
 };
 var LOOKUP_FIELDS = {
   Customers: ['code', 'nameAr', 'nameEn', 'salesCode', 'payTerms', 'creditDays', 'creditLimit', 'classCode', 'kind'], Suppliers: ['code', 'nameAr', 'nameEn', 'category', 'payTerms', 'classCode'],
@@ -4733,6 +4773,8 @@ function route_(user, a, p) {
     case 'doc.list': return WF.list(user, p);
     case 'doc.get': return WF.get(user, p.id);
     case 'doc.peekNo': return { no: WF.peekNo(user, p.type) };
+    case 'trans.report': req_(user, 'transport'); return TRANS.report(user, p);
+    case 'trans.dnPick': req_(user, 'transport'); return TRANS.dnPick(user, p);
     case 'seq.peek': { // الرقم اللي عليه الدور لأي عملية مترقمة (عرض سعر / تشغيلة) — من غير حجز
       var SEQ = { QUOTE: ['QUOTE', 'Q-', 5], RUN: ['RUN', 'RUN-', 4] }[p.kind]; if (!SEQ) throw new Error('ERR_BAD_KIND');
       if (p.kind === 'QUOTE') AUTH.require(user, PRICING.ROLES);
@@ -4913,12 +4955,12 @@ function meta_(user) {
   try { migrate_(); } catch (e) {}
   try { HRX.ensure(); } catch (e) {}
   var masters = {};
-  ['Warehouses', 'Classes', 'Departments', 'CostCenters', 'CashBanks', 'PaperTypes', 'Makers', 'Lists', 'PrintForms', 'PaperPrices', 'TonCosts', 'PriceTiers', 'Flutes', 'BoxStyles', 'Stages', 'Machines', 'Shifts', 'MfgTemplates', 'ChargeTypes', 'GLMap', 'Customers', 'Suppliers', 'Items', 'Employees', 'Accounts', 'Positions', 'LeaveTypes'].filter(function (t) { return !!TABLES[t]; }).forEach(function (t) {
+  ['Warehouses', 'Classes', 'Departments', 'CostCenters', 'CashBanks', 'PaperTypes', 'Makers', 'Lists', 'PrintForms', 'PaperPrices', 'TonCosts', 'PriceTiers', 'Flutes', 'BoxStyles', 'Stages', 'Machines', 'Shifts', 'MfgTemplates', 'ChargeTypes', 'GLMap', 'Customers', 'Suppliers', 'Items', 'Employees', 'Accounts', 'Positions', 'LeaveTypes', 'Vehicles', 'Zones', 'ShiftRoutes'].filter(function (t) { return !!TABLES[t]; }).forEach(function (t) {
     var f = LOOKUP_FIELDS[t];
     var FGS = ['L', 'W', 'H', 'style', 'flute', 'rega', 'reqFace', 'reqFl1', 'reqMed', 'reqFl2', 'reqBack', 'printing', 'colors', 'finishing', 'perPallet'];   // مواصفات صنف العميل (بتملا أمر التوريد)
     masters[t] = DB.all(t).map(function (r) { var o = {}; if (f) f.forEach(function (k) { o[k] = r[k]; }); else for (var k in r) if (k !== '_row') o[k] = r[k]; if (t === 'Items' && r.type === 'FG' && !r.batch) FGS.forEach(function (k) { if (r[k] !== '' && r[k] !== undefined && r[k] !== null) o[k] = r[k]; }); return o; });
   });
-  var pub = {}; ['COMPANY_NAME', 'SO_START_NO', 'COMPANY_NAME_EN', 'VAT_PCT', 'DEF_TONGUE', 'DEF_EXTRA', 'WASTE_TOL_PCT', 'ISSUE_TOL_PCT', 'SLA_DAYS', 'CURRENCY', 'LOGO_URL', 'ROLL_WIDTHS', 'ROLL_STEP', 'MAX_REEL_WIDTH', 'STORE_APPROVAL', 'MIN_TRIM', 'CORR_MIN_LEN', 'CORR_MAX_LEN', 'PRT_MIN_WID', 'PRT_MAX_WID', 'PRT_MAX_LEN', 'PRT_MAX_H', 'GATE_STRICT', 'SOD', 'LOCK_DATE', 'WHT_PCT', 'OPEN_DATE', 'CASH_NEG', 'CREW_SPLIT', 'SCALE_BAUD', 'SCALE_MODE', 'MENU_ORDER', 'HR_REQ_DOCS', 'HR_WEEKLY_OFF', 'EVAL_OBJ_W', 'OT_AFTER_HOURS'].forEach(function (k) { pub[k] = U.setting(k, ''); });
+  var pub = {}; ['COMPANY_NAME', 'SO_START_NO', 'COMPANY_NAME_EN', 'VAT_PCT', 'DEF_TONGUE', 'DEF_EXTRA', 'WASTE_TOL_PCT', 'ISSUE_TOL_PCT', 'SLA_DAYS', 'CURRENCY', 'LOGO_URL', 'ROLL_WIDTHS', 'ROLL_STEP', 'MAX_REEL_WIDTH', 'STORE_APPROVAL', 'MIN_TRIM', 'CORR_MIN_LEN', 'CORR_MAX_LEN', 'PRT_MIN_WID', 'PRT_MAX_WID', 'PRT_MAX_LEN', 'PRT_MAX_H', 'GATE_STRICT', 'SOD', 'LOCK_DATE', 'WHT_PCT', 'TRANS_WHT_PCT', 'OPEN_DATE', 'CASH_NEG', 'CREW_SPLIT', 'SCALE_BAUD', 'SCALE_MODE', 'MENU_ORDER', 'HR_REQ_DOCS', 'HR_WEEKLY_OFF', 'EVAL_OBJ_W', 'OT_AFTER_HOURS'].forEach(function (k) { pub[k] = U.setting(k, ''); });
   DB.all('Settings').forEach(function (r) { if (/^(INCENT_|WASTE_TOL_|PRICE_KWH|PRICE_DIESEL|MACH_HOUR_)/.test(String(r.key))) pub[r.key] = r.value; });
   var tables = {}; for (var t in TABLES) if (!TABLES[t].sys) tables[t] = { ar: TABLES[t].ar, en: TABLES[t].en, key: TABLES[t].key, mod: TABLES[t].mod, fields: TABLES[t].fields, edit: AUTH.has(user, TABLE_EDIT[t] || 'admin') };
   return { app: APP, user: user, modules: AUTH.modules(user), roles: ROLES, MODULES: MODULES, tables: tables, doctypes: DOCTYPES, flows: FLOWS, stageOwners: WF.owners(), status: STATUS, linesets: LINESETS,
@@ -5257,7 +5299,7 @@ var COA_SPEC_ = [
   ['5', 'تكلفة النشاط', 'Cost of activity', 'C', 'Dr', 'IS', [['51', 'تكلفة المبيعات', 'Cost of sales', [['51101', 'تكلفة البضاعة المباعة', 'COGS'], ['51102', 'تكلفة خامات مباعة', 'Cost of materials sold']]],
     ['52', 'تكاليف التصنيع المحملة والفروق', 'Applied manufacturing costs', [['52101', 'أجور مباشرة محملة على الباتشات', 'Applied labor'], ['52102', 'طاقة محملة على الباتشات', 'Applied energy'], ['52103', 'تكاليف غير مباشرة محملة', 'Applied overhead'],
       ['52104', 'فروق تكلفة التصنيع', 'Manufacturing variances'], ['52105', 'خسائر هالك غير عادي', 'Abnormal scrap'], ['52106', 'فروق جرد المخزون', 'Inventory count differences']]],
-    ['53', 'مصاريف التشغيل الفعلية', 'Actual operating costs', [['53101', 'أجور ومرتبات', 'Wages & salaries', 1], ['53102', 'حصة الشركة في التأمينات', 'Employer insurance', 1], ['53103', 'كهرباء', 'Electricity', 1], ['53104', 'سولار وغاز', 'Diesel & gas', 1], ['53105', 'صيانة وقطع غيار', 'Maintenance', 1], ['53106', 'مياه', 'Water', 1], ['53107', 'إهلاك', 'Depreciation', 1], ['53108', 'مستلزمات إنتاج مصروفة على الورديات', 'Production supplies (shift issues)']]]]],
+    ['53', 'مصاريف التشغيل الفعلية', 'Actual operating costs', [['53101', 'أجور ومرتبات', 'Wages & salaries', 1], ['53102', 'حصة الشركة في التأمينات', 'Employer insurance', 1], ['53103', 'كهرباء', 'Electricity', 1], ['53104', 'سولار وغاز', 'Diesel & gas', 1], ['53105', 'صيانة وقطع غيار', 'Maintenance', 1], ['53106', 'مياه', 'Water', 1], ['53107', 'إهلاك', 'Depreciation', 1], ['53108', 'مستلزمات إنتاج مصروفة على الورديات', 'Production supplies (shift issues)'], ['53109', 'نقل العاملين (الورديات)', 'Staff transport (shifts)']]]]],
   ['6', 'المصروفات', 'Expenses', 'X', 'Dr', 'IS', [['61', 'مصروفات إدارية وعمومية', 'G&A expenses', [['61100', 'مصروفات عمومية', 'General expenses']]], ['62', 'مصروفات بيعية وتسويقية', 'Selling & marketing', [['62101', 'نقل ونولون مبيعات', 'Freight out'], ['62102', 'مصروفات تسويقية', 'Marketing']]]]]
 ];
 function seedAccounts_() {
@@ -5279,7 +5321,7 @@ function seedGLMap_() {
   var M = { INV_RAW: '12101', INV_SUP: '12102', INV_PKG: '12103', INV_SPR: '12104', INV_FG: '12105', INV_WST: '12106', INV_EXT: '12107', WIP: '12201', AR: '12301', AP: '21101', GRNI: '21201',
     VAT_IN: '12505', VAT_OUT: '21301', WHT_REC: '12504', WHT_PAY: '21302', REV_FG: '41101', REV_RAW: '42101', REV_WST: '42102', REV_TOLL: '41103', SRET: '41102', COGS: '51101', COGS_RAW: '51102',
     APPLIED_LAB: '52101', APPLIED_ENG: '52102', APPLIED_OVH: '52103', MFG_VAR: '52104', ABN_SCRAP: '52105', INV_ADJ: '52106', MNT_EXP: '53105', WAGES: '53101', WAGES_PAY: '21305', INS_PAY: '21303',
-    INS_CO: '53102', TAX_PAY: '21304', ADV: '12501', CASH: '12401', OPEN_EQ: '33101', SUSP: '21308', EXP_GEN: '61100', BANK_FEES: '61101', REV_FRT: '42103', EXP_FRT: '62101', EXP_SELL: '62102', MFG_SUP: '53108' };
+    INS_CO: '53102', TAX_PAY: '21304', ADV: '12501', CASH: '12401', OPEN_EQ: '33101', SUSP: '21308', EXP_GEN: '61100', BANK_FEES: '61101', REV_FRT: '42103', EXP_FRT: '62101', EXP_SELL: '62102', MFG_SUP: '53108', EXP_STAFF_TRN: '53109' };
   var have = DB.map('GLMap');
   var rows = GL_KEYS.filter(function (k) { return !have[k[0]]; }).map(function (k) { return { key: k[0], descAr: k[1], descEn: k[2], account: M[k[0]] || '' }; });
   if (rows.length) DB.insert('GLMap', rows);
@@ -5509,6 +5551,7 @@ function finish6_() {
 }
 /** أنواع ضريبة الخصم والإضافة (أرباح تجارية وصناعية) على الفواتير — النسب تتعدل من «القوائم والمسميات». علامته SUP_WT_V = 7 */
 function wht7_() {
+  if (U.n(U.setting('SUP_WT_V', 0)) === 7) { trans8_(); return; }
   if (U.n(U.setting('SUP_WT_V', 0)) !== 6) return;
   var cur = DB.all('Lists', function (x) { return x.list === 'WHT_TYPES'; });
   if (!cur.length) [['1', 'توريدات وتصنيع (أرباح تجارية وصناعية) 1%', 'Supplies / manufacturing 1%'], ['3', 'مصنعيات وعمالة 3%', 'Workmanship / labour 3%'], ['5', 'خدمات واستشارات وعمولات 5%', 'Services / consulting / commissions 5%']].forEach(function (w, i) {
@@ -5516,6 +5559,18 @@ function wht7_() {
   });
   DB.update('Settings', 'SUP_WT_V', { value: 7, note: 'أنواع ضريبة الخصم والإضافة' });
   try { audit_('system', 'WHT_TYPES', 'Lists', 'WHT_TYPES', {}); } catch (e) {}
+  DB.reset(); trans8_();
+}
+/** قسم الحركة والنقل: حساب «نقل العاملين (الورديات)» 53109 وربطه، وضريبة الخصم على النولون 1% افتراضي. علامته SUP_WT_V = 8 */
+function trans8_() {
+  if (U.n(U.setting('SUP_WT_V', 0)) !== 7) return;
+  if (DB.get('Accounts', '53') && !DB.get('Accounts', '53109')) { var sib = DB.get('Accounts', '53108') || DB.get('Accounts', '53101') || {}; DB.insert('Accounts', { code: '53109', nameAr: 'نقل العاملين (الورديات)', nameEn: 'Staff transport (shifts)', parent: '53', level: U.n(sib.level) || 3, type: sib.type || 'X', nature: 'Dr', final: sib.final || 'IS', isLeaf: true, sub: '', ccReq: false, active: true }); }
+  var gm = DB.get('GLMap', 'EXP_STAFF_TRN');
+  if (!gm) DB.insert('GLMap', { key: 'EXP_STAFF_TRN', descAr: 'نقل العاملين (الورديات)', descEn: 'Staff transport (shifts)', account: DB.get('Accounts', '53109') ? '53109' : '' });
+  else if (!gm.account && DB.get('Accounts', '53109')) DB.update('GLMap', 'EXP_STAFF_TRN', { account: '53109' });
+  if (!DB.get('Settings', 'TRANS_WHT_PCT')) DB.insert('Settings', { key: 'TRANS_WHT_PCT', value: 1, note: 'ضريبة الخصم على نولون العربيات الخارجية % (الافتراضي — تتغير من العربية أو من أمر النقل)' });
+  DB.update('Settings', 'SUP_WT_V', { value: 8, note: 'قسم الحركة والنقل' });
+  try { audit_('system', 'TRANSPORT', 'GLMap', 'EXP_STAFF_TRN', {}); } catch (e) {}
   DB.reset();
 }
 function migrate17_() {
@@ -7039,6 +7094,9 @@ const MIG_TABLES = {
   EmpDocs: ['emp_docs', 'id'],
   ShiftRoster: ['shift_roster', 'id'],
   Evaluations: ['evaluations', 'id'],
+  Vehicles: ['vehicles', 'code'],        // جداول الحركة والنقل من تحديث 010
+  Zones: ['zones', 'code'],
+  ShiftRoutes: ['shift_routes', 'code'],
 };
 
 // شيتات بتتحفظ كما هي (كل صف JSON) في raw_rows — مفيش دلوقتي (الاستمارات وسجل المزامنة بقوا جداول في 003)
@@ -7075,6 +7133,9 @@ const MIG_NUM_COLS = {
   hr_actions: 'amount',
   imports: 'rows ok skipped',
   leave_types: 'paid max_days max_per_time',
+  vehicles: 'capacity trip_price market_price wht_pct',
+  zones: 'km price ton_price cust_price',
+  shift_routes: 'workers price',
   items: 'conv gsm width min_qty reorder std_cost sale_price l w h per_pallet',
   lists: 'sort',
   machines: 'hour_rate kwh capacity speed',
@@ -7496,7 +7557,12 @@ var SB = {
   /** { ورقة: [صفوف Supabase] } */
   load: function (sheets) {
     var tables = sheets.map(function (n) { if (!MIG_TABLES[n]) throw new Error('ERR_SB_TABLE ' + n); return MIG_TABLES[n][0]; });
-    var got = this.rpc_('erp_load', { p_tables: tables }) || {}, out = {};
+    // جدول لسه ما اتعملش في القاعدة (تحديث SQL جديد لسه ما اتشغّلش): يتقري فاضي بدل ما البرنامج كله يقف
+    var ask = tables.slice(), got = {}, out = {};
+    for (var tries = 0; tries < 5; tries++) {
+      try { got = ask.length ? (this.rpc_('erp_load', { p_tables: ask }) || {}) : {}; break; }
+      catch (e) { var m = String(e && e.message || e).match(/ERP_BAD_TABLE (\w+)/); if (!m || ask.indexOf(m[1]) < 0) throw e; ask.splice(ask.indexOf(m[1]), 1); }
+    }
     sheets.forEach(function (n, i) { out[n] = got[tables[i]] || []; });
     return out;
   },
@@ -8913,6 +8979,225 @@ var CUSTFIX = {
   }
 };
 
+/**
+ * 30_Transport.gs : قسم الحركة والنقل
+ *  - أمر نقل (TRIP): توزيع أذون صرف المنتج التام على العملاء بعربية المصنع أو عربية خارجية
+ *  - نقل الورديات (STRN): نقلات العمال لكل خط سير وعربية
+ *  - النولون: من المنطقة (سعر النقلة أو سعر الطن) أو سعر العربية الافتراضي، ويتعدل من الأمر
+ *  - العربية الخارجية: النولون لحساب صاحبها (مورد / مكتب نقل) ناقص ضريبة الخصم (1% افتراضي)
+ *  - عربية المصنع: مفيش نولون — المصاريف على مركز تكلفة العربية، وقيمة النقلة بسعر السوق للمقارنة
+ *  - النولون على العميل: من ح/ العميل إلى ح/ إيراد نولون
+ */
+var TRANS = {
+  DOCS: { TRIP: 1, STRN: 1 },
+  EXTRAS: ['fuel', 'toll', 'tips', 'otherExp'],
+  ex_: function (doc) { if (!doc.extra || typeof doc.extra !== 'object') doc.extra = U.json(doc.extra); return doc.extra; },
+  blank_: function (v) { return v === undefined || v === null || String(v).trim() === ''; },
+  vehicle_: function (code) { return code ? DB.get('Vehicles', code) : null; },
+  isOwn: function (v) { return !!v && String(v.kind) === 'OWN'; },
+  /** نسبة ضريبة الخصم: من الأمر لو اتحددت (0 = بدون)، وإلا من العربية، وإلا الافتراضي (1%) */
+  whtOf_: function (ex, v) {
+    if (this.isOwn(v)) return 0;
+    if (!this.blank_(ex.whtPct)) return U.n(ex.whtPct);
+    if (v && !this.blank_(v.whtPct)) return U.n(v.whtPct);
+    return U.num('TRANS_WHT_PCT', 1);
+  },
+  /** قبل حساب الإجماليات: السطور بتتملى من العميل / خط السير */
+  prep: function (doc, lines) {
+    var ex = this.ex_(doc);
+    if (doc.type === 'TRIP') {
+      var C = DB.map('Customers'), Z = DB.map('Zones');
+      lines.forEach(function (l) {
+        if (l.party) { l.partyType = 'CUST'; var c = C[l.party]; if (c && TRANS.blank_(l.desc)) l.desc = c.address || ''; }
+        if (TRANS.blank_(l.zone) && ex.zone) l.zone = ex.zone;
+        if (TRANS.blank_(l.amount) && (ex.chargeCust === true || ex.chargeCust === 'true') && l.party) { var z = Z[l.zone]; if (z && U.n(z.custPrice)) l.amount = U.n(z.custPrice); }
+      });
+    } else if (doc.type === 'STRN') {
+      var R = DB.map('ShiftRoutes');
+      lines.forEach(function (l) {
+        var r = R[l.route]; if (!r) return;
+        if (TRANS.blank_(l.price)) l.price = U.n(r.price);
+        if (TRANS.blank_(l.workers)) l.workers = U.n(r.workers);
+        if (TRANS.blank_(l.shift)) l.shift = r.shift || '';
+        if (TRANS.blank_(l.desc)) l.desc = r.nameAr || '';
+        if (TRANS.blank_(l.qty)) l.qty = 1;
+        if (!ex.vehicle && r.vehicle) ex.vehicle = r.vehicle;
+      });
+    }
+  },
+  /** بعد الحساب العام: الإجمالي = نولون + مصاريف، والصافي = المستحق لصاحب العربية */
+  calc: function (doc, lines) {
+    var ex = this.ex_(doc), v = this.vehicle_(ex.vehicle);
+    if (!v) throw new Error('ERR_VEHICLE_REQ');
+    var own = this.isOwn(v);
+    if (!own && !v.owner) throw new Error('ERR_VEHICLE_OWNER ' + v.code);
+    doc.partyType = own ? '' : 'SUPP'; doc.party = own ? '' : v.owner;
+    if (own && v.ccCode) doc.ccCode = v.ccCode;
+    if (!ex.driver) ex.driver = v.driver || (v.driverEmp ? ((DB.get('Employees', v.driverEmp) || {}).name || v.driverEmp) : '');
+    var whtPct = this.whtOf_(ex, v), freight = 0, market = 0, extras = 0;
+    if (doc.type === 'TRIP') {
+      var z = ex.zone ? DB.get('Zones', ex.zone) : null, tons = U.r(U.sum(lines, 'weight') / 1000, 3);
+      var zoneVal = z ? (U.n(z.price) || U.n(z.tonPrice) * tons) : 0;
+      if (own) freight = 0;
+      else if (!this.blank_(ex.freight)) freight = U.n(ex.freight);
+      else freight = zoneVal || U.n(v.tripPrice);
+      market = zoneVal || U.n(v.marketPrice) || U.n(v.tripPrice) || freight;
+      this.EXTRAS.forEach(function (k) { extras += U.n(ex[k]); });
+      ex.tons = tons; ex.custFreight = U.r(U.sum(lines, 'amount'), 2);
+    } else {
+      var amt = U.r(U.sum(lines, 'amount'), 2);
+      freight = own ? 0 : amt; market = amt;
+      ex.trips = U.sum(lines, 'qty'); ex.workers = U.sum(lines, 'workers');
+    }
+    if (!this.blank_(ex.odoStart) && !this.blank_(ex.odoEnd)) ex.km = U.r(U.n(ex.odoEnd) - U.n(ex.odoStart), 1);
+    ex.freight = U.r(freight, 2); ex.marketValue = U.r(market, 2); ex.extras = U.r(extras, 2); ex.whtPct = whtPct; ex.own = own;
+    var wht = U.r(freight * whtPct / 100, 2), onOwner = !own && !ex.cashBank ? extras : 0;
+    doc.total = U.r(freight + extras, 2); doc.tax = 0; doc.discount = 0; doc.wht = wht;
+    doc.net = U.r(freight - wht + onOwner, 2);
+    return doc;
+  },
+  /** التنفيذ: وقت التحرك والوصول الفعلي والعداد والمصاريف الفعلية بتتسجل على الأمر نفسه */
+  exec: function (user, d, payload) {
+    var x = (payload && payload.exec) || {}, ex = U.json(d.extra), self = this;
+    ['actualOut', 'actualIn', 'odoStart', 'odoEnd', 'fuel', 'toll', 'tips', 'otherExp', 'freight', 'cashBank', 'execNote'].forEach(function (k) { if (x[k] !== undefined) ex[k] = x[k]; });
+    if (d.type === 'TRIP' && (this.blank_(ex.actualOut) || this.blank_(ex.actualIn))) throw new Error('ERR_TRIP_ACTUAL');
+    if (!this.blank_(ex.odoStart) && !this.blank_(ex.odoEnd) && U.n(ex.odoEnd) < U.n(ex.odoStart)) throw new Error('ERR_ODO');
+    var doc = { type: d.type, extra: ex, ccCode: d.ccCode }, lines = WF.lines(d.id).map(function (l) { var o = {}; for (var k in l.extra) o[k] = l.extra[k]; for (var k2 in l) if (k2 !== 'extra') o[k2] = l[k2]; return o; });
+    this.calc(doc, lines);
+    DB.update('Docs', d.id, { extra: JSON.stringify(doc.extra), total: doc.total, tax: 0, discount: 0, wht: doc.wht, net: doc.net, party: doc.party, partyType: doc.partyType, ccCode: doc.ccCode || '', updatedAt: U.now() });
+    return DB.get('Docs', d.id);
+  },
+  /** القيد الآلي عند الترحيل */
+  entries: function (d, lines, add) {
+    var ex = U.json(d.extra), v = this.vehicle_(ex.vehicle) || {}, own = this.isOwn(v);
+    var expAcc = ACC.acc(d.type === 'STRN' ? 'EXP_STAFF_TRN' : 'EXP_FRT'), cc = d.ccCode || v.ccCode || '';
+    var P = { partyType: 'SUPP', party: d.party }, freight = U.n(ex.freight), wht = U.n(d.wht), extras = U.n(ex.extras);
+    var tag = (v.plate || v.code || '') + (ex.driver ? ' — ' + ex.driver : '');
+    if (!own && freight) {
+      add(expAcc, freight, 0, { ccCode: cc, desc: (d.type === 'STRN' ? 'نقل الورديات ' : 'نولون ') + tag });
+      add(ACC.acc('WHT_PAY'), 0, wht, { desc: 'ضريبة خصم نولون ' + tag });
+      add(ACC.acc('AP'), 0, freight - wht, P);
+    }
+    if (extras) {
+      add(expAcc, extras, 0, { ccCode: cc, desc: 'مصاريف نقلة (سولار / كارتة / إكراميات) ' + tag });
+      if (ex.cashBank) { var cb = DB.get('CashBanks', ex.cashBank); if (!cb) throw new Error('ERR_CASHBANK'); add(cb.account, 0, extras, { desc: 'مصاريف نقلة ' + (d.no || '') }); }
+      else if (!own) add(ACC.acc('AP'), 0, extras, P);
+      else throw new Error('ERR_CASHBANK');
+    }
+    if (d.type === 'TRIP') lines.forEach(function (l) {
+      var a = U.n(l.amount); if (!a || !l.party) return;
+      add(ACC.acc('AR'), a, 0, { partyType: 'CUST', party: l.party, desc: 'نولون على العميل ' + (d.no || '') });
+      add(ACC.acc('REV_FRT'), 0, a, { desc: 'نولون ' + (l.party || '') });
+    });
+  },
+  /** أذون صرف المنتج التام اللي لسه ما اتحملتش على أمر نقل */
+  dnPick: function (user, p) {
+    var used = {};
+    DB.all('Docs', function (d) { return d.type === 'TRIP' && d.status !== 'CANCELLED' && d.status !== 'REJECTED' && d.id !== p.id; })
+      .forEach(function (d) { DB.all('DocLines', { docId: d.id }).forEach(function (l) { var e = U.json(l.extra); if (e.ref) used[e.ref] = d.no; }); });
+    var C = DB.map('Customers'), from = p.from || '';
+    return DB.all('Docs', function (d) { return d.type === 'DN' && ['EXECUTED', 'REVIEWED', 'POSTED'].indexOf(d.status) >= 0 && !used[d.no] && (!from || String(d.date) >= from); })
+      .sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); }).slice(0, 200)
+      .map(function (d) {
+        var ls = DB.all('DocLines', { docId: d.id }), c = C[d.party] || {};
+        return { id: d.id, no: d.no, date: String(d.date).substring(0, 10), party: d.party, partyName: c.nameAr || '', address: c.address || '', batch: d.batch || (ls[0] || {}).batch || '',
+          qty: U.r(U.sum(ls, 'qty'), 2), weight: U.r(U.sum(ls, 'weight'), 1) };
+      });
+  },
+  /* ---------- التقارير ---------- */
+  docs_: function (types, f, exec) {
+    return DB.all('Docs', function (d) {
+      if (types.indexOf(d.type) < 0 || d.status === 'CANCELLED' || d.status === 'REJECTED') return false;
+      if (exec && ['EXECUTED', 'REVIEWED', 'POSTED'].indexOf(d.status) < 0) return false;
+      var dt = String(d.date).substring(0, 10); if (f.from && dt < f.from) return false; if (f.to && dt > f.to) return false; return true;
+    });
+  },
+  report: function (user, p) {
+    p = p || {}; var k = p.kind || 'vehicles';
+    if (k === 'vehicles') return this.repVehicles_(p);
+    if (k === 'owners') return this.repOwners_(p);
+    if (k === 'customers') return this.repCustomers_(p);
+    if (k === 'shifts') return this.repShifts_(p);
+    if (k === 'late') return this.repLate_(p);
+    throw new Error('ERR_ACTION ' + k);
+  },
+  /** نتيجة كل سيارة: النقلات والأطنان والكيلومترات والتكلفة — وعربية المصنع: المصاريف الفعلية قصاد قيمة نقلاتها بسعر السوق */
+  repVehicles_: function (p) {
+    var V = DB.all('Vehicles'), out = {}, self = this;
+    V.forEach(function (v) { out[v.code] = { vehicle: v.code, plate: v.plate || '', name: v.nameAr || '', kind: self.isOwn(v) ? 'OWN' : 'EXT', owner: v.owner || '', cc: v.ccCode || '',
+      trips: 0, staffTrips: 0, tons: 0, km: 0, freight: 0, extras: 0, glCost: 0, unpostedExtras: 0, cost: 0, marketValue: 0, diff: 0, perTrip: 0, perTon: 0 }; });
+    this.docs_(['TRIP', 'STRN'], p, true).forEach(function (d) {
+      var ex = U.json(d.extra), o = out[ex.vehicle]; if (!o) return;
+      if (d.type === 'TRIP') { o.trips++; o.tons += U.n(ex.tons); } else o.staffTrips += U.n(ex.trips);
+      o.km += U.n(ex.km); o.freight += U.n(ex.freight); o.extras += U.n(ex.extras); o.marketValue += U.n(ex.marketValue);
+      if (d.status !== 'POSTED') o.unpostedExtras += U.n(ex.extras);
+    });
+    var ccs = {}; V.forEach(function (v) { if (self.isOwn(v) && v.ccCode) ccs[v.ccCode] = v.code; });
+    if (Object.keys(ccs).length) DB.all('GL', function (g) { var dt = String(g.date).substring(0, 10); return ccs[g.ccCode] && /^[56]/.test(String(g.account)) && (!p.from || dt >= p.from) && (!p.to || dt <= p.to); })
+      .forEach(function (g) { out[ccs[g.ccCode]].glCost += U.n(g.debit) - U.n(g.credit); });
+    var rows = Object.keys(out).map(function (c) {
+      var o = out[c];
+      o.cost = o.kind === 'OWN' ? o.glCost + o.unpostedExtras : o.freight + o.extras;
+      o.diff = o.marketValue - o.cost;
+      var n = o.trips + o.staffTrips; o.perTrip = n ? o.cost / n : 0; o.perTon = o.tons ? o.cost / o.tons : 0;
+      ['tons', 'km', 'freight', 'extras', 'glCost', 'unpostedExtras', 'cost', 'marketValue', 'diff', 'perTrip', 'perTon'].forEach(function (k2) { o[k2] = U.r(o[k2], k2 === 'tons' ? 3 : 2); });
+      return o;
+    }).filter(function (o) { return o.trips || o.staffTrips || o.glCost || p.all; });
+    return { rows: rows };
+  },
+  /** حساب كل صاحب عربية / مكتب نقل: المستحق من النقل والمدفوع والرصيد */
+  repOwners_: function (p) {
+    var apAcc = ACC.acc('AP'), S = DB.map('Suppliers'), out = {};
+    function row(c) { return out[c] = out[c] || { party: c, name: (S[c] || {}).nameAr || c, trips: 0, freight: 0, wht: 0, due: 0, unposted: 0, paid: 0, balance: 0 }; }
+    DB.all('Vehicles').forEach(function (v) { if (v.owner && !TRANS.isOwn(v)) row(v.owner); });
+    this.docs_(['TRIP', 'STRN'], p, true).forEach(function (d) {
+      if (!d.party) return; var o = row(d.party), ex = U.json(d.extra);
+      o.trips += d.type === 'TRIP' ? 1 : U.n(ex.trips); o.freight += U.n(ex.freight); o.wht += U.n(d.wht);
+      if (d.status === 'POSTED') o.due += U.n(d.net); else o.unposted += U.n(d.net);
+    });
+    DB.all('GL', function (g) { var dt = String(g.date).substring(0, 10); return out[g.party] && g.partyType === 'SUPP' && String(g.account) === apAcc && U.n(g.debit) > 0 && (!p.from || dt >= p.from) && (!p.to || dt <= p.to); })
+      .forEach(function (g) { out[g.party].paid += U.n(g.debit); });
+    return { rows: Object.keys(out).map(function (c) { var o = out[c]; o.balance = -ACC.partyBalance('SUPP', c, p.to || ''); ['freight', 'wht', 'due', 'unposted', 'paid', 'balance'].forEach(function (k) { o[k] = U.r(o[k], 2); }); return o; }) };
+  },
+  /** النولون لكل عميل ومنطقة: الوزن والنولون على العميل ونصيبه من تكلفة النقلة (بالوزن) */
+  repCustomers_: function (p) {
+    var C = DB.map('Customers'), Z = DB.map('Zones'), out = {};
+    this.docs_(['TRIP'], p, true).forEach(function (d) {
+      var ex = U.json(d.extra), ls = WF.lines(d.id), w = U.sum(ls, 'weight'), cost = U.n(d.total) || U.n(ex.marketValue);
+      ls.forEach(function (l) {
+        var z = (l.extra || {}).zone || ex.zone || '', key = (l.party || '') + '|' + z;
+        var o = out[key] = out[key] || { party: l.party || '', name: (C[l.party] || {}).nameAr || '', zone: z, zoneName: (Z[z] || {}).nameAr || '', trips: {}, qty: 0, weight: 0, custFreight: 0, cost: 0 };
+        o.trips[d.id] = 1; o.qty += U.n(l.qty); o.weight += U.n(l.weight); o.custFreight += U.n(l.amount);
+        o.cost += w ? cost * U.n(l.weight) / w : cost / ls.length;
+      });
+    });
+    return { rows: Object.keys(out).map(function (k) { var o = out[k]; o.trips = Object.keys(o.trips).length; o.cost = U.r(o.cost, 2); o.custFreight = U.r(o.custFreight, 2); o.weight = U.r(o.weight, 1); o.net = U.r(o.custFreight - o.cost, 2); return o; }) };
+  },
+  /** تكلفة نقل الورديات لكل خط ولكل عامل */
+  repShifts_: function (p) {
+    var R = DB.map('ShiftRoutes'), out = {};
+    this.docs_(['STRN'], p, true).forEach(function (d) {
+      var ex = U.json(d.extra);
+      WF.lines(d.id).forEach(function (l) {
+        var e = l.extra || {}, key = e.route || l.desc || '-';
+        var o = out[key] = out[key] || { route: key, name: (R[key] || {}).nameAr || l.desc || '', vehicle: ex.vehicle || '', trips: 0, workers: 0, amount: 0, perWorker: 0 };
+        o.trips += U.n(l.qty); o.workers = Math.max(o.workers, U.n(e.workers)); o.amount += U.n(l.amount);
+      });
+    });
+    return { rows: Object.keys(out).map(function (k) { var o = out[k]; o.amount = U.r(o.amount, 2); o.perWorker = o.workers ? U.r(o.amount / o.workers, 2) : 0; o.perTrip = o.trips ? U.r(o.amount / o.trips, 2) : 0; return o; }) };
+  },
+  /** النقلات المتأخرة عن ميعاد الوصول المخطط (أو اللي ميعادها فات ولسه ما اتنفذتش) */
+  repLate_: function (p) {
+    var now = U.now().replace(' ', 'T').substring(0, 16), V = DB.map('Vehicles');
+    return { rows: this.docs_(['TRIP'], p, false).map(function (d) {
+      var ex = U.json(d.extra), pl = String(ex.plannedIn || ''), ac = String(ex.actualIn || ''); if (!pl) return null;
+      var ref = ac || now; if (ref <= pl) return null;
+      var mins = Math.round((new Date(ref) - new Date(pl)) / 60000);
+      return { id: d.id, no: d.no, date: String(d.date).substring(0, 10), vehicle: ex.vehicle || '', plate: (V[ex.vehicle] || {}).plate || '', driver: ex.driver || '', plannedIn: pl, actualIn: ac, lateMin: isNaN(mins) ? '' : mins, status: d.status, open: !ac };
+    }).filter(Boolean) };
+  }
+};
+
 /** ELG MAX — أيقونة التاب الموحّدة (الصورة نفسها متخزنة على موقع الشركة) */
 var ELG_ICON = 'https://cdn.jsdelivr.net/gh/Mohamedelgazar-13/elgmax-site@main/icon.png';
 function elgFav_(o) { try { return o.setFaviconUrl(ELG_ICON); } catch (e) { return o; } }
@@ -9025,6 +9310,11 @@ var I18N = {
   sampleN: ['عدد العينة', 'Sample pcs'], paperType: ['نوع الورق', 'Paper type'], maker: ['اسم المورد', 'Supplier (maker)'], width: ['المقاس سم', 'Width cm'], fromPhase: ['استلام من مرحلة', 'From phase'], priceType: ['نوع التسعير', 'Pricing'], coreKg: ['منها كور كجم', 'of which core kg'], sampleKg: ['وزن العينة كجم', 'Sample kg'], runTag: ['التشغيلة', 'Run'], rollWidth: ['عرض البكرة', 'Reel width'], startPhase: ['يبدأ من مرحلة', 'Starts at phase'], stockImport: ['استيراد الجرد / الأرصدة', 'Import stock count'], attachments: ['المرفقات', 'Attachments'], auxMat: ['الخامات المساعدة: المخطط قصاد المنصرف', 'Auxiliary materials: planned vs issued'],
   upload: ['رفع ملف / صورة', 'Upload file / photo'], camera: ['📷 تصوير', '📷 Camera'], available: ['متاح', 'Available'], shortage: ['عجز', 'Shortage'], chargeType: ['البند', 'Charge'], carrier: ['الطرف (شركة النقل) — اختياري', 'Payee (carrier) — optional'], planVsIssued: ['المخطط قصاد المنصرف لكل طبقة', 'Planned vs issued per layer'],
   issuedL: ['المنصرف', 'Issued'], returnedL: ['المرتجع', 'Returned'], consumedL: ['المستهلك', 'Consumed'], remainL: ['المتبقي تحت التشغيل', 'Left in WIP'], returnRemain: ['↩ مرتجع المتبقي للمخزن', '↩ Return remainder to store'], moveRemain: ['↪ تحويل المتبقي لباتش تاني', '↪ Move remainder to another batch'], scope: ['نطاق البيع', 'Sale scope'], glAccount: ['حساب مقابل (اختياري)', 'Offset account (optional)'], refDoc: ['من مستند', 'From document'],
+  transRep: ['تقارير الحركة والنقل', 'Transport reports'], zone: ['المنطقة', 'Zone'], route: ['خط السير', 'Route'], plannedOut: ['ميعاد التحرك المخطط', 'Planned departure'],
+  plannedIn: ['ميعاد الوصول المخطط', 'Planned arrival'], actualOut: ['التحرك الفعلي', 'Actual departure'], actualIn: ['الوصول الفعلي', 'Actual arrival'], odoStart: ['العداد قبل التحرك', 'Odometer start'],
+  odoEnd: ['العداد بعد الرجوع', 'Odometer end'], fuel: ['سولار', 'Fuel'], toll: ['كارتة', 'Toll'], tips: ['إكراميات', 'Tips'], otherExp: ['مصاريف أخرى', 'Other expenses'],
+  freight: ['النولون (لصاحب العربية)', 'Freight (to car owner)'], chargeCust: ['النولون على العميل', 'Freight charged to customer'], whtPctT: ['ضريبة الخصم على النولون', 'WHT on freight'],
+  period: ['الفترة (الشهر)', 'Period (month)'],
   soPrint: ['طباعة أوامر التشغيل', 'Print production orders'], engineer: ['عناية المهندس', 'Sales engineer'], taxInvT: ['تقرير الفواتير الضريبية (بيع / شراء)', 'Tax invoices report (sales / purchases)'], stageOwnersT: ['مسئولي مراحل الدورة المستندية', 'Document stage owners'], saleKind: ['نوع البيع', 'Sale kind'], creditDays: ['فترة الائتمان (يوم)', 'Credit days'], taxable: ['خاضع لضريبة القيمة المضافة', 'Subject to VAT'],
   treasury: ['الخزينة والبنوك', 'Treasury & banks'], cheques: ['حافظة الشيكات', 'Cheque register'], bankRec: ['التسوية البنكية', 'Bank reconciliation'], openingT: ['الأرصدة الافتتاحية', 'Opening balances'], openCmpT: ['مقارنة الأرصدة الافتتاحية بملف القيود', 'Opening balances vs journal'],
   analysisT: ['تحليل القوائم المالية', 'Financial analysis'], dataTools: ['نسخ احتياطي ومسح البيانات', 'Backup & reset data'], method: ['طريقة القبض/الدفع', 'Method'], chequeNo: ['رقم الشيك', 'Cheque no'],
@@ -9086,6 +9376,8 @@ function toast(msg, kind) { var d = document.createElement('div'); d.className =
 var ERRS = {
   ERR_LOGIN: ['اسم الدخول أو كلمة المرور غير صحيحة', 'Wrong username or password'], ERR_SESSION: ['انتهت الجلسة، سجل الدخول مرة أخرى', 'Session expired, sign in again'], ERR_PERM: ['ليس لديك صلاحية لهذا الإجراء', 'You do not have permission'], ERR_MACHINE_LIMIT: ['المحضر خارج حدود الماكينات (التريم أو طول / عرض الشيت) — راجع التحذيرات في المحضر', 'Plan is outside machine limits — see the plan warnings'],
   ERR_STOCK: ['الرصيد غير كافٍ', 'Insufficient stock'], ERR_CREDIT: ['تجاوز حد الائتمان للعميل', 'Customer credit limit exceeded'], ERR_PRICE: ['يجب تسعير الصنف قبل الترحيل', 'Item must be priced before posting'],
+  ERR_VEHICLE_REQ: ['اختار العربية', 'Choose the vehicle'], ERR_VEHICLE_OWNER: ['العربية الخارجية لازم يتحدد صاحبها (مورد / مكتب نقل) في بيانات السيارات', 'External vehicle needs an owner (supplier) in Vehicles'],
+  ERR_TRIP_ACTUAL: ['اكتب وقت التحرك والوصول الفعلي', 'Enter actual departure and arrival'], ERR_ODO: ['العداد بعد الرجوع أقل من قبل التحرك', 'Odometer end is less than start'],
   ERR_LOCKED: ['المستند مقفل ولا يمكن تعديله', 'Document is locked'], ERR_BATCH_REQ: ['يجب اختيار الباتش', 'Batch is required'], ERR_PARTY_REQ: ['يجب اختيار الطرف (عميل/مورد)', 'Party is required'],
   ERR_UNBALANCED: ['القيد غير متوازن', 'Entry not balanced'], ERR_NOTE_REQ: ['اكتب السبب', 'Enter a reason'], ERR_WIP_NOT_RETURNED: ['الهالك المتوقع كبير — غالباً في بكر لسه مارجعتش المخزن', 'Expected waste too high — reels not returned yet'], ERR_SHEET_ACCESS: ['مش قادر أفتح الملف — اتأكد إن الرابط صح وإن الملف متشارك مع حساب جوجل اللي شغّال عليه البرنامج', 'Cannot open the file — check the link and that it is shared with the program account'], ERR_LINE_NO_ITEM: ['في سطر فيه كمية من غير صنف — اختار الصنف (أو اكتب الباتش تاني علشان يتملى)', 'A line has a quantity but no item'], ERR_WASTE_REASON: ['اكتب سبب الهالك عند الاستلام', 'Enter the reason for the receipt waste'], ERR_WASTE_GT_SENT: ['الهالك أكبر من المرسل من الإنتاج', 'Waste is more than the quantity sent'], ERR_FG_OVER_SENT: ['الكمية أكبر من المرسل من الإنتاج في المرحلة دي — التعديل بيتم في تقرير الإنتاج', 'More than production sent for this phase — correct it in the production report'], ERR_PERIOD_LOCKED: ['الفترة مقفلة', 'Period is locked'], ERR_NO_LINES: ['الإذن مافيهوش سطور بصنف وكمية — كمّل السطور الأول', 'The note has no lines with item and quantity'],
   ERR_GATE_REQUIRED: ['يجب تسجيل الأمن أولاً', 'Gate record required first'], ERR_PLAN_INCOMPLETE: ['أكمل المحضر (عرض البكر والخامات)', 'Complete the plan first'], ERR_NO_SHORTAGE: ['لا يوجد عجز', 'No shortage'],
@@ -9575,7 +9867,7 @@ function nameOf(t2, code) { if (code === '' || code === undefined || code === nu
 function partyName(pt, code) { return pt === 'SUPP' ? nameOf('Suppliers', code) : pt === 'EMP' ? nameOf('Employees', code) : nameOf('Customers', code); }
 /* العميل: الاسم أولاً + كود العميل (كود المبيعات) — عشان أكواد العملاء مختلفة عن الكود الداخلي */
 function custLabel(r) { return (L(r) || r.name || r.code) + (r.salesCode ? ' — ' + tt('كود ', 'code ') + r.salesCode : '') + ' [' + r.code + ']'; }
-function optList(t2, filter) { return M(t2).filter(function (r) { if (!filter) return true; for (var k in filter) if (String(r[k]) !== String(filter[k])) return false; return true; }).map(function (r) { if (t2 === 'Customers') return { v: r.code, l: custLabel(r) }; var key = S.meta.tables[t2] ? S.meta.tables[t2].key : 'code'; return { v: r[key], l: r[key] + ' — ' + (L(r) || r.name || '') }; }); }
+function optList(t2, filter) { return M(t2).filter(function (r) { if (!filter) return true; for (var k in filter) if (String(r[k]) !== String(filter[k])) return false; return true; }).map(function (r) { if (t2 === 'Customers') return { v: r.code, l: custLabel(r) }; if (t2 === 'Vehicles') return { v: r.code, l: r.code + ' — ' + (r.plate || '') + (r.nameAr ? ' ' + r.nameAr : '') + (r.kind === 'OWN' ? ' (مصنع)' : ' (خارجية)') }; var key = S.meta.tables[t2] ? S.meta.tables[t2].key : 'code'; return { v: r[key], l: r[key] + ' — ' + (L(r) || r.name || '') }; }); }
 /* القوائم القابلة للتعديل (البيانات الأساسية ← القوائم والمسميات) — ولو القائمة فاضية بنستخدم الافتراضي */
 function listOpts(name, def) {
   var rows = M('Lists').filter(function (r) { return r.list === name && r.active !== false && r.active !== 'FALSE' && r.active !== 'false'; }).sort(function (a, b) { return n(a.sort) - n(b.sort); });
@@ -9728,6 +10020,7 @@ var IC = {
   security: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
   finance: '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
   hr: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  transport: '<path d="M1 3h15v13H1zM16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>',
   maintenance: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
   pricing: '<path d="M12.59 2.59A2 2 0 0 0 11.17 2H4a2 2 0 0 0-2 2v7.17a2 2 0 0 0 .59 1.42l8.7 8.7a2.43 2.43 0 0 0 3.42 0l6.58-6.58a2.43 2.43 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r="1"/>',
   reports: '<path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/>',
@@ -9769,14 +10062,15 @@ function icon(k, sw) { if (k === 'doccycle') k = IC.layers ? 'layers' : 'inbox';
 var RT_IC = { dashboard: 'dashboard', inbox: 'inbox', doccycle: 'layers', batches: 'layers', runs: 'link', soprint: 'printer', boxstyles: 'box', printforms: 'printer', pricing: 'pricing', profit: 'reports', toncosts: 'coins', custav: 'pricing',
   stock: 'box', reels: 'reel', stockimport: 'upload', prints: 'printer', incomplete: 'alert', prodboard: 'dashboard', stagerep: 'pin', prodarchive: 'archive', floor: 'production', sfg: 'stores', incentives: 'coins', wastebal: 'scale',
   treasury: 'finance', cheques: 'receipt', bankrec: 'bank', opening: 'book', analysis: 'reports', pipeline: 'layers', shifts: 'clock', salesan: 'reports', puran: 'reports', batchcosts: 'coins', gate: 'security',
-  hractions: 'hr', attendance: 'clock', payroll: 'coins', appearance: 'palette', menuorder: 'menu', screenperms: 'lock', stageowners: 'lock', taxinv: 'coins', userperms: 'lock', dailyrep: 'printer', datatools: 'upload', guide: 'book', tb: 'reports', income: 'reports' };
+  hractions: 'hr', attendance: 'clock', payroll: 'coins', appearance: 'palette', menuorder: 'menu', screenperms: 'lock', stageowners: 'lock', taxinv: 'coins', transrep: 'transport', userperms: 'lock', dailyrep: 'printer', datatools: 'upload', guide: 'book', tb: 'reports', income: 'reports' };
 function plainLbl(x) { return String(x || '').replace(/^[^\p{L}\p{N}(]+/u, ''); }   // من غير الإيموجي اللي في أول الاسم (الأيقونة الرفيعة مكانه)
 function routeIcon(r) {
   r = String(r || ''); var p = r.split('/');
   if (p[0] === 'docs') { var ty = p[1], dt = (S.meta.doctypes || {})[ty] || {};
     if (['RCPT', 'PAY', 'EXP', 'CTRF', 'CHQBNC', 'BCLOSE'].indexOf(ty) >= 0) return 'coins'; if (['JV', 'OBGL'].indexOf(ty) >= 0) return 'book';
     if (['SINV', 'PINV', 'SRET', 'PRET', 'RSALE', 'MNTINV', 'SPRI'].indexOf(ty) >= 0) return 'receipt'; if (['STG', 'QC', 'PROD', 'FGR', 'WCHK', 'WSTR', 'CHG'].indexOf(ty) >= 0) return 'production';
-    if (ty === 'MNT') return 'maintenance'; if (dt.stock === 'XFER') return 'transfer'; if (dt.stock) return 'box'; return 'doc'; }
+    if (ty === 'MNT') return 'maintenance'; if (ty === 'TRIP' || ty === 'STRN') return 'transport'; if (dt.stock === 'XFER') return 'transfer'; if (dt.stock) return 'box'; return 'doc'; }
+  if (p[0] === 'table' && ['Vehicles', 'Zones', 'ShiftRoutes'].indexOf(p[1]) >= 0) return 'transport';
   if (p[0] === 'table') return p[1] === 'Users' ? 'user' : p[1] === 'Settings' ? 'settings' : p[1] === 'Reels' ? 'reel' : 'table';
   if (p[0] === 'store') return 'stores';
   return RT_IC[p[0]] || 'doc';
@@ -9800,6 +10094,7 @@ var MENU = {
   finance: [R('treasury', 'treasury'), R('cheques', 'cheques'), R('bankrec', 'bankRec'), D('CTRF'), D('CHQBNC'), R('opening', 'openingT'), R('openingcmp', 'openCmpT'), D('OBGL'), R('analysis', 'analysisT'), D('SINV'), D('PINV'), D('RCPT'), D('PAY'), D('EXP'), D('JV'), D('BCLOSE'), R('taxinv', 'taxInvT'), R('tb', 'tb'), R('ledger', 'ledger'), R('statements', 'statements'), R('aging', 'aging'), R('prints', 'printsT'), R('controls', 'controls'), R('reconcile', 'reconcile'), TB('Accounts'), TB('GLMap'), TB('CashBanks'), TB('CostCenters'), TB('ChargeTypes')],
   hr: [TB('Employees'), R('incentives', 'incentivesT'), R('hractions', 'hrActions'), R('attendance', 'attendance'), R('payroll', 'payroll'), TB('Departments')],
   maintenance: [D('MNT'), D('MNTINV'), D('SPRI'), TB('Machines')],
+  transport: [D('TRIP'), D('STRN'), R('transrep', 'transRep'), TB('Vehicles'), TB('Zones'), TB('ShiftRoutes')],
   pricing: [R('pricing', 'pricingT'), R('profit', 'profitT'), R('toncosts', 'tonCostsT'), R('custav', 'custAvT'), TB('PriceTiers'), TB('PaperPrices'), TB('TonCosts')],
   reports: [R('analysis', 'analysisT'), R('dailyrep', 'dailyRep'), R('stagerep', 'stageRep'), R('pipeline', 'pipeline'), R('incomplete', 'incomplete'), R('shifts', 'shifts'), R('salesan', 'salesAn'), R('puran', 'purAn'), R('batchcosts', 'batchCosts'), R('wastebal', 'wasteBalT'), R('prints', 'printsT'), R('controls', 'controls'), R('audit', 'audit')],
   masters: [TB('Classes'), TB('Customers'), TB('Suppliers'), TB('Items'), TB('Departments'), TB('CostCenters'), TB('Warehouses'), TB('PaperTypes'), TB('Makers'), TB('Lists'), TB('Employees')],
@@ -10201,7 +10496,7 @@ var X3RE=/\p{Extended_Pictographic}/u;
 function x3Scan(rules){rules.forEach(function(r){document.querySelectorAll(r[0]).forEach(function(el){if(el.getAttribute('data-x3'))return;var t=el.textContent.trim();if(!t||el.children.length||!X3RE.test(t)||t.length>12)return;el.setAttribute('data-x3','1');el.innerHTML=X3(t,r[1]);});});}
 function x3Watch(rules){var pend=false,run=function(){pend=false;try{x3Scan(rules);}catch(e){}};var mo=new MutationObserver(function(){if(!pend){pend=true;(window.requestAnimationFrame||setTimeout)(run);}});mo.observe(document.documentElement,{childList:true,subtree:true});run();}
 
-var XEQ={alert:'⚠️',archive:'🗄️',bank:'🏦',bell:'🔔',book:'📒',box:'📦',clock:'⏰',coins:'💰',cutter:'✂️',dashboard:'📊',doc:'📄',finance:'💵',globe:'🌐',grid:'🗂️',home:'🏠',hr:'🧑‍💼',inbox:'📥',layers:'🔄',doccycle:'🔄',link:'🔗',lock:'🔒',maintenance:'🛠️',masters:'🗂️',palette:'🎨',pin:'📌',planning:'🗓️',pricing:'💲',printer:'🖨️',production:'🏭',purchasing:'🚚',receipt:'🧾',reel:'🧻',reports:'📈',sales:'🛒',scale:'⚖️',security:'🛡️',settings:'⚙️',stores:'🏬',table:'📋',transfer:'🔁',upload:'📤',user:'👤'};
+var XEQ={alert:'⚠️',archive:'🗄️',bank:'🏦',bell:'🔔',book:'📒',box:'📦',clock:'⏰',coins:'💰',cutter:'✂️',dashboard:'📊',doc:'📄',finance:'💵',globe:'🌐',grid:'🗂️',home:'🏠',hr:'🧑‍💼',inbox:'📥',layers:'🔄',doccycle:'🔄',link:'🔗',lock:'🔒',maintenance:'🛠️',transport:'🚚',masters:'🗂️',palette:'🎨',pin:'📌',planning:'🗓️',pricing:'💲',printer:'🖨️',production:'🏭',purchasing:'🚚',receipt:'🧾',reel:'🧻',reports:'📈',sales:'🛒',scale:'⚖️',security:'🛡️',settings:'⚙️',stores:'🏬',table:'📋',transfer:'🔁',upload:'📤',user:'👤'};
 var icon0_x3=icon;icon=function(k,sw){return icon0_x3(k,sw).replace('<svg ','<svg data-ic="'+k+'" ');};
 function x3Fac(){document.querySelectorAll('.tile .ti svg[data-ic], #side .mi svg[data-ic], #side .mh svg[data-ic], #side .mod svg[data-ic]').forEach(function(sv){var e=XEQ[sv.getAttribute('data-ic')];if(!e)return;var sp=document.createElement('span');sp.className='x3e';sp.textContent=e;sv.parentNode.replaceChild(sp,sv);});}
 (function(){var pend=false,mo=new MutationObserver(function(){if(!pend){pend=true;setTimeout(function(){pend=false;try{x3Fac();}catch(e){}},0);}});mo.observe(document.documentElement,{childList:true,subtree:true});})();
@@ -10402,7 +10697,10 @@ var LINE_DEF = {
   ups: { k: 'ups', t: 'num', w: 80, lbl: ['عدد في الفورمة', 'Ups per die'] },
   /* فحص الجودة */
   check: { k: 'check', w: 360, lbl: ['بند الفحص', 'Check'] }, ok: { k: 'ok', w: 130, opts: [['', '', ''], ['OK', '✔ مطابق', '✔ OK'], ['NG', '✖ غير مطابق', '✖ Not OK'], ['NA', 'لا ينطبق', 'N/A']], lbl: ['النتيجة', 'Result'] },
-  note: { k: 'note', w: 200, lbl: ['ملاحظات', 'Notes'] }
+  note: { k: 'note', w: 200, lbl: ['ملاحظات', 'Notes'] },
+  /* الحركة والنقل */
+  zone: { k: 'zone', sel: 'Zones', w: 130 }, route: { k: 'route', sel: 'ShiftRoutes', w: 150 }, shift: { k: 'shift', sel: 'Shifts', w: 110 },
+  ref: { k: 'ref', w: 110, lbl: ['إذن الصرف', 'Delivery note'] }
 };
 /* أعمدة تقرير المرحلة حسب المرحلة: خط المضلع (الطول المتري)، الطباعة والتشطيب (الوزن قبل)، التشطيب (عدد في الفورمة للتكسير) */
 function stgCols(cols, ph) {
@@ -10436,7 +10734,9 @@ function itemUnits(it) {
   var a = itemAltUnits(it); Object.keys(a).forEach(function (u) { add(u, a[u]); }); return out;
 }
 function unitFactor(it, u) { if (!it || !u || u === it.unit) return 1; if (u === it.purUnit && n(it.conv)) return n(it.conv); return n(itemAltUnits(it)[u]) || 0; }
-function lineLabel(c) { if (CUR_DT === 'FGR' && c === 'qty') return tt('الصافي (يدخل المخزن التام)', 'Net (to FG stock)'); if (CUR_RCV && CUR_DT === 'GRN' && c === 'qty') return tt('الوزن الفعلي (المخزن)', 'Actual weight (store)'); if (CUR_DT === 'ISS' && c === 'batch') return tt('الباتش', 'Batch'); var d = LINE_DEF[c] || {}; if (d.lbl) return S.lang === 'en' ? d.lbl[1] : d.lbl[0]; return t(d.l || c); }
+var TRANS_LBL = { TRIP: { party: ['العميل', 'Customer'], desc: ['العنوان', 'Address'], qty: ['عدد الكراتين', 'Cartons'], amount: ['نولون على العميل', 'Freight on customer'] },
+  STRN: { desc: ['الوصف', 'Description'], qty: ['عدد النقلات', 'Trips'], price: ['سعر النقلة', 'Trip price'], workers: ['عدد العمال', 'Workers'] } };
+function lineLabel(c) { var trl = (TRANS_LBL[CUR_DT] || {})[c]; if (trl) return S.lang === 'en' ? trl[1] : trl[0]; if (CUR_DT === 'FGR' && c === 'qty') return tt('الصافي (يدخل المخزن التام)', 'Net (to FG stock)'); if (CUR_RCV && CUR_DT === 'GRN' && c === 'qty') return tt('الوزن الفعلي (المخزن)', 'Actual weight (store)'); if (CUR_DT === 'ISS' && c === 'batch') return tt('الباتش', 'Batch'); var d = LINE_DEF[c] || {}; if (d.lbl) return S.lang === 'en' ? d.lbl[1] : d.lbl[0]; return t(d.l || c); }
 var BATCHES = null;
 function loadBatches(force) { if (BATCHES && !force) return Promise.resolve(BATCHES); return api('batch.list').then(function (b) { BATCHES = b; return b; }); }
 var REELS = null;
@@ -10473,6 +10773,10 @@ function extraFields(type) {
     WCHK: [['cartonWt', 'num', null, 'sampleCarton'], ['sheetWt', 'num', null, 'sampleSheet'], ['count', 'num'], ['linMeters', 'num']], MNT: [['asset', 'text', null, 'machine'], ['returnDate', 'date', null, 'dueDate']], BCLOSE: [['consumeRemain', 'bool']],
     STG: [['phase', 'sel', [['CORR', 'خط الإنتاج (بكر ← شيتات)', 'Corrugator'], ['PRINT', 'الطباعة', 'Printing'], ['FIN', 'التشطيب والتعبئة', 'Finishing']]], ['external', 'bool'], ['operator', 'text'], ['hours', 'num'], ['downHours', 'num'], ['workers', 'num'], ['kwh', 'num'], ['diesel', 'num'], ['linMeters', 'num'],
       ['starchKg', 'num'], ['wasteSheetsKg', 'num'], ['wasteRotaryKg', 'num'], ['wasteOtherKg', 'num']],
+    TRIP: [['vehicle', 'ref', 'Vehicles'], ['driver', 'text'], ['zone', 'ref', 'Zones'], ['plannedOut', 'dt'], ['plannedIn', 'dt'], ['freight', 'num'], ['whtPct', 'whtT', null, 'whtPctT'],
+      ['fuel', 'num'], ['toll', 'num'], ['tips', 'num'], ['otherExp', 'num'], ['cashBank', 'cb'], ['chargeCust', 'bool'],
+      ['actualOut', 'dt', null, null, 'exec'], ['actualIn', 'dt', null, null, 'exec'], ['odoStart', 'num', null, null, 'exec'], ['odoEnd', 'num', null, null, 'exec']],
+    STRN: [['vehicle', 'ref', 'Vehicles'], ['period', 'text'], ['whtPct', 'whtT', null, 'whtPctT']],
     QC: [['qcStage', 'sel', Object.keys(S.meta.qcChecks || {}).map(function (k) { var q = S.meta.qcChecks[k]; return [k, q.ar, q.en]; })], ['inspector', 'text'], ['producedQty', 'num'], ['wasteQty', 'num'],
       ['fluteType', 'text'], ['regaType', 'text'], ['closeType', 'sel', [['', '', ''], ['GLUE', 'لصق', 'Glue'], ['STITCH', 'دبوس', 'Stitch']]]] }[type] || [];
 }
@@ -10576,6 +10880,19 @@ ROUTES.store = function (c, wt) {
   }).catch(function () { $('#stDocs', c).innerHTML = ''; });
 };
 var REEL_DOCS = ['GRN', 'OPEN', 'ADJ', 'PRET', 'XFER', 'CBUY', 'RSALE', 'SUBOUT', 'COUT', 'CIN'];
+/* تنفيذ أمر النقل: وقت التحرك والوصول الفعلي والعداد والمصاريف الفعلية — بتتسجل على الأمر نفسه */
+function tripExecDialog(d, cb) {
+  var x = d.extra || {}, now = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().substring(0, 16);
+  function f(k, ty, v) { return '<div class="fld"><label>' + esc(t(k)) + '</label>' + (ty === 'cb' ? selHtml(optList('CashBanks'), v, 'data-ex="' + k + '"') : '<input class="in" data-ex="' + k + '" type="' + ty + '"' + (ty === 'number' ? ' step="any"' : '') + ' value="' + esc(v === undefined ? '' : v) + '">') + '</div>'; }
+  modal(tt('تنفيذ أمر النقل', 'Execute trip') + ' ' + (d.no || ''), '<div class="grid g2">' + f('actualOut', 'datetime-local', x.actualOut || x.plannedOut || now) + f('actualIn', 'datetime-local', x.actualIn || now) + f('odoStart', 'number', x.odoStart) + f('odoEnd', 'number', x.odoEnd) +
+    f('fuel', 'number', x.fuel) + f('toll', 'number', x.toll) + f('tips', 'number', x.tips) + f('otherExp', 'number', x.otherExp) + f('cashBank', 'cb', x.cashBank) + '</div>' +
+    '<div class="small muted">' + tt('المصاريف بتتصرف من الخزينة اللي تختارها. عربية خارجية من غير خزينة: المصاريف بتتضاف على حساب صاحبها.', 'Expenses are paid from the chosen cash box. External car with no cash box: added to the owner account.') + '</div>',
+    [{ t: t('cancel') }, { t: t('execute'), cls: 'p', fn: function (bg) {
+      var ex = {}; $$('[data-ex]', bg).forEach(function (el) { ex[el.dataset.ex] = el.value; });
+      if (!ex.actualOut || !ex.actualIn) { toast(tt('اكتب وقت التحرك والوصول الفعلي', 'Enter actual departure and arrival'), 'warn'); return false; }
+      cb(ex);
+    } }], { w: 620 });
+}
 function docEditor(c, R0) {
   var d = R0.doc, type = d.type, dt = S.meta.doctypes[type], ed = R0.editable, lines = (R0.lines || []).map(function (l) { var o = {}; for (var k in l) o[k] = l[k]; var e = l.extra || {}; for (var k2 in e) if (o[k2] === undefined || o[k2] === '') o[k2] = e[k2]; return o; });
   d.extra = d.extra || {};
@@ -10583,6 +10900,8 @@ function docEditor(c, R0) {
   CUR_DT = type;
   var cols = lineCols(type), H = hdrFields(type), X = extraFields(type);
   if (type === 'STG') cols = stgCols(cols, d.extra.phase);
+  /* أمر النقل: بيانات التنفيذ (التحرك والوصول الفعلي والعداد) بتظهر بعد التنفيذ — بتتسجل من زرار «تنفيذ» */
+  if (type === 'TRIP' && !d.extra.actualOut && !d.extra.actualIn) X = X.filter(function (x) { return x[4] !== 'exec'; });
   /* الإذن بيتظبط حسب المخزن: مخزن البكر بيظهر كود البكرة، ومخزن المستلزمات من غيره */
   var whT0 = (mapOf('Warehouses')[d.wh] || {}).type || (dt.stock === 'IN' ? dt.whTo : dt.whFrom);
   if (REEL_DOCS.indexOf(type) >= 0 && whT0 && ['RAW', 'CONS', 'WIP', 'EXT'].indexOf(whT0) < 0) cols = cols.filter(function (k) { return k !== 'reel' && k !== 'layer'; });
@@ -10645,6 +10964,8 @@ function docEditor(c, R0) {
     else if (x[1] === 'wht') { var wl = M('Lists').filter(function (o) { return o.list === 'WHT_TYPES' && o.active !== false; }).sort(function (a, b) { return n(a.sort) - n(b.sort); }), wo = [{ v: '', l: tt('بدون', 'None') }].concat(wl.map(function (o) { return { v: String(o.value), l: (S.lang === 'en' ? o.nameEn || o.nameAr : o.nameAr) }; })); if (v !== undefined && v !== '' && !wo.some(function (o) { return n(o.v) === n(v); })) wo.push({ v: String(v), l: v + '%' }); inp = selHtml(wo, v === undefined || v === '' ? '' : String(wl.filter(function (o) { return n(o.value) === n(v); }).map(function (o) { return o.value; })[0] || v), 'data-x="' + x[0] + '"' + dis, false); }
     /* أنواع العربيات والأماكن من الجداول، والتوقيتات بالساعة */
     else if (x[1] === 'ref') inp = selHtml([{ v: '', l: '—' }].concat(optList(x[2])), v, 'data-x="' + x[0] + '"' + dis);
+    /* ضريبة الخصم على النولون: 0 = بدون، وفاضي = حسب العربية أو الافتراضي (1%) */
+    else if (x[1] === 'whtT') { var wl2 = M('Lists').filter(function (o) { return o.list === 'WHT_TYPES' && o.active !== false; }).sort(function (a, b) { return n(a.sort) - n(b.sort); }), wo2 = [{ v: '', l: tt('حسب العربية / الافتراضي ', 'Per vehicle / default ') + (S.meta.settings.TRANS_WHT_PCT !== undefined ? S.meta.settings.TRANS_WHT_PCT : 1) + '%' }, { v: '0', l: tt('بدون', 'None') }].concat(wl2.map(function (o) { return { v: String(o.value), l: (S.lang === 'en' ? o.nameEn || o.nameAr : o.nameAr) }; })); if (v !== undefined && v !== '' && !wo2.some(function (o) { return o.v === String(v); })) wo2.push({ v: String(v), l: v + '%' }); inp = selHtml(wo2, v === undefined ? '' : String(v), 'data-x="' + x[0] + '"' + dis, false); }
     else if (x[1] === 'dt') inp = '<input type="datetime-local" class="in" data-x="' + x[0] + '" value="' + esc(v || '') + '"' + dis + '>';
     else if (x[1] === 'chq') inp = '<select class="in" data-x="' + x[0] + '" data-chq="1"' + dis + '><option value="' + esc(v || '') + '">' + esc(v || '') + '</option></select>';
     else if (x[1] === 'acc') inp = '<input class="in" data-x="' + x[0] + '" data-aca="1" value="' + esc(v || '') + '"' + dis + '>';
@@ -10657,6 +10978,16 @@ function docEditor(c, R0) {
   var CHG_SIDE = { SINV: 'SALE', RSALE: 'SALE', PINV: 'PUR', CBUY: 'PUR', SUBINV: 'PUR', MNTINV: 'PUR' }[type];
   if (CHG_SIDE) { d.extra.charges = Array.isArray(d.extra.charges) ? d.extra.charges : []; h += '<div class="card"><h3>' + t('charges') + '<span class="sp"></span>' + (ed ? '<button class="btn sm" id="addChg">+ ' + t('addLine') + '</button>' : '') + '</h3><div class="tbl-wrap"><table class="t edit" id="chgT"></table></div><div class="small muted" style="margin-top:6px">' + (CHG_SIDE === 'SALE' ? tt('الإيراد (زي نولون على العميل) بيتضاف على الفاتورة. المصروف علينا (نولون علينا، عمولة) بيتسجل على شركة النقل ومش بيغيّر فاتورة العميل.', 'Revenue charges are added to the invoice; our expenses go to the carrier and do not change the customer invoice.') : tt('النولون والتحميل والتخليص بيتضافوا على تكلفة الأصناف. لو الطرف فاضي أو نفس المورد بيدخلوا في الفاتورة، ولو شركة نقل تانية بيتسجلوا عليها.', 'Freight/loading/clearance are added to item cost. Empty payee = same supplier (inside the invoice); another payee = separate payable.')) + '</div></div>'; }
   if (type === 'WCHK' && d.batch) h += '<div class="card" id="wchkBox"></div>';
+  /* الحركة والنقل: ملخص النولون والضريبة والمستحق لصاحب العربية، وعربية المصنع: قيمة النقلة بسعر السوق */
+  if ((type === 'TRIP' || type === 'STRN') && d.id) {
+    var xv = d.extra || {}, own0 = xv.own === true || xv.own === 'true', vh0 = mapOf('Vehicles')[xv.vehicle] || {};
+    var kp = [[tt('العربية', 'Vehicle'), esc((vh0.plate || xv.vehicle || '') + (own0 ? ' — ' + tt('عربية المصنع', 'own car') : ' — ' + tt('خارجية', 'external')))]];
+    if (!own0) kp.push([tt('النولون', 'Freight'), money(xv.freight)], [tt('ضريبة الخصم', 'WHT') + ' ' + n(xv.whtPct) + '%', money(d.wht)], [tt('المستحق لصاحب العربية', 'Due to owner'), '<b>' + money(d.net) + '</b>']);
+    if (type === 'TRIP') kp.push([tt('المصاريف', 'Expenses'), money(xv.extras)], [tt('قيمة النقلة بسعر السوق', 'Market value'), money(xv.marketValue)], [tt('الوزن طن', 'Tons'), fmt(n(xv.tons), 3)]);
+    if (type === 'STRN') kp.push([tt('النقلات', 'Trips'), fmt(n(xv.trips))], [tt('قيمة النقلات', 'Trips value'), money(xv.marketValue)]);
+    if (n(xv.km)) kp.push([tt('الكيلومترات', 'Km'), fmt(n(xv.km), 1)]);
+    h += '<div class="card"><div class="grid g4">' + kp.map(function (x, i) { return '<div class="kpi k' + ((i % 4) + 1) + '"><div class="l">' + x[0] + '</div><div class="v" style="font-size:16px">' + x[1] + '</div></div>'; }).join('') + '</div></div>';
+  }
   if (d.id && !/^OFF-/.test(d.id)) h += '<div class="card" id="attBox"></div>';
   h += '<div class="grid g2"><div class="card"><h3>' + t('approvals') + '</h3><div class="timeline">' + ((R0.approvals || []).map(function (a) { return '<div><b>' + esc(t(a.action)) + '</b> — ' + esc(a.by) + ' <span class="muted">' + esc(a.at) + '</span>' + (a.note ? '<br><span class="red">' + esc(a.note) + '</span>' : '') + '</div>'; }).join('') || '<span class="muted small">—</span>') + '</div></div>';
   h += '<div class="card"><h3>' + t('gate') + '</h3>' + ((R0.gate || []).length ? table([{ l: t('date'), k: 'date' }, { l: t('dir'), k: 'dir', f: function (g) { return t(g.dir); } }, { l: t('vehicle'), k: 'vehicle' }, { l: t('driver'), k: 'driver' }, { l: t('qty'), k: 'qty', n: 1 }, { l: 'guard', k: 'guard' }], R0.gate) : (dt.needGate ? '<span class="pill warn">' + t('pendingGate') + '</span>' : '<span class="muted small">—</span>')) + '</div></div>';
@@ -10670,6 +11001,9 @@ function docEditor(c, R0) {
     if (dt.party && dt.party !== 'ANY') d.partyType = dt.party; else if (dt.party === 'ANY') d.partyType = pt;
   }
   var ptSel = $('[data-h="partyType"]', c); if (ptSel) ptSel.onchange = function () { pt = ptSel.value; };
+  /* أمر النقل / نقل الورديات: اختيار العربية بيملا السائق */
+  var vhSel = $('[data-x="vehicle"]', c), drIn = $('[data-x="driver"]', c);
+  if (vhSel && drIn && ed) vhSel.addEventListener('change', function () { var vh = mapOf('Vehicles')[vhSel.value] || {}; drIn.value = vh.driver || (vh.driverEmp ? nameOf('Employees', vh.driverEmp) : ''); });
   var pIn = $('[data-acp]', c); if (pIn && ed) { attachAC(pIn, partyOpts, function () {}); pIn.addEventListener('change', function () { var cr0 = pt !== 'SUPP' && pt !== 'EMP' ? mapOf('Customers')[pIn.value] : null; $('#partyNm').innerHTML = '<b>' + esc(partyName(pt, pIn.value)) + '</b>' + (cr0 && cr0.salesCode ? ' <span class="muted">— ' + tt('كود العميل ', 'customer code ') + esc(cr0.salesCode) + '</span>' : ''); if (type === 'SO') { var cu = mapOf('Customers')[pIn.value] || {}; var en0 = $('[data-x="engineer"]', c), cd0 = $('[data-x="creditDays"]', c); if (en0 && !en0.value) en0.value = cu.salesRep || ''; if (cd0 && !cd0.value) cd0.value = cu.creditDays || ''; var pt0 = $('[data-h="payTerms"]', c); if (pt0 && !pt0.value && cu.payTerms) pt0.value = cu.payTerms; } }); }
   /* صرف البكر: الباتش في الرأس بس — لما يتختار، الطبقات والمخطط كجم والجرام والمقاس بيتملوا من أمر الشغل */
   var PLANREQ = null, PLANREQS = {}, HDR_B = d.batch || '';
@@ -11034,6 +11368,24 @@ function docEditor(c, R0) {
   if ($('#addChg', c)) $('#addChg', c).onclick = function () { d.extra.charges.push({ type: '', desc: '', amount: '' }); drawCharges(); };
   drawCharges();
   if ($('#addLn', c)) $('#addLn', c).onclick = function () { var bIn2 = $('[data-h="batch"]', c); lines.push({ qty: '', batch: bIn2 ? bIn2.value : '' }); drawLines(); };
+  /* أمر النقل: استدعاء أذون صرف المنتج التام اللي لسه ما اتحملتش على عربية — العميل والعنوان والكمية والوزن بيتملوا لوحدهم */
+  if (type === 'TRIP' && ed && $('#addLn', c)) {
+    var dnB = document.createElement('button'); dnB.className = 'btn sm'; dnB.textContent = '＋ ' + tt('أذون صرف المنتج التام', 'Delivery notes');
+    $('#addLn', c).parentNode.insertBefore(dnB, $('#addLn', c));
+    dnB.onclick = function () {
+      api('trans.dnPick', { id: d.id || '' }).then(function (L0) {
+        if (!L0.length) { toast(tt('مفيش أذون صرف منفذة لسه ما اتحملتش على أمر نقل', 'No delivery notes waiting for a trip'), 'warn'); return; }
+        var have = lines.map(function (l) { return l.ref; });
+        modal(tt('أذون صرف المنتج التام', 'Delivery notes'), '<div class="tbl-wrap"><table class="t"><thead><tr><th></th><th>' + t('no') + '</th><th>' + t('date') + '</th><th>' + t('customer') + '</th><th>' + tt('العنوان', 'Address') + '</th><th class="n">' + t('qty') + '</th><th class="n">' + tt('الوزن كجم', 'Weight kg') + '</th></tr></thead><tbody>' +
+          L0.map(function (x, i) { var on = have.indexOf(x.no) >= 0; return '<tr><td><input type="checkbox" data-dn="' + i + '"' + (on ? ' checked disabled' : '') + '></td><td><b>' + esc(x.no) + '</b></td><td>' + esc(x.date) + '</td><td>' + esc(x.party + ' — ' + x.partyName) + '</td><td class="small">' + esc(x.address) + '</td><td class="n">' + fmt(x.qty) + '</td><td class="n">' + fmt(x.weight, 1) + '</td></tr>'; }).join('') + '</tbody></table></div>',
+          [{ t: t('cancel') }, { t: tt('إضافة', 'Add'), cls: 'p', fn: function (bg) {
+            lines = lines.filter(function (l) { return l.party || l.ref || l.desc || n(l.weight); });
+            $$('[data-dn]', bg).forEach(function (el) { if (!el.checked || el.disabled) return; var x = L0[+el.dataset.dn]; lines.push({ ref: x.no, party: x.party, partyType: 'CUST', desc: x.address, qty: x.qty, weight: x.weight, batch: x.batch, zone: (($('[data-x="zone"]', c) || {}).value || '') }); });
+            drawLines(); calc();
+          } }], { w: 900 });
+      }).catch(fail);
+    };
+  }
   /* صرف البكر لأوردرات ربط: باتش تاني في نفس الإذن ← طبقاته والمخطط بتاعها بتتضاف كسطور جديدة */
   if (type === 'ISS' && ed && $('#addLn', c)) {
     var lb = document.createElement('button'); lb.className = 'btn sm'; lb.id = 'addBt'; lb.textContent = '＋ ' + tt('باتش مربوط', 'Linked batch'); lb.title = tt('صرف بكر لأكتر من باتش (أوردرات ربط) في نفس الإذن', 'Issue reels for more than one batch in the same note');
@@ -11182,7 +11534,9 @@ function docEditor(c, R0) {
           '<p class="small muted">' + tt('الحد المسموح ', 'Limit ') + m[4] + '% (STG_MAX_WASTE_PCT). ' + tt('لو في باقي على البكر رجعه المخزن بإذن مرتجع (بالوزن من الميزان) وبعدين اعتمد. لو الهالك ده فعلاً حصل، أكّد واعتمد.', 'If reels have paper left, return it first (weighed). If the waste is real, confirm.') + '</p>',
           [{ t: t('cancel') }, { t: '↩ ' + tt('اعمل مرتجع للباقي', 'Return the rest'), cls: 'p', fn: function () { go('new/RET' + (bt ? '?batch=' + encodeURIComponent(bt) : '')); } }, { t: tt('الهالك فعلي — اعتمد', 'Waste is real — approve'), cls: 'bad', fn: function () { run(note, { confirmWaste: true }); } }], { w: 560 });
       }); }
-      if (a === 'reject' || a === 'cancel' || a === 'return') ask(t(a), t('reason'), run); else confirmBox(t(a) + ' — ' + docName(type) + ' ' + (d.no || ''), function () { run(''); });
+      if (a === 'reject' || a === 'cancel' || a === 'return') ask(t(a), t('reason'), run);
+      else if (a === 'execute' && type === 'TRIP') tripExecDialog(d, function (ex) { run('', { exec: ex }); });
+      else confirmBox(t(a) + ' — ' + docName(type) + ' ' + (d.no || ''), function () { run(''); });
     });
   });
   /* مراحل المستند تحت الإذن جنب بعض (زي كل الأذون): 1 التسجيل ثم كل مرحلة في الدورة — تحت كل مرحلة مين نفذها وإمتى،
@@ -12922,7 +13276,50 @@ ROUTES.taxinv = function (c) {
   $('#txX').onclick = function () { csv(colsFor(), cur, 'tax-' + kind + '-' + view); };
   load();
 };
-var DC_MODS = ['sales', 'purchasing', 'planning', 'stores', 'production', 'finance', 'hr', 'maintenance', 'security'];
+/* ---------- تقارير الحركة والنقل: نتيجة كل سيارة، حساب أصحاب العربيات، النولون لكل عميل ومنطقة، نقل الورديات، النقلات المتأخرة ---------- */
+ROUTES.transrep = function (c) {
+  var en = S.lang === 'en'; setTitle(en ? 'Transport reports' : 'تقارير الحركة والنقل');
+  var y = today().substring(0, 4), kind = LS.get('trK', 'vehicles'), R = null, cur = [];
+  var KINDS = [['vehicles', 'نتيجة السيارات', 'Vehicle result'], ['owners', 'حساب أصحاب العربيات', 'Car owners'], ['customers', 'النولون لكل عميل ومنطقة', 'Freight by customer'], ['shifts', 'نقل الورديات', 'Shift transport'], ['late', 'النقلات المتأخرة', 'Late trips']];
+  c.innerHTML = '<div class="card"><div class="toolbar" style="flex-wrap:wrap;gap:6px"><div class="seg">' + KINDS.map(function (k) { return '<button class="btn sm" data-trk="' + k[0] + '">' + (en ? k[2] : k[1]) + '</button>'; }).join('') + '</div>' +
+    '<label>' + t('from') + ' <input type="date" class="in" id="trF" value="' + y + '-01-01" style="max-width:150px"></label><label>' + t('to') + ' <input type="date" class="in" id="trT" value="' + today() + '" style="max-width:150px"></label>' +
+    '<span class="sp"></span><button class="btn sm" id="trR">⟳</button><button class="btn sm" id="trX">' + t('export') + '</button></div><div id="trHint" class="small muted" style="margin:6px 0"></div><div id="trB"><div class="empty">' + t('loading') + '</div></div></div>';
+  function m0(v) { return '<span' + (n(v) < 0 ? ' class="red"' : '') + '>' + money(v) + '</span>'; }
+  function M_(l, k) { return { l: l, k: k, n: 1, f: function (x) { return m0(x[k]); } }; }
+  function N_(l, k, d) { return { l: l, k: k, n: 1, f: function (x) { return fmt(n(x[k]), d || 0); } }; }
+  var HINT = {
+    vehicles: tt('عربية المصنع: التكلفة = المصاريف الفعلية على مركز تكلفتها (سولار، صيانة، مرتب السواق …) + مصاريف النقلات اللي لسه ما اترحلتش، والفرق = قيمة نقلاتها بسعر السوق − التكلفة (موجب = بتوفّر). العربية الخارجية: التكلفة = النولون + المصاريف.', 'Own car: cost = actual expenses on its cost center + unposted trip expenses; difference = market value − cost (positive = saving). External: freight + expenses.'),
+    owners: tt('المستحق من أوامر النقل ونقل الورديات بعد ضريبة الخصم، والمدفوع من سندات الصرف، والرصيد = الرصيد الدفتري لحساب المورد لحد آخر الفترة.', 'Due from trips and shift transport after WHT, paid from payment vouchers, balance = supplier ledger balance.'),
+    customers: tt('نصيب العميل من تكلفة النقلة بالوزن، والنولون اللي اتحمل على العميل.', 'Customer share of trip cost by weight, and freight charged to the customer.'),
+    shifts: tt('تكلفة كل خط في الفترة، وعلى كل عامل وكل نقلة.', 'Cost per route, per worker and per trip.'),
+    late: tt('أوامر النقل اللي وصلت بعد ميعاد الوصول المخطط، أو ميعادها فات ولسه ما اتنفذتش.', 'Trips that arrived after the planned time, or are overdue and not executed.')
+  };
+  function colsFor() {
+    var kd = function (x) { return x.kind === 'OWN' ? '<span class="pill ok">' + tt('مصنع', 'Own') + '</span>' : '<span class="pill">' + tt('خارجية', 'External') + '</span>'; };
+    if (kind === 'vehicles') return [{ l: tt('العربية', 'Vehicle'), k: 'plate', f: function (x) { return '<b>' + esc(x.vehicle + ' — ' + x.plate) + '</b> ' + kd(x); } }, N_(tt('نقلات توزيع', 'Trips'), 'trips'), N_(tt('نقلات ورديات', 'Shift trips'), 'staffTrips'), N_(tt('طن', 'Tons'), 'tons', 3), N_(tt('كم', 'Km'), 'km', 1),
+      M_(tt('النولون', 'Freight'), 'freight'), M_(tt('المصاريف', 'Expenses'), 'extras'), M_(tt('التكلفة', 'Cost'), 'cost'), M_(tt('بسعر السوق', 'Market value'), 'marketValue'), M_(tt('الفرق', 'Difference'), 'diff'), M_(tt('للنقلة', 'Per trip'), 'perTrip'), M_(tt('للطن', 'Per ton'), 'perTon')];
+    if (kind === 'owners') return [{ l: tt('صاحب العربية', 'Owner'), k: 'name', f: function (x) { return esc(x.party + ' — ' + x.name); } }, N_(tt('النقلات', 'Trips'), 'trips'), M_(tt('النولون', 'Freight'), 'freight'), M_(tt('ضريبة الخصم', 'WHT'), 'wht'), M_(tt('المستحق (مرحّل)', 'Due (posted)'), 'due'), M_(tt('لسه ما اترحلش', 'Not posted'), 'unposted'), M_(tt('المدفوع', 'Paid'), 'paid'), M_(tt('الرصيد', 'Balance'), 'balance')];
+    if (kind === 'customers') return [{ l: t('customer'), k: 'name', f: function (x) { return esc(x.party + ' — ' + x.name); } }, { l: tt('المنطقة', 'Zone'), k: 'zoneName' }, N_(tt('النقلات', 'Trips'), 'trips'), N_(t('qty'), 'qty'), N_(tt('الوزن كجم', 'Weight kg'), 'weight', 1), M_(tt('نولون على العميل', 'Freight on customer'), 'custFreight'), M_(tt('نصيبه من التكلفة', 'Cost share'), 'cost'), M_(tt('الفرق', 'Difference'), 'net')];
+    if (kind === 'shifts') return [{ l: tt('خط السير', 'Route'), k: 'name', f: function (x) { return esc(x.route + ' — ' + x.name); } }, { l: tt('العربية', 'Vehicle'), k: 'vehicle' }, N_(tt('النقلات', 'Trips'), 'trips'), N_(tt('العمال', 'Workers'), 'workers'), M_(tt('التكلفة', 'Cost'), 'amount'), M_(tt('للعامل', 'Per worker'), 'perWorker'), M_(tt('للنقلة', 'Per trip'), 'perTrip')];
+    return [{ l: t('no'), k: 'no', f: function (x) { return '<b>' + esc(x.no) + '</b>'; } }, { l: t('date'), k: 'date' }, { l: tt('العربية', 'Vehicle'), k: 'plate', f: function (x) { return esc(x.vehicle + ' — ' + x.plate); } }, { l: t('driver'), k: 'driver' },
+      { l: tt('الوصول المخطط', 'Planned arrival'), k: 'plannedIn', f: function (x) { return esc(String(x.plannedIn).replace('T', ' ')); } }, { l: tt('الوصول الفعلي', 'Actual arrival'), k: 'actualIn', f: function (x) { return x.open ? '<span class="pill bad">' + tt('لسه ما وصلش', 'Not arrived') + '</span>' : esc(String(x.actualIn).replace('T', ' ')); } },
+      { l: tt('التأخير (دقيقة)', 'Late (min)'), k: 'lateMin', n: 1 }, { l: t('status'), k: 'status', f: function (x) { return esc(statusName(x.status)); } }];
+  }
+  function draw() {
+    $$('[data-trk]', c).forEach(function (b) { b.className = 'btn sm' + (b.dataset.trk === kind ? ' p' : ''); });
+    $('#trHint').textContent = HINT[kind] || '';
+    if (!R) return; cur = R.rows || [];
+    var foot = {}; colsFor().forEach(function (col) { if (col.n && ['perTrip', 'perTon', 'perWorker', 'lateMin'].indexOf(col.k) < 0) foot[col.k] = col.f ? col.f(cur.reduce(function (o, x) { o[col.k] = n(o[col.k]) + n(x[col.k]); return o; }, {})) : ''; });
+    $('#trB').innerHTML = cur.length ? table(colsFor(), cur, { click: kind === 'late', foot: foot }) : '<div class="empty">' + t('noData') + '</div>';
+    if (kind === 'late') bindRows($('#trB'), cur, function (x) { go('doc/' + x.id); });
+  }
+  function load() { $('#trB').innerHTML = '<div class="empty">' + t('loading') + '</div>'; R = null; draw(); api('trans.report', { kind: kind, from: $('#trF').value, to: $('#trT').value }).then(function (r) { R = r; draw(); }).catch(fail); }
+  $$('[data-trk]', c).forEach(function (b) { b.onclick = function () { kind = b.dataset.trk; LS.set('trK', kind); load(); }; });
+  $('#trF').onchange = load; $('#trT').onchange = load; $('#trR').onclick = load;
+  $('#trX').onclick = function () { csv(colsFor(), cur, 'transport-' + kind); };
+  load();
+};
+var DC_MODS = ['sales', 'purchasing', 'planning', 'stores', 'production', 'finance', 'hr', 'maintenance', 'security', 'transport'];
 /* fixMod: لما الشاشة تتفتح كتبويب جوه الإدارة (أو doccycle/sales) بتبقى متفلترة على الإدارة دي بس */
 ROUTES.doccycle = function (c, fixMod, embedded) {
   var en = S.lang === 'en'; if (DC_MODS.indexOf(fixMod) < 0) fixMod = '';
@@ -14653,7 +15050,7 @@ ROUTES.screenperms = function (c) {
 
 /* ---------- صلاحيات المستخدمين: تنفيذ / اعتماد / اطلاع لكل قسم (مستقلة عن قسم المستخدم) ---------- */
 var PERM_AREA_AR = { sales: ['المبيعات', 'Sales'], purchasing: ['المشتريات', 'Purchasing'], planning: ['التخطيط', 'Planning'], stores: ['المخازن', 'Stores'], production: ['الإنتاج', 'Production'], quality: ['الجودة', 'Quality'],
-  maintenance: ['الصيانة', 'Maintenance'], finance: ['الحسابات والخزينة', 'Finance'], hr: ['شئون العاملين', 'HR'], security: ['الأمن', 'Security'], masters: ['البيانات الأساسية', 'Master data'], reports: ['التقارير', 'Reports'] };
+  maintenance: ['الصيانة', 'Maintenance'], finance: ['الحسابات والخزينة', 'Finance'], hr: ['شئون العاملين', 'HR'], security: ['الأمن', 'Security'], transport: ['الحركة والنقل', 'Transport'], masters: ['البيانات الأساسية', 'Master data'], reports: ['التقارير', 'Reports'] };
 ROUTES.userperms = function (c) {
   setTitle(t('userPermsT'));
   var P = S.meta.perm || {}, AR = P.areas || [];
@@ -14698,7 +15095,7 @@ ROUTES.stageowners = function (c) {
     function defRoles(ty, st) { var dt = S.meta.doctypes[ty], r = st.role === '@creator' ? dt.creator : st.role === '@approver' ? dt.approver : st.role === '@mgr' ? (dt.mgr || (dt.mod === 'production' ? 'prodMgr' : 'storeMgr')) : st.role; return String(r || '').split(',').map(function (k) { k = k.trim(); return L(S.meta.roles[k] || { ar: k }); }).join(' / '); }
     function cell(ty, act, defTxt) { var o = (OW[ty] || {})[act] || {}, sel = (o.u || []).map(function (u) { var x = US.filter(function (y) { return y.username === u; })[0]; return '👤 ' + esc(x ? (x.name || u) : u); }).concat((o.r || []).map(function (k) { return '👥 ' + esc(L(S.meta.roles[k] || { ar: k })); }));
       return '<td><button class="btn sm' + (sel.length ? ' p' : '') + '" data-so="' + ty + '|' + act + '" style="text-align:start;white-space:normal;min-width:150px">' + (sel.length ? sel.join('<br>') : '<span class="muted small">' + (en ? 'default: ' : 'الافتراضي: ') + esc(defTxt) + '</span>') + '</button></td>'; }
-    var MODS = ['sales', 'purchasing', 'planning', 'stores', 'production', 'security', 'finance', 'hr', 'maintenance'], cur = LS.get('soMod', 'sales');
+    var MODS = ['sales', 'purchasing', 'planning', 'stores', 'production', 'security', 'finance', 'hr', 'maintenance', 'transport'], cur = LS.get('soMod', 'sales');
     function draw() {
       var types = Object.keys(S.meta.doctypes).filter(function (t) { return S.meta.doctypes[t].mod === cur && !S.meta.doctypes[t].hidden; });
       var h = '<div class="small muted" style="margin-bottom:8px">' + (en ? 'For each document type and stage, choose who is responsible (users and/or jobs). Only they (and the admin) can do that stage. Empty = default by jobs and permissions.' : 'لكل نوع مستند ولكل مرحلة اختار المسئول (يوزرات و/أو وظايف). هما بس (والأدمن) اللي يقدروا يعملوا المرحلة دي، وزرارها هيظهر لهم في كروت المراحل تحت الإذن. لو فاضية: الافتراضي بالوظايف والصلاحيات.') + '</div>';
