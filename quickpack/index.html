@@ -4846,6 +4846,9 @@ function route_(user, a, p) {
     case 'stock.importPreview': return STOCKIMP.analyze(user, p);
     case 'stock.importCommit': return STOCKIMP.commit(user, p);
     case 'stock.importTemplate': return STOCKIMP.template(p.kind);
+    /* إدخال أوامر التوريد القديمة + خطة كل أمر من استمارة التخطيط (مرة واحدة) */
+    case 'so.importPreview': return SOIMP.preview(user, p);
+    case 'so.importCommit': return SOIMP.commit(user, p);
     case 'stock.imports': {
       var byNo = {}; DB.all('Docs').forEach(function (d) { byNo[d.no] = d; });
       return DB.all('Imports').map(strip_).reverse().slice(0, U.n(p.limit) || 20).map(function (im) {
@@ -8289,8 +8292,14 @@ var HRX = {
     };
     // للمعاينة: نحسب على نسخة من الموجود من غير ما نكتب
     var known = {}; this.PACK_ORDER.forEach(function (t) { known[t] = {}; DB.all(t).forEach(function (r) { known[t][String(r[TABLES[t].key])] = 1; }); });
-    var emps = DB.all('Employees'), byNid = {}, byName = {}, maxCode = 0;
-    emps.forEach(function (e) { if (e.nid) byNid[String(e.nid).trim()] = e; byName[self.norm(e.name)] = e; var n = parseInt(String(e.code), 10); if (/^\d+$/.test(String(e.code)) && n > maxCode) maxCode = n; });
+    var emps = DB.all('Employees'), byNid = {}, byName = {}, byKey = {}, maxCode = 0;
+    var nk = function (x) { return self.norm(String(x || '').replace(/^\s*ا?\.\s*/, '').replace(/^أ\./, '')).replace(/عبد ال/g, 'عبدال').replace(/\s+/g, ''); };
+    emps.forEach(function (e) { if (e.nid) byNid[String(e.nid).trim()] = e; byName[self.norm(e.name)] = e; byKey[nk(e.name)] = e; var n = parseInt(String(e.code), 10); if (/^\d+$/.test(String(e.code)) && n > maxCode) maxCode = n; });
+    var findEmp = function (code, nid, name) {
+      var c = code ? DB.get('Employees', code) : null;
+      if (c && name && nk(c.name) !== nk(name) && self.norm(c.name) !== self.norm(name)) c = null; // نفس الكود لموظف تاني
+      return c || (nid && byNid[nid]) || (name && (byName[self.norm(name)] || byKey[nk(name)])) || null;
+    };
     this.PACK_ORDER.forEach(function (t) {
       var rows = (T[t] || []).map(function (r) { return clean(t, r); }), st = { added: 0, updated: 0, skipped: 0 }, kf = TABLES[t].key;
       rows.forEach(function (r) {
@@ -8298,8 +8307,10 @@ var HRX = {
         var ex = null;
         if (t === 'Employees') {
           if (!r.name) { st.skipped++; return; }
-          ex = (r.code && DB.get('Employees', r.code)) || (r.nid && byNid[r.nid]) || byName[self.norm(r.name)] || null;
-          if (!ex && !r.code) { maxCode++; r.code = String(maxCode); }
+          ex = findEmp(r.code, r.nid, r.name);
+          if (!ex && r.code && DB.get('Employees', r.code)) { out.warnings.push(r.name + ': الكود ' + r.code + ' مستخدم لموظف تاني، اتدّاله كود جديد'); r.code = ''; }
+          if (!ex && r.code && known.Employees[r.code]) r.code = '';
+          if (!ex && !r.code) { maxCode++; while (known.Employees[String(maxCode)]) maxCode++; r.code = String(maxCode); }
           if (ex) r.code = ex.code;
           if (r.dept && !known.Departments[r.dept]) out.warnings.push(r.name + ': الإدارة ' + r.dept + ' مش موجودة');
           if (r.position && !known.Positions[r.position]) out.warnings.push(r.name + ': الوظيفة ' + r.position + ' مش موجودة في الهيكل');
@@ -8313,7 +8324,7 @@ var HRX = {
         if (ex) { st.updated++; if (!preview) { var pt = {}; for (var k in r) if (k !== kf) pt[k] = r[k]; DB.update(t, ex[kf], pt); } }
         else {
           st.added++; known[t][String(r[kf])] = 1;
-          if (t === 'Employees') { r.status = r.status || 'ACTIVE'; r.contract = r.contract || 'PERM'; if (r.nid) byNid[r.nid] = r; byName[self.norm(r.name)] = r; }
+          if (t === 'Employees') { r.status = r.status || 'ACTIVE'; r.contract = r.contract || 'PERM'; if (r.nid) byNid[r.nid] = r; byName[self.norm(r.name)] = r; byKey[nk(r.name)] = r; }
           if (t === 'Positions' && r.active === undefined) r.active = true;
           if (t === 'EvalItems' && r.active === undefined) r.active = true;
           if (!preview) DB.insert(t, r);
@@ -8324,6 +8335,29 @@ var HRX = {
     // مجموع أوزان الأهداف لكل إدارة لازم يبقى 100
     var ow = {}; (T.EvalItems || []).forEach(function (x) { if (x.kind === 'OBJ' && !x.position) { var k = (x.dept || '*') + '|' + (x.level || ''); ow[k] = (ow[k] || 0) + U.n(x.weight); } });
     Object.keys(ow).forEach(function (k) { if (Math.abs(ow[k] - 100) > 0.01) out.warnings.push('أوزان الأهداف ' + k + ' = ' + ow[k] + '% مش 100%'); });
+    // الحضور من كشف شهري (مرة واحدة): {date, emp أو empName, status P/A/L, leaveType, note}
+    if ((T.Attendance || []).length) {
+      var st = { added: 0, updated: 0, skipped: 0 }, miss = {}, lt = DB.map('LeaveTypes'), acts = [], keys = {};
+      var att = [], have = {}; DB.all('Attendance').forEach(function (a) { have[a.emp + '|' + a.date] = 1; });
+      T.Attendance.forEach(function (r) {
+        var date = String(r.date || '').substring(0, 10), stt = String(r.status || '').trim().toUpperCase();
+        var e = findEmp(String(r.emp || '').trim(), '', String(r.empName || '').trim());
+        if (!e) { var nm = String(r.empName || r.emp || '?').trim(); if (!miss[nm]) { miss[nm] = 1; out.warnings.push(nm + ': مش لاقيه في الموظفين، حضوره متساب'); } st.skipped++; return; }
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || ['P', 'A', 'L'].indexOf(stt) < 0) { st.skipped++; return; }
+        var k = e.code + '|' + date; if (keys[k]) { st.skipped++; return; } keys[k] = 1;
+        if (have[k]) st.updated++; else st.added++;
+        var sh = e.shift || 'A', hrs = stt === 'P' ? (U.n((DB.get('Shifts', sh) || {}).hours) || 8) : 0;
+        att.push({ id: U.uid(), date: date, emp: e.code, shift: sh, timeIn: '', timeOut: '', hours: hrs, ot: 0, status: stt, note: String(r.note || '') });
+        var t = String(r.leaveType || '').trim().toUpperCase();
+        if (t && lt[t]) acts.push({ id: U.uid(), date: date, emp: e.code, action: 'LEAVE', details: JSON.stringify({ type: t, days: 1, src: 'att-import' }), amount: '', fromDate: date, toDate: date, status: 'APPROVED', by: user.username, approvedBy: user.username });
+      });
+      if (!preview && att.length) {
+        DB.removeWhere('Attendance', function (a) { return keys[a.emp + '|' + a.date]; });
+        DB.removeWhere('HRActions', function (a) { return a.action === 'LEAVE' && keys[a.emp + '|' + a.date] && String(a.details || '').indexOf('att-import') >= 0; });
+        DB.insert('Attendance', att); if (acts.length) DB.insert('HRActions', acts);
+      }
+      st.leaves = acts.length; out.tables.Attendance = st;
+    }
     if (!preview) audit_(user.username, 'HR_PACK_LOAD', 'Employees', '', out.tables);
     return out;
   },
@@ -9195,6 +9229,151 @@ var TRANS = {
       var mins = Math.round((new Date(ref) - new Date(pl)) / 60000);
       return { id: d.id, no: d.no, date: String(d.date).substring(0, 10), vehicle: ex.vehicle || '', plate: (V[ex.vehicle] || {}).plate || '', driver: ex.driver || '', plannedIn: pl, actualIn: ac, lateMin: isNaN(mins) ? '' : mins, status: d.status, open: !ac };
     }).filter(Boolean) };
+  }
+};
+
+/**
+ * 31_SoImport — إدخال أوامر التوريد القديمة (من ملف المبيعات) مع خطة كل أمر من استمارة التخطيط
+ *  مرة واحدة لفترة التشغيل التجريبي (20–24 ديسمبر): الأمر بيدخل معتمد برقمه وتاريخه الأصلي ← الباتش والخطة بيتعملوا زي الاعتماد العادي
+ *  والخطة بتتملى من الاستمارة (الخامات والجرامات وعرض البكرة والشرائح والضربات). الأمر اللي رقمه موجود بيتساب زي ما هو.
+ *  للأدمن بس، ومعاينة قبل الحفظ.
+ */
+var SOIMP = {
+  ROLES: 'admin',
+  LAYERS: ['Face', 'Fl1', 'Med', 'Fl2', 'Back'],
+  /** أسماء ورق مكتوبة في الاستمارات بشكل مختلف عن دليل أنواع الورق */
+  ALIAS: { 'ابيض غير معالج': 'وايت توب غير معالج', 'تست معالج مميز سيليو': 'تست معالج سيليو' },
+  norm: function (s) { return String(s || '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[\u064B-\u0652\u0640]/g, '').replace(/\s+/g, ' ').trim(); },
+
+  paperMap_: function () {
+    var m = {}, self = this;
+    DB.all('PaperTypes').forEach(function (p) { [p.nameAr, p.short].forEach(function (x) { var k = self.norm(x); if (k && !m[k]) m[k] = p.code; }); });
+    return m;
+  },
+  /** اسم الورق ← كود نوع الورق: مطابق / بديل معروف / جديد (هيتضاف) */
+  paper_: function (name, map) {
+    var k = this.norm(name); if (!k) return { code: '', how: '' };
+    if (map[k]) return { code: map[k], how: 'ok' };
+    var al = this.ALIAS[name] || this.ALIAS[k]; if (al && map[this.norm(al)]) return { code: map[this.norm(al)], how: 'alias', to: al };
+    return { code: '', how: 'new' };
+  },
+  soNum_: function (no) { var m = String(no || '').match(/(\d+)\s*$/); return m ? Number(m[1]) : 0; },
+  soExists_: function (no) { return DB.all('Docs', function (d) { return d.type === 'SO' && String(d.no) === String(no); })[0] || null; },
+  custItem_: function (o) {   // صنف العميل الموجود بنفس المقاسات والتضليع (علشان مايتعملش صنف جديد لكل أمر)
+    var L = U.n(o.L), W = U.n(o.W), H = U.n(o.H), fl = String(o.flute || '');
+    if (!L || !W) return '';
+    var it = DB.all('Items', function (x) { return x.type === 'FG' && !x.batch && String(x.customer) === String(o.cust) && Math.abs(U.n(x.L) - L) < 0.05 && Math.abs(U.n(x.W) - W) < 0.05 && Math.abs(U.n(x.H) - H) < 0.05 && (!x.flute || String(x.flute) === fl); })[0];
+    return it ? it.code : '';
+  },
+
+  /** الخطة من الاستمارة ← حقول جدول الخطط */
+  planOf_: function (o, map, newPapers) {
+    var pl = o.plan; if (!pl) return null;
+    var p = { style: pl.style || (U.n(pl.H) ? 'S1' : 'S5'), L: U.n(pl.L), W: U.n(pl.W), H: U.n(pl.H), tongue: pl.tongue === '' || pl.tongue === undefined ? U.num('DEF_TONGUE', 3) : U.n(pl.tongue),
+      flute: pl.flute || o.flute, extraAuto: true, rega: pl.rega || o.rega || '', bundle: U.n(pl.bundle) || '', finishing: pl.finishing || o.finishing || '', qty: U.n(o.qty) };
+    var linked = pl.linked === true || pl.linked === 'true' || pl.linked === 1 || pl.linked === '1';
+    if (!linked) { p.strips = U.n(pl.strips) || ''; p.hits = U.n(pl.hits) || ''; p.rollWidth = U.n(pl.roll) || ''; if (U.n(pl.trim) < U.num('MIN_TRIM', 2)) p.noTrim = true; }
+    var pmsg = [];
+    this.LAYERS.forEach(function (x) {
+      var ly = (pl.layers || {})[x]; if (!ly || !U.n(ly[2])) return;
+      var r = SOIMP.paper_(ly[0], map);
+      if (r.how === 'new') { newPapers[ly[0]] = newPapers[ly[0]] || (x.indexOf('Fl') === 0 ? 'FLUTE' : 'LINER'); pmsg.push(ly[0] + ' (نوع ورق جديد)'); }
+      if (r.how === 'alias') pmsg.push(ly[0] + ' = ' + r.to);
+      p['p' + x] = r.code || ('NEW:' + ly[0]); p['g' + x] = U.n(ly[2]);
+      if (!linked && U.n(ly[1]) && U.n(ly[1]) !== U.n(pl.roll)) p['rw' + x] = U.n(ly[1]);
+    });
+    var note = 'من استمارة التخطيط ' + (pl.key || o.no) + (pl.date ? ' (' + pl.date + ')' : '') + (linked ? ' — مربوط في الاستمارة' + (pl.link ? ' مع ' + pl.link : '') + ': اعمله تشغيلة مربوطة' : '') + (pl.notes ? ' — ' + pl.notes : '') +
+      (pl.diff ? ' — فرق عن الاستمارة: ' + pl.diff : '') + (pmsg.length ? ' — الورق: ' + pmsg.join('، ') : '');
+    p.notes = note;
+    return { p: p, linked: linked, pmsg: pmsg, formKg: U.n(pl.totalKg) };
+  },
+
+  check_: function (o, map, newPapers, seen) {
+    var r = { no: o.no, date: o.date, cust: o.cust, custName: o.custName || '', desc: o.desc || '', qty: U.n(o.qty), status: 'new', msg: [] };
+    if (!this.soNum_(o.no)) { r.status = 'err'; r.msg.push('رقم الأمر مش مفهوم'); return r; }
+    if (seen[o.no]) { r.status = 'err'; r.msg.push('الرقم متكرر في الملف'); return r; }
+    seen[o.no] = 1;
+    var ex = this.soExists_(o.no); if (ex) { r.status = 'exists'; r.msg.push('موجود في البرنامج (' + (STATUS[ex.status] || {}).ar + ') — هيتساب زي ما هو'); return r; }
+    if (!String(o.desc || '').trim()) { r.status = 'skip'; r.msg.push('سطر فاضي'); return r; }
+    if (!DB.get('Customers', String(o.cust))) { r.status = 'err'; r.msg.push('العميل ' + o.cust + ' مش في دليل العملاء'); return r; }
+    if (!U.n(o.qty)) { r.status = 'err'; r.msg.push('من غير كمية'); return r; }
+    try { this.checkPeriod_(o.date); } catch (e) { r.status = 'err'; r.msg.push('التاريخ ' + o.date + ' قبل بداية الفترة أو في فترة مقفولة'); return r; }
+    if (!String(o.price || '').trim()) r.msg.push('من غير سعر');
+    var it = this.custItem_(o); r.item = it || 'جديد';
+    var pl = this.planOf_(o, map, newPapers);
+    if (pl) {
+      r.plan = pl.linked ? 'مربوط' : 'خطة';
+      pl.pmsg.forEach(function (m) { r.msg.push(m); });
+      var pp = {}; for (var k in pl.p) pp[k] = /^NEW:/.test(String(pl.p[k])) ? '' : pl.p[k];
+      var c = PlanCalc.calc(pp, PLAN.ctx());
+      r.formKg = pl.formKg; r.progKg = U.r(U.n(c.totalPaper) * 1000, 0); r.roll = c.rollWidth; r.strips = c.strips;
+      var hw = (c.warn || []).filter(function (w) { return PLAN.HARD_WARN.indexOf(w) >= 0; });
+      r.canApprove = !pl.linked && !hw.length && !!U.n(c.rollWidth) && !!U.n(c.totalPaper);
+      if (hw.length) r.msg.push('تحذير ماكينة: ' + hw.join(','));
+    } else r.plan = '';
+    return r;
+  },
+  checkPeriod_: function (date) { WF.checkPeriod(date, 'SO'); },
+
+  preview: function (user, p) {
+    AUTH.require(user, this.ROLES);
+    var orders = (p && p.orders) || [], map = this.paperMap_(), np = {}, seen = {}, self = this;
+    var rows = orders.map(function (o) { return self.check_(o, map, np, seen); });
+    var cnt = {}; rows.forEach(function (r) { cnt[r.status] = (cnt[r.status] || 0) + 1; });
+    return { rows: rows, count: cnt, newPapers: Object.keys(np), plans: rows.filter(function (r) { return r.plan && r.status === 'new'; }).length,
+      approvable: rows.filter(function (r) { return r.canApprove && r.status === 'new'; }).length, counter: (DB.get('Counters', 'DOC_SO') || {}).last || 0 };
+  },
+
+  /** الحفظ: كل دفعة لوحدها (الواجهة بتبعت 20 أمر في المرة) */
+  commit: function (user, p) {
+    AUTH.require(user, this.ROLES);
+    var orders = (p && p.orders) || [], approve = p.approve === true || p.approve === 'true', map = this.paperMap_(), np = {}, seen = {}, self = this, out = [];
+    // أنواع الورق الناقصة (ابيض الأمل ...)
+    orders.forEach(function (o) { self.planOf_(o, map, np); });
+    var mx = 0; DB.all('PaperTypes').forEach(function (x) { var m = String(x.code).match(/(\d+)$/); if (m) mx = Math.max(mx, +m[1]); });
+    Object.keys(np).forEach(function (nm) { mx++; var code = 'P' + mx; DB.insert('PaperTypes', { code: code, nameAr: nm, short: '', role: np[nm], active: true }); map[self.norm(nm)] = code; });
+    var dt = DOCTYPES.SO, start = U.num('SO_START', 0), maxN = 0;
+    orders.forEach(function (o) {
+      var r = self.check_(o, map, {}, seen);
+      if (r.status !== 'new') { out.push(r); return; }
+      try {
+        var id = U.uid(), now = U.now(), price = U.n(o.price), qty = U.n(o.qty), total = U.r(qty * price, 2);
+        var item = self.custItem_(o);
+        var ex = { priceType: 'PIECE', toll: false, imported: 'SO-FORMS-2026-12', engineer: o.engineer || '' };
+        var d = { id: id, type: 'SO', no: String(o.no), date: String(o.date).substring(0, 10), status: 'APPROVED', partyType: 'CUST', party: String(o.cust), notes: o.notes || '',
+          total: total, discount: 0, tax: 0, wht: 0, net: total, createdBy: user.username, createdAt: now, updatedAt: now, extra: JSON.stringify(ex) };
+        DB.insert('Docs', d);
+        var le = { L: U.n(o.L) || '', W: U.n(o.W) || '', H: U.n(o.H) || '', flute: o.flute || '', reqFace: o.reqFace || '', reqFl1: o.reqFl1 || '', reqMed: o.reqMed || '', reqFl2: o.reqFl2 || '', reqBack: o.reqBack || '',
+          estWt: U.n(o.estWt) || '', printing: o.printing || '', logo: o.logo || '', finishing: o.finishing || '', pallets: o.pallets || '', rega: o.rega || '', style: (o.plan && o.plan.style) || (U.n(o.H) ? 'S1' : 'S5'), lineDisc: 0 };
+        var line = { id: U.uid(), docId: id, line: 1, item: item, desc: o.desc, qty: qty, unit: 'كرتونة', price: price || '', amount: price ? total : '', taxPct: 0, extra: JSON.stringify(le) };
+        DB.insert('DocLines', [line]);
+        DB.insert('Approvals', { id: U.uid(), docId: id, docType: 'SO', docNo: d.no, from: 'DRAFT', to: 'APPROVED', action: 'import', by: user.username, role: user.roles.join(','), at: now, note: 'إدخال من ملف المبيعات واستمارات التخطيط' });
+        SALES.createBatches(user, d, [{ desc: o.desc, qty: qty, price: price, item: item, extra: le }]);
+        var batch = d.no, pl = self.planOf_(o, map, {});
+        if (pl) {
+          var c = PlanCalc.calc(pl.p, PLAN.ctx()), rec = {};
+          TABLES.Plans.fields.forEach(function (k) { if (c[k] !== undefined && k !== 'batch' && k !== 'soId' && k !== 'customer' && k !== 'product' && k !== 'item' && k !== 'date') rec[k] = c[k]; });
+          rec.status = 'DRAFT'; rec.plannedBy = user.username;
+          DB.update('Plans', batch, rec);
+          r.progKg = U.r(U.n(c.totalPaper) * 1000, 0);
+          if (approve && r.canApprove) {
+            var p0 = DB.get('Plans', batch);
+            DB.update('Plans', batch, { status: 'APPROVED', approvedBy: user.username });
+            DB.update('Batches', batch, { status: 'PLANNED', plannedAt: now, plannedKg: U.r(U.n(p0.totalPaper) * 1000, 1), stdCost: PLAN.stdCost(p0) });
+            r.approved = true;
+          }
+        }
+        maxN = Math.max(maxN, self.soNum_(o.no));
+        r.status = 'done';
+      } catch (e) { r.status = 'err'; r.msg.push(String(e.message || e)); }
+      out.push(r);
+    });
+    // العداد: الأمر الجاي بعد آخر رقم دخل
+    if (maxN) { var n = maxN - start, cr = DB.get('Counters', 'DOC_SO'); if (!cr) DB.insert('Counters', { name: 'DOC_SO', last: n }); else if (U.n(cr.last) < n) DB.update('Counters', 'DOC_SO', { last: n }); }
+    var cnt = {}; out.forEach(function (r) { cnt[r.status] = (cnt[r.status] || 0) + 1; });
+    DB.insert('Imports', { id: U.uid(), at: U.now(), user: user.username, mode: 'SO', kind: 'SO+PLAN', source: p.fileName || '', rows: orders.length, ok: cnt.done || 0, skipped: (cnt.exists || 0) + (cnt.skip || 0), docs: JSON.stringify(out.filter(function (r) { return r.status === 'done'; }).map(function (r) { return r.no; })) });
+    audit_(user.username, 'SO_IMPORT', 'Docs', '', { done: cnt.done || 0, papers: Object.keys(np) });
+    return { rows: out, count: cnt, newPapers: Object.keys(np), next: WF.peekNo(user, 'SO') };
   }
 };
 
@@ -13649,6 +13828,81 @@ ROUTES.stockimport = function (c) {
   }
   hist();
 };
+
+/* ---------- إدخال أوامر التوريد القديمة + خطة كل أمر من استمارة التخطيط (أدوات البيانات، للأدمن) ---------- */
+ROUTES.soimport = function (c) {
+  var en = S.lang === 'en'; setTitle(en ? 'Import supply orders & plans' : 'إدخال أوامر التوريد والخطط من ملف');
+  function L2(a, e) { return en ? e : a; }
+  if (!S.user.isAdmin) { c.innerHTML = '<div class="card"><p class="red">' + L2('للأدمن بس', 'Admins only') + '</p></div>'; return; }
+  var orders = null, fileName = '', P = null;
+  c.innerHTML = '<div class="card"><p>' + L2('اختار ملف الإكسل اللي فيه ورقة «للإدخال» (أمر توريد في كل سطر، ومعاه خطة الاستمارة لو موجودة). الأمر بيدخل معتمد برقمه وتاريخه الأصلي، والباتش والخطة بيتعملوا لوحدهم. الأمر اللي رقمه موجود في البرنامج بيتساب زي ما هو.',
+      'Pick the Excel file with the «للإدخال» sheet (one supply order per row, with its planning form if any). Orders go in approved with their original number and date; batches and plans are created. Orders already in the program are left as they are.') + '</p>' +
+    '<div class="grid g3"><div class="fld" style="grid-column:span 2"><label>' + L2('ملف Excel', 'Excel file') + '</label><input type="file" class="in" id="siFile" accept=".xlsx,.xls"></div></div>' +
+    '<div class="toolbar" style="margin-top:8px"><label class="chk"><input type="checkbox" id="siApprove" checked> ' + L2('اعتماد الخطط اللي مافيهاش تحذير ماكينة ولا ربط', 'Approve plans with no machine warning or link') + '</label>' +
+    '<span class="sp"></span><button class="btn" id="siPrev">' + L2('معاينة', 'Preview') + '</button><button class="btn p" id="siGo" disabled>' + L2('إدخال', 'Import') + '</button></div></div><div id="siOut"></div>';
+  var LY = ['Face', 'Fl1', 'Med', 'Fl2', 'Back'];
+  function toOrders(a) {
+    var keys = a[0].map(function (k) { return String(k).trim(); }), out = [];
+    for (var i = 1; i < a.length; i++) {
+      var r = a[i], o = {}; keys.forEach(function (k, j) { o[k] = r[j] === undefined ? '' : r[j]; });
+      if (!o.no || o.no === 'رقم الأمر') continue;
+      var ord = { no: String(o.no).trim(), date: String(o.date).substring(0, 10), cust: String(o.cust).trim(), custName: o.custName, desc: o.desc, L: o.L, W: o.W, H: o.H, flute: o.flute, qty: o.qty, price: o.price, estWt: o.estWt,
+        printing: o.printing, logo: o.logo, finishing: o.finishing, rega: o.rega, pallets: o.pallets, reqFace: o.reqFace, reqFl1: o.reqFl1, reqMed: o.reqMed, reqFl2: o.reqFl2, reqBack: o.reqBack, engineer: o.engineer, notes: o.notes };
+      if (String(o.planKey || '').trim()) {
+        var layers = {}; LY.forEach(function (x) { if (n(o[x + '_gsm'])) layers[x] = [o[x + '_paper'], n(o[x + '_width']), n(o[x + '_gsm']), n(o[x + '_kg'])]; });
+        ord.plan = { key: String(o.planKey), date: o.planDate, style: o.pStyle, L: o.pL, W: o.pW, H: o.pH, tongue: o.pTongue, strips: o.pStrips, hits: o.pHits, roll: o.pRoll, trim: o.pTrim, flute: o.pFlute, rega: o.pRega,
+          bundle: o.pBundle, finishing: o.pFin, linked: String(o.pLinked) === '1' || o.pLinked === true, link: o.pLink, totalKg: o.pTotalKg, notes: o.pNotes, diff: o.pDiff, layers: layers };
+      }
+      out.push(ord);
+    }
+    return out;
+  }
+  $('#siFile').onchange = function () {
+    var f = this.files[0]; if (!f) return; fileName = f.name; P = null; $('#siGo').disabled = true;
+    loadXLSX().then(function () { return f.arrayBuffer(); }).then(function (buf) {
+      var wb = XLSX.read(buf, { type: 'array', cellDates: true }), nm = wb.SheetNames.filter(function (x) { return x.trim() === 'للإدخال'; })[0];
+      if (!nm) throw new Error(L2('الملف مافيهوش ورقة «للإدخال»', 'No «للإدخال» sheet in the file'));
+      var a = XLSX.utils.sheet_to_json(wb.Sheets[nm], { header: 1, raw: true, defval: '' }).map(function (r) { return r.map(function (v) { return v instanceof Date ? v.toISOString().substring(0, 10) : v; }); });
+      orders = toOrders(a);
+      toast((en ? 'Orders read: ' : 'اتقرا ') + orders.length + (en ? '' : ' أمر'), 'ok');
+    }).catch(fail);
+  };
+  var ST = { new: ['info', L2('جديد', 'New')], done: ['ok', L2('اتدخل', 'Imported')], exists: ['muted', L2('موجود', 'Exists')], skip: ['muted', L2('متجاهل', 'Skipped')], err: ['bad', L2('خطأ', 'Error')] };
+  function show(R, done) {
+    var cnt = R.count || {};
+    var h = '<div class="card"><div class="toolbar">' + Object.keys(ST).map(function (k) { return cnt[k] ? '<span class="pill ' + ST[k][0] + '">' + ST[k][1] + ': ' + cnt[k] + '</span>' : ''; }).join('') +
+      (!done ? '<span class="muted">' + L2('خطط', 'plans') + ' ' + (R.plans || 0) + ' — ' + L2('هتتعتمد', 'to approve') + ' ' + (R.approvable || 0) + '</span>' : '<span class="muted">' + L2('الأمر الجاي', 'Next order') + ' ' + esc(R.next || '') + '</span>') +
+      ((R.newPapers || []).length ? '<span class="pill warn">' + L2('أنواع ورق جديدة هتتضاف', 'New paper types') + ': ' + esc(R.newPapers.join('، ')) + '</span>' : '') + '</div>';
+    var cols = [{ l: L2('الأمر', 'Order'), k: 'no' }, { l: t('status'), k: 'status', f: function (r) { var s0 = ST[r.status] || ['', r.status]; return '<span class="pill ' + s0[0] + '">' + s0[1] + '</span>'; } }, { l: t('date'), k: 'date' },
+      { l: L2('العميل', 'Customer'), k: 'custName' }, { l: L2('الصنف', 'Item'), k: 'desc' }, { l: t('qty'), k: 'qty', n: 1, f: function (r) { return fmt(r.qty); } },
+      { l: L2('الخطة', 'Plan'), k: 'plan', f: function (r) { return r.plan ? esc(r.plan) + (r.approved ? ' ✔' : r.canApprove ? '' : ' <span class="small muted">' + L2('مسودة', 'draft') + '</span>') : ''; } },
+      { l: L2('بكر الاستمارة كجم', 'Form kg'), k: 'formKg', n: 1, f: function (r) { return fmt(r.formKg); } }, { l: L2('بكر البرنامج كجم', 'Program kg'), k: 'progKg', n: 1, f: function (r) { return fmt(r.progKg); } },
+      { l: t('notes'), k: 'msg', f: function (r) { return '<span class="small">' + esc((r.msg || []).join(' — ')) + '</span>'; } }];
+    h += table(cols, R.rows, { h: '60vh' }) + '</div>';
+    $('#siOut').innerHTML = h;
+  }
+  $('#siPrev').onclick = function () {
+    if (!orders) return toast(L2('اختار الملف الأول', 'Choose the file first'), 'err');
+    api('so.importPreview', { orders: orders }).then(function (R) { P = R; show(R); $('#siGo').disabled = !(R.count && R.count.new); }).catch(fail);
+  };
+  $('#siGo').onclick = function () {
+    if (!P) return;
+    var todo = orders.filter(function (o) { return P.rows.some(function (r) { return r.no === o.no && r.status === 'new'; }); });
+    confirmBox(L2('هيدخل ', 'Import ') + todo.length + L2(' أمر توريد معتمد بخططهم. متأكد؟', ' approved supply orders with their plans?'), function () {
+      $('#siGo').disabled = true; var all = { rows: [], count: {}, newPapers: [] }, i = 0, CH = 20;
+      (function next() {
+        if (i >= todo.length) { show(all, true); BATCHES = null; toast(L2('تم الإدخال', 'Imported'), 'ok'); return; }
+        var part = todo.slice(i, i + CH); i += CH;
+        $('#siOut').innerHTML = '<div class="card"><p>' + L2('بيدخل ', 'Importing ') + Math.min(i, todo.length) + ' / ' + todo.length + '…</p></div>';
+        api('so.importCommit', { orders: part, approve: $('#siApprove').checked, fileName: fileName }).then(function (R) {
+          all.rows = all.rows.concat(R.rows); all.next = R.next; all.newPapers = all.newPapers.concat(R.newPapers || []);
+          R.rows.forEach(function (r) { all.count[r.status] = (all.count[r.status] || 0) + 1; }); next();
+        }).catch(function (e) { show(all, true); fail(e); });
+      })();
+    });
+  };
+};
+
 </script>
 <script>
 /* حوافز وساعات العمال على خطوط الإنتاج */
@@ -13847,8 +14101,8 @@ ROUTES.hrhome = function (c) {
 };
 
 /* ---------- تحميل جداول التشغيل الجاهزة (ملف Excel واحد فيه كل الجداول) ---------- */
-var HR_PACK_SHEETS = { 'الإدارات': 'Departments', 'الورديات': 'Shifts', 'الوظائف': 'Positions', 'الهيكل الوظيفي': 'Positions', 'الموظفين': 'Employees', 'بنود التقييم': 'EvalItems', 'الإعدادات': 'Settings' };
-var HR_PACK_AR = { Departments: ['الإدارات', 'Departments'], Shifts: ['الورديات', 'Shifts'], Positions: ['الهيكل الوظيفي والمان باور', 'Positions'], Employees: ['الموظفين', 'Employees'], EvalItems: ['بنود التقييم', 'Evaluation items'], Settings: ['الإعدادات', 'Settings'] };
+var HR_PACK_SHEETS = { 'الإدارات': 'Departments', 'الورديات': 'Shifts', 'الوظائف': 'Positions', 'الهيكل الوظيفي': 'Positions', 'الموظفين': 'Employees', 'بنود التقييم': 'EvalItems', 'الإعدادات': 'Settings', 'الحضور': 'Attendance' };
+var HR_PACK_AR = { Departments: ['الإدارات', 'Departments'], Shifts: ['الورديات', 'Shifts'], Positions: ['الهيكل الوظيفي والمان باور', 'Positions'], Employees: ['الموظفين', 'Employees'], EvalItems: ['بنود التقييم', 'Evaluation items'], Settings: ['الإعدادات', 'Settings'], Attendance: ['أيام الحضور', 'Attendance days'] };
 function hrPackRead(f) {
   return new Promise(function (res, rej) {
     var rd = new FileReader(); rd.onerror = function () { rej('read'); };
@@ -13860,7 +14114,7 @@ function hrPackRead(f) {
           var a = X.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: true, defval: '' }); if (a.length < 3) return;
           var K = a[1].map(function (k) { return String(k || '').trim(); });
           T[t] = (T[t] || []).concat(a.slice(2).filter(function (r) { return r.some(function (x) { return String(x).trim(); }); }).map(function (r) {
-            var o = {}; K.forEach(function (k, i) { if (!k || k.charAt(0) === '_') return; var v = r[i]; o[k] = /date$/i.test(k) ? hrDate(v) : (typeof v === 'number' && /nid|phone|insNo|fpId|code/i.test(k) ? String(v) : v); }); return o;
+            var o = {}; K.forEach(function (k, i) { if (!k || k.charAt(0) === '_') return; var v = r[i]; o[k] = /date$/i.test(k) ? hrDate(v) : (typeof v === 'number' && /nid|phone|insNo|fpId|code|^emp$/i.test(k) ? String(v) : v); }); return o;
           }));
         });
         res(T);
@@ -13869,7 +14123,7 @@ function hrPackRead(f) {
     rd.readAsArrayBuffer(f);
   });
 }
-function TABLES_PACK_OK(n) { return ['Departments', 'Shifts', 'Positions', 'Employees', 'EvalItems', 'Settings'].indexOf(n) >= 0; }
+function TABLES_PACK_OK(n) { return ['Departments', 'Shifts', 'Positions', 'Employees', 'EvalItems', 'Settings', 'Attendance'].indexOf(n) >= 0; }
 ROUTES.hrpack = function (c) {
   var en = S.lang === 'en'; setTitle(t('hrPack'));
   var T = null;
@@ -14707,8 +14961,10 @@ ROUTES.datatools = function (c) {
     '<label class="chk" style="margin-bottom:8px"><input type="radio" name="rsM" value="TX"> <b>' + (en ? 'Transactions only' : 'مسح الحركات فقط') + '</b> — ' + (en ? 'documents, stock, journal, batches, plans, production, gate, attendance, payroll. Keeps master data, chart of accounts, users and settings.' : 'المستندات والمخزون والقيود والباتشات والمحاضر والإنتاج والأمن والحضور والرواتب. يحتفظ بالبيانات الأساسية ودليل الحسابات والمستخدمين والإعدادات.') + '</label>' +
     '<label class="chk"><input type="radio" name="rsM" value="ALL"> <b>' + (en ? 'Everything' : 'مسح كل شيء') + '</b> — ' + (en ? 'also customers, suppliers, items, employees… then restores the default setup. Keeps users and settings.' : 'ومعها العملاء والموردين والأصناف والعاملين… ثم يعيد التهيئة الافتراضية (المخازن، دليل الحسابات، الورديات…). يحتفظ بالمستخدمين والإعدادات.') + '</label>' +
     '<div class="fld" style="margin-top:12px"><label>' + (en ? 'Type DELETE to confirm' : 'اكتب كلمة "مسح" للتأكيد') + '</label><input class="in" id="rsC"></div><div class="toolbar" style="margin-top:10px"><button class="btn bad" id="rsGo">' + (en ? 'Delete data' : 'مسح البيانات') + '</button></div><div id="rsRes"></div>' +
-    (window.DEMO_MODE ? '<hr><p class="small muted">' + t('demo') + '</p><button class="btn" id="rstDemo2">' + t('resetDemo') + '</button>' : '') + '</div></div>';
+    (window.DEMO_MODE ? '<hr><p class="small muted">' + t('demo') + '</p><button class="btn" id="rstDemo2">' + t('resetDemo') + '</button>' : '') + '</div>' +
+    (S.user.isAdmin ? '<div class="card"><h3>' + (en ? 'Import supply orders & plans' : 'إدخال أوامر التوريد والخطط من ملف') + '</h3><p>' + (en ? 'Old supply orders from the sales file, each with its planning form, go in approved with their original numbers.' : 'أوامر التوريد القديمة من ملف المبيعات، وكل أمر بخطة استمارة التخطيط بتاعته، بتدخل معتمدة بأرقامها الأصلية.') + '</p><div class="toolbar"><button class="btn" id="siOpen">' + (en ? 'Open' : 'فتح') + '</button></div></div>' : '') + '</div>';
   if (!S.user.isAdmin) { $('#rsGo').disabled = true; }
+  if ($('#siOpen')) $('#siOpen').onclick = function () { go('soimport'); };
   $('#bkGo').onclick = function () { api('admin.backup', { label: $('#bkL').value }).then(function (r) { $('#bkRes').innerHTML = r.ok ? '<p class="green">✔ ' + esc(r.name) + '<br><a href="' + esc(r.url) + '" target="_blank" rel="noopener">' + (en ? 'Open copy' : 'فتح النسخة') + '</a></p>' : '<p class="muted">' + (en ? 'Not available in the browser demo — works in Google Sheets.' : 'غير متاح في النسخة التجريبية — يعمل على جوجل شيت.') + '</p>'; }).catch(fail); };
   $('#rsGo').onclick = function () {
     var mode = $$('[name="rsM"]').filter(function (x) { return x.checked; })[0].value, cf = $('#rsC').value.trim();
