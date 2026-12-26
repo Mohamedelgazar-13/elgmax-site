@@ -2198,7 +2198,7 @@ function showLogin(msg) {
 }
 function doLogin() {
   if ($('lurlw').style.display !== 'none') { SERVER = val('lurl').trim(); lsSet('erp_url', SERVER); if (!SERVER) return ($('lmsg').textContent = '\u0627\u0643\u062a\u0628 \u0631\u0627\u0628\u0637 \u0627\u0644\u0633\u064a\u0631\u0641\u0631'); }
-  busy(1); tmark('ضغط دخول'); rawCall('login', [null, val('lu').trim(), val('lp')]).then(function (r) { busy(-1); tmark('رد تسجيل الدخول'); TK = r.token; lsSet('erp_tk', TK); return loadMaster().then(function () { tmark('البيانات الأساسية وصلت'); ME = M.me; lsSet('erp_me', ME); buildApp(); }); }).catch(function (e) { busy(-1); $('lmsg').textContent = e.message; });
+  busy(1); tmark('ضغط دخول'); rawCall('login', [null, val('lu').trim(), val('lp')]).then(function (r) { busy(-1); tmark('رد تسجيل الدخول'); TK = r.token; lsSet('erp_tk', TK); var mp = r.master ? (M = r.master, lsSet('erp_m', M), Promise.resolve(M)) : loadMaster(); return mp.then(function () { tmark('البيانات الأساسية وصلت'); ME = M.me; lsSet('erp_me', ME); buildApp(); }); }).catch(function (e) { busy(-1); $('lmsg').textContent = e.message; });
 }
 function logout() { api('logout').catch(function () {}); TK = ''; lsSet('erp_tk', ''); showLogin(''); }
 function boot() {
@@ -2358,7 +2358,7 @@ api = function (fn) {
   if (LE.ready && !LE_READ[fn] && fn !== 'logout' && fn !== 'ping') return p.then(function (res) { return lePoll(true).then(function () { return res; }); });
   return p;
 };
-var _buildApp = buildApp; buildApp = function () { var r = _buildApp.apply(this, arguments); setTimeout(leStart, 0); return r; };
+var _buildApp = buildApp; buildApp = function () { var r = _buildApp.apply(this, arguments); setTimeout(leStart, 2500); return r; };
 var _showLogin = showLogin; showLogin = function () { leStop(); return _showLogin.apply(this, arguments); };
 document.addEventListener('visibilitychange', function () { if (!document.hidden && LE.ready) lePoll(); });
 
