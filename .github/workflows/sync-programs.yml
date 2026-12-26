@@ -1,0 +1,52 @@
+# صفحات البرامج على elgmax.com (الروابط السريعة وكويك باك) نسخ ثابتة من كود كل برنامج.
+# الـ workflow ده بيبنيها من آخر نسخة على main كل 10 دقايق، ويحدّث الموقع لو فيه جديد،
+# علشان أي نشر للبرنامج يوصل للرابط لوحده من غير ما حد ينسخ الصفحة بإيده.
+# محتاج سر واحد في المستودع ده: PROGRAMS_READ_TOKEN (توكن قراءة بس لمستودعات البرامج).
+name: Sync program pages
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: sync-programs
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check token
+        id: tok
+        env:
+          TOKEN: ${{ secrets.PROGRAMS_READ_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then echo "::warning::السر PROGRAMS_READ_TOKEN مش متحط — المزامنة متوقفة"; echo "ok=no" >> "$GITHUB_OUTPUT"; else echo "ok=yes" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.tok.outputs.ok == 'yes'
+      - uses: actions/setup-node@v4
+        if: steps.tok.outputs.ok == 'yes'
+        with:
+          node-version: 20
+      - name: Build pages from each program's main
+        id: sync
+        if: steps.tok.outputs.ok == 'yes'
+        env:
+          TOKEN: ${{ secrets.PROGRAMS_READ_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+        run: python3 .github/sync/sync.py
+      - name: Commit and publish
+        if: steps.sync.outputs.changed == 'yes'
+        env:
+          MSG: ${{ steps.sync.outputs.msg }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "elgmax-sync"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A -- '*/index.html'
+          git commit -q -m "$MSG"
+          git pull -q --rebase origin main
+          git push -q origin HEAD:main
+          # طلب بناء Pages (الدفع من الـ workflow ممكن مايبدأش بناء لوحده)
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/pages/builds" >/dev/null || true

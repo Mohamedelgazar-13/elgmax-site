@@ -1,0 +1,8 @@
+[
+  {"repo": "quickpack-erp",       "build": "python3 build/build.py",                   "out": "dist/web/index.html", "robots": true,  "to": ["quickpack/index.html", "quickpack/beta/index.html"]},
+  {"repo": "sportx-items-erp",    "build": "python3 tools/build_web.py out/index.html", "out": "out/index.html",      "robots": false, "to": ["sportx/beta/index.html"]},
+  {"repo": "eltarawy-online-erp", "build": "python3 tools/build_web.py out/index.html", "out": "out/index.html",      "robots": false, "to": ["tarawy/beta/index.html"]},
+  {"repo": "delta-erp",           "build": "python3 tools/build_web.py out/index.html", "out": "out/index.html",      "robots": false, "to": ["delta/beta/index.html"]},
+  {"repo": "elhoda-erp",          "build": "python3 tools/build_web.py out/index.html", "out": "out/index.html",      "robots": false, "to": ["elhoda/beta/index.html"]},
+  {"repo": "retail-erp",          "build": "python3 tools/build_web.py out/index.html", "out": "out/index.html",      "robots": false, "to": ["retail/beta/index.html"]}
+]

@@ -1782,6 +1782,7 @@ var TABLES = {
     'insEmp', 'insCo', 'tax', 'otherDed', 'net', 'status', 'docId', 'incentive', 'transport', 'mission', 'allowExtra', 'unpaidDed', 'insBase', 'section', 'shift', 'position', 'job', 'penDays'] },
   EmpDocs: { ar: 'أرشيف أوراق الموظفين', en: 'Employee documents', key: 'id', sys: 1, fields: ['id', 'emp', 'kind', 'name', 'mime', 'size', 'fileId', 'expiry', 'by', 'at', 'note'] },
   ShiftRoster: { ar: 'جدول الورديات', en: 'Shift roster', key: 'id', sys: 1, fields: ['id', 'fromDate', 'toDate', 'emp', 'shift', 'offDays', 'note', 'by'] },
+  FpLog: { ar: 'سجل البصمة', en: 'Fingerprint log', key: 'id', sys: 1, fields: ['id', 'date', 'emp', 'fpId', 'timeIn', 'timeOut', 'hours', 'punches', 'src', 'at', 'by'] },
   Evaluations: { ar: 'تقييمات الأداء', en: 'Performance evaluations', key: 'id', sys: 1, fields: ['id', 'period', 'emp', 'position', 'evaluator', 'items', 'objScore', 'compScore', 'total', 'grade', 'status', 'by', 'approvedBy', 'notes', 'at'] },
   BankClear: { ar: 'التسوية البنكية (حركات مطابقة)', en: 'Bank reconciliation marks', key: 'id', sys: 1, fields: ['id', 'cashBank', 'stmtDate', 'by', 'at'] },
   Counters: { ar: 'العدادات', en: 'Counters', key: 'name', sys: 1, fields: ['name', 'last'] },
@@ -1826,6 +1827,12 @@ var FLOWS = {
     { s: 'RETURNED', to: 'PENDING_MGR', role: '@creator', act: 'submit' },
     { s: 'PENDING_MGR', to: 'EXECUTED', role: '@mgr', act: 'execute' },
     { s: 'EXECUTED', to: 'REVIEWED', role: 'finance', act: 'review' },
+    { s: 'REVIEWED', to: 'POSTED', role: 'cfo', act: 'post' } ],
+  // مسير الرواتب: شئون العاملين تعد ← مدير شئون العاملين / الإدارة يعتمد ← المالية تراجع ← المدير المالي يرحل (قيد الاستحقاق)
+  PAYR: [
+    { s: 'DRAFT', to: 'APPROVED', role: '@approver', act: 'approve' },
+    { s: 'RETURNED', to: 'APPROVED', role: '@approver', act: 'approve' },
+    { s: 'APPROVED', to: 'REVIEWED', role: 'finance,cfo', act: 'review' },
     { s: 'REVIEWED', to: 'POSTED', role: 'cfo', act: 'post' } ],
   // فاتورة/سند مالي: مالية تعد وتراجع ← مدير مالي يرحل
   FIN: [
@@ -1907,7 +1914,8 @@ var DOCTYPES = {
   PAY:  { ar: 'سند صرف', en: 'Payment voucher', mod: 'finance', prefix: 'PV-', flow: 'FIN', party: 'ANY', creator: 'finance', gl: 'PAY', lines: 'NONE' },
   JV:   { ar: 'قيد يومية', en: 'Journal voucher', mod: 'finance', prefix: 'JV-', flow: 'FIN', creator: 'finance', gl: 'JV', lines: 'JV' },
   EXP:  { ar: 'إثبات مصروف', en: 'Expense voucher', mod: 'finance', prefix: 'EX-', flow: 'FIN', party: 'ANY', creator: 'finance', gl: 'EXP', lines: 'JV' },
-  PAYR: { ar: 'قيد مسير الرواتب', en: 'Payroll posting', mod: 'hr', prefix: 'PY-', flow: 'FIN', creator: 'hr,finance', gl: 'PAYR', lines: 'NONE' }
+  PAYR: { ar: 'قيد مسير الرواتب', en: 'Payroll posting', mod: 'hr', prefix: 'PY-', flow: 'PAYR', creator: 'hr,finance', approver: 'hr,mgmt', gl: 'PAYR', lines: 'NONE' },
+  PAYRS: { ar: 'صرف الرواتب (تسوية صافي المرتبات)', en: 'Payroll payment', mod: 'hr', prefix: 'PS-', flow: 'FIN', creator: 'hr,finance', gl: 'PAYRS', lines: 'NONE' }
 };
 
 /* نموذج فحص الجودة (QC): بنود الفحص لكل مرحلة — زي ورقة «تقرير جودة مراحل الإنتاج» */
@@ -3965,6 +3973,11 @@ var ACC = {
       case 'PAYR':
         HR.payrollEntries(d).forEach(function (x) { add(x.account, x.debit, x.credit, x); });
         break;
+      case 'PAYRS':   // صرف صافي الرواتب: من حـ الرواتب المستحقة إلى حـ الخزينة / البنك
+        var cbP = DB.get('CashBanks', d.cashBank); if (!cbP) throw new Error('ERR_CASHBANK');
+        add(self.acc('WAGES_PAY'), U.n(d.net), 0, { desc: 'صرف رواتب ' + (U.json(d.extra, {}).period || '') });
+        add(cbP.account, 0, U.n(d.net), { desc: 'صرف رواتب ' + (U.json(d.extra, {}).period || '') });
+        break;
       case 'STG':
         (STAGES._E[d.id] || []).forEach(function (x) { add(x.account, x.debit, x.credit, x); });
         break;
@@ -4328,7 +4341,14 @@ var HR = {
   runPayroll: function (user, period) {
     AUTH.require(user, 'hr');
     if (DB.all('Payroll', function (p) { return p.period === period && p.status === 'POSTED'; }).length) throw new Error('ERR_PAYROLL_POSTED');
+    // المسير بعد ما اتعتمد أو اتراجع مايتحسبش تاني — لازم يرجع للتعديل الأول
+    var oldDocs = DB.all('Docs', function (d) { return d.type === 'PAYR' && d.status !== 'CANCELLED' && d.status !== 'REJECTED' && U.json(d.extra, {}).period === period; });
+    if (oldDocs.some(function (d) { return d.status !== 'DRAFT' && d.status !== 'RETURNED'; })) throw new Error('ERR_PAYROLL_LOCKED');
+    oldDocs.forEach(function (d) { DB.update('Docs', d.id, { status: 'CANCELLED' }); });
     DB.removeWhere('Payroll', { period: period });
+    // السلف: كل سلفة ليها عدد أقساط بتتخصم لوحدها كل شهر لحد ما تخلص (غير الخصم اليدوي)
+    var pEnd = period + '-31', advAll = DB.all('HRActions', function (a) { return (a.action === 'ADVANCE' || a.action === 'ADVANCE_DED') && a.status !== 'CANCELLED' && a.status !== 'REJECTED'; });
+    var prevPay = DB.all('Payroll', function (r) { return r.period < period; });
     var insE = U.num('INS_EMP_PCT', 11), insC = U.num('INS_CO_PCT', 18.75), otMul = U.num('OT_MULT', 1.35), penMax = U.num('PEN_MAX_DAYS_MONTH', 5);
     var att = DB.all('Attendance', function (a) { return String(a.date).substring(0, 7) === period; });
     var acts = DB.all('HRActions', function (a) { return String(a.date).substring(0, 7) === period && a.status !== 'CANCELLED' && a.status !== 'REJECTED'; });
@@ -4360,6 +4380,13 @@ var HR = {
       if (penMax && dayRef) penalties = Math.min(penalties, U.r(penMax * dayRef, 2));
       var otherDed = U.sum(of('DEDUCT'), 'amount');
       var advances = U.sum(of('ADVANCE_DED'), 'amount');
+      var myAdv = advAll.filter(function (a) { return a.action === 'ADVANCE' && String(a.emp) === String(e.code) && String(a.date) <= pEnd; });
+      if (myAdv.length) {
+        var paid = U.sum(prevPay.filter(function (r) { return String(r.emp) === String(e.code); }), 'advances');
+        var left = Math.max(0, U.sum(myAdv, 'amount') - paid - advances);
+        var inst = U.sum(myAdv, function (a) { var m = U.n(U.json(a.details, {}).months); return m > 0 ? U.n(a.amount) / m : 0; });
+        if (left > 0 && inst > 0) advances = U.r(advances + Math.min(inst, left), 2);
+      }
       var gross = U.r(fixed + otAmount + bonus + incentive + transport + mission + allowExtra - absenceDed - unpaidDed - penalties - otherDed, 2);
       var ins = HR.insBase(e.insSalary, period), insEmp = U.r(ins * insE / 100, 2), insCo = U.r(ins * insC / 100, 2);
       var tax = U.r(HR.annualTax(Math.max(0, gross - insEmp) * 12) / 12, 2);
@@ -4884,6 +4911,9 @@ function route_(user, a, p) {
     case 'hr.doc.del': return HRX.docDel(user, p.id);
     case 'hr.ins.import': return HRX.insImport(user, p);
     case 'hr.pack.load': return HRX.packLoad(user, p);
+    case 'hr.fp.enable': return HRX.fpEnable(user);
+    case 'hr.payroll.pay': return HRX.payrollPay(user, p);
+    case 'hr.payroll.status': return HRX.payrollStatus(user, p.period);
     case 'hr.leaveOpen.save': return HRX.leaveOpenSave(user, p.rows);
     case 'hr.leave.report': return HRX.leaveReport(user, p.year);
     case 'hr.fp.import': return HRX.fpImport(user, p);
@@ -4963,7 +4993,7 @@ function meta_(user) {
     var FGS = ['L', 'W', 'H', 'style', 'flute', 'rega', 'reqFace', 'reqFl1', 'reqMed', 'reqFl2', 'reqBack', 'printing', 'colors', 'finishing', 'perPallet'];   // مواصفات صنف العميل (بتملا أمر التوريد)
     masters[t] = DB.all(t).map(function (r) { var o = {}; if (f) f.forEach(function (k) { o[k] = r[k]; }); else for (var k in r) if (k !== '_row') o[k] = r[k]; if (t === 'Items' && r.type === 'FG' && !r.batch) FGS.forEach(function (k) { if (r[k] !== '' && r[k] !== undefined && r[k] !== null) o[k] = r[k]; }); return o; });
   });
-  var pub = {}; ['COMPANY_NAME', 'SO_START_NO', 'COMPANY_NAME_EN', 'VAT_PCT', 'DEF_TONGUE', 'DEF_EXTRA', 'WASTE_TOL_PCT', 'ISSUE_TOL_PCT', 'SLA_DAYS', 'CURRENCY', 'LOGO_URL', 'ROLL_WIDTHS', 'ROLL_STEP', 'MAX_REEL_WIDTH', 'STORE_APPROVAL', 'MIN_TRIM', 'CORR_MIN_LEN', 'CORR_MAX_LEN', 'PRT_MIN_WID', 'PRT_MAX_WID', 'PRT_MAX_LEN', 'PRT_MAX_H', 'GATE_STRICT', 'SOD', 'LOCK_DATE', 'WHT_PCT', 'TRANS_WHT_PCT', 'OPEN_DATE', 'CASH_NEG', 'CREW_SPLIT', 'SCALE_BAUD', 'SCALE_MODE', 'MENU_ORDER', 'HR_REQ_DOCS', 'HR_WEEKLY_OFF', 'EVAL_OBJ_W', 'OT_AFTER_HOURS'].forEach(function (k) { pub[k] = U.setting(k, ''); });
+  var pub = {}; ['FP_LOG', 'COMPANY_NAME', 'SO_START_NO', 'COMPANY_NAME_EN', 'VAT_PCT', 'DEF_TONGUE', 'DEF_EXTRA', 'WASTE_TOL_PCT', 'ISSUE_TOL_PCT', 'SLA_DAYS', 'CURRENCY', 'LOGO_URL', 'ROLL_WIDTHS', 'ROLL_STEP', 'MAX_REEL_WIDTH', 'STORE_APPROVAL', 'MIN_TRIM', 'CORR_MIN_LEN', 'CORR_MAX_LEN', 'PRT_MIN_WID', 'PRT_MAX_WID', 'PRT_MAX_LEN', 'PRT_MAX_H', 'GATE_STRICT', 'SOD', 'LOCK_DATE', 'WHT_PCT', 'TRANS_WHT_PCT', 'OPEN_DATE', 'CASH_NEG', 'CREW_SPLIT', 'SCALE_BAUD', 'SCALE_MODE', 'MENU_ORDER', 'HR_REQ_DOCS', 'HR_WEEKLY_OFF', 'EVAL_OBJ_W', 'OT_AFTER_HOURS'].forEach(function (k) { pub[k] = U.setting(k, ''); });
   DB.all('Settings').forEach(function (r) { if (/^(INCENT_|WASTE_TOL_|PRICE_KWH|PRICE_DIESEL|MACH_HOUR_)/.test(String(r.key))) pub[r.key] = r.value; });
   var tables = {}; for (var t in TABLES) if (!TABLES[t].sys) tables[t] = { ar: TABLES[t].ar, en: TABLES[t].en, key: TABLES[t].key, mod: TABLES[t].mod, fields: TABLES[t].fields, edit: AUTH.has(user, TABLE_EDIT[t] || 'admin') };
   return { app: APP, user: user, modules: AUTH.modules(user), roles: ROLES, MODULES: MODULES, tables: tables, doctypes: DOCTYPES, flows: FLOWS, stageOwners: WF.owners(), status: STATUS, linesets: LINESETS,
@@ -7096,6 +7126,7 @@ const MIG_TABLES = {
   EvalItems: ['eval_items', 'code'],
   EmpDocs: ['emp_docs', 'id'],
   ShiftRoster: ['shift_roster', 'id'],
+  FpLog: ['fp_log', 'id'],
   Evaluations: ['evaluations', 'id'],
   Vehicles: ['vehicles', 'code'],        // جداول الحركة والنقل من تحديث 010
   Zones: ['zones', 'code'],
@@ -7127,6 +7158,7 @@ const MIG_NUM_COLS = {
   doc_lines: 'line qty qty2 weight price amount tax_pct debit credit',
   docs: 'total discount tax wht net',
   emp_docs: 'size',
+  fp_log: 'hours punches',
   employees: 'basic allow ins_salary day_rate ot_rate hour_rate total_wage transport leave_open',
   eval_items: 'weight',
   evaluations: 'obj_score comp_score total',
@@ -8154,8 +8186,49 @@ var HRX = {
     var keys = {}; rows.forEach(function (r) { keys[r.emp + '|' + r.date] = 1; });
     DB.removeWhere('Attendance', function (a) { return keys[a.emp + '|' + a.date]; });
     if (rows.length) DB.insert('Attendance', rows);
+    if (this.fpOn_()) this.fpLog_(groups, from, to, p.src || 'FILE', user);
     audit_(user.username, 'HR_FP_IMPORT', 'Attendance', '', { rows: rows.length, skipped: skipped });
     return { rows: rows.length, skipped: skipped, unknown: Object.keys(unknown).map(function (k) { return { fp: k, count: unknown[k] }; }) };
+  },
+
+  /** سجل البصمة بيشتغل بعد ما تحديث 011 يعمل الجدول ويحط الإعداد FP_LOG = 1 */
+  fpOn_: function () { return !!TABLES.FpLog && String(U.setting('FP_LOG', '')) === '1'; },
+  /** تشغيل سجل البصمة (بعد تشغيل تحديث 011 في Supabase): بيتأكد إن الجدول موجود الأول */
+  fpEnable: function (user) {
+    AUTH.require(user, 'hr');
+    if (DB.sb()) { try { SB.rpc_('erp_load', { p_tables: ['fp_log'] }); } catch (e) { if (/ERP_BAD_TABLE/.test(String(e && e.message || e))) throw new Error('ERR_FP_SQL'); throw e; } }
+    if (DB.get('Settings', 'FP_LOG')) DB.update('Settings', 'FP_LOG', { value: '1' }); else DB.insert('Settings', { key: 'FP_LOG', value: '1', note: 'سجل البصمة الخام (للمقارنة بين الحضور اليدوي والبصمة)' });
+    audit_(user.username, 'HR_FP_ENABLE', 'Settings', 'FP_LOG', {});
+    return true;
+  },
+  /** سجل البصمة الخام لكل يوم (بيتحفظ دايماً حتى لو اليوم متسجل يدوي) — للمقارنة بين الحضور اليدوي والبصمة */
+  fpLog_: function (groups, from, to, src, user) {
+    var self = this, rows = [], keys = {};
+    Object.keys(groups).forEach(function (k) {
+      var g = groups[k]; if ((from && g.date < from) || (to && g.date > to)) return;
+      g.ts.sort(function (a, b) { return a - b; });
+      var tin = g.ts[0], tout = g.ts[g.ts.length - 1], single = g.ts.length === 1 || tout - tin < 30;
+      keys[g.emp.code + '|' + g.date] = 1;
+      rows.push({ id: U.uid(), date: g.date, emp: g.emp.code, fpId: g.emp.fpId || '', timeIn: self.hm_(tin), timeOut: single ? '' : self.hm_(tout), hours: single ? 0 : U.r((tout - tin) / 60, 2), punches: g.ts.length, src: src, at: new Date().toISOString(), by: user ? user.username : '' });
+    });
+    DB.removeWhere('FpLog', function (a) { return keys[a.emp + '|' + a.date]; });
+    if (rows.length) DB.insert('FpLog', rows);
+    return rows.length;
+  },
+  /** صرف الرواتب بعد ترحيل المسير: مستند صرف (حـ الرواتب المستحقة ← الخزينة / البنك) بيمشي في دورة المالية */
+  payrollPay: function (user, p) {
+    AUTH.require(user, 'hr,finance');
+    var period = p.period, doc = DB.all('Docs', function (d) { return d.type === 'PAYR' && d.status === 'POSTED' && U.json(d.extra, {}).period === period; })[0];
+    if (!doc) throw new Error('ERR_PAYROLL_NOT_POSTED');
+    if (DB.all('Docs', function (d) { return d.type === 'PAYRS' && d.status !== 'CANCELLED' && d.status !== 'REJECTED' && U.json(d.extra, {}).period === period; }).length) throw new Error('ERR_PAYROLL_PAID');
+    if (!p.cashBank || !DB.get('CashBanks', p.cashBank)) throw new Error('ERR_CASHBANK');
+    var net = U.r(U.sum(DB.all('Payroll', { period: period }), 'net'), 2);
+    return WF.save(user, { type: 'PAYRS', date: p.date || U.today(), cashBank: p.cashBank, ref: doc.no, notes: 'صرف رواتب ' + period, total: net, net: net, extra: { period: period, payr: doc.id } }, []).doc;
+  },
+  payrollStatus: function (user, period) {
+    AUTH.require(user, 'hr,finance,cfo,mgmt');
+    var pick = function (t) { return DB.all('Docs', function (d) { return d.type === t && d.status !== 'CANCELLED' && U.json(d.extra, {}).period === period; }).map(function (d) { return { id: d.id, no: d.no, status: d.status, net: d.net, date: d.date, cashBank: d.cashBank }; }).pop() || null; };
+    return { payr: pick('PAYR'), pay: pick('PAYRS') };
   },
 
   /* ---------- الجزاءات حسب اللائحة ---------- */
@@ -8440,6 +8513,59 @@ var HRX = {
       });
       if ((byPos[''] || []).length) list.push({ code: '', title: 'بدون وظيفة في الهيكل', dept: '', planned: 0, actual: byPos[''].length, gap: byPos[''].length, cost: U.r(U.sum(byPos[''], function (e) { return pay[e.code] || (U.n(e.basic) + U.n(e.allow)); }), 2), names: byPos[''].map(function (e) { return e.name; }) });
       return { period: last, rows: list };
+    }
+    if (k === 'attendance') {   // ملخص الحضور لكل موظف في فترة (بالتاريخ) + تفاصيل اليوم بيوم
+      var f2 = p.fromDate || from + '-01', t2 = p.toDate || to + '-31', att = DB.all('Attendance', function (a) { return a.date >= f2 && a.date <= t2; });
+      var lv = DB.all('HRActions', function (a) { return a.action === 'LEAVE' && a.status !== 'CANCELLED' && a.status !== 'REJECTED' && (a.toDate || a.fromDate || a.date) >= f2 && (a.fromDate || a.date) <= t2; });
+      var by = {}, days = {};
+      att.forEach(function (a) {
+        var o = by[a.emp] = by[a.emp] || { emp: a.emp, present: 0, absent: 0, leave: 0, rest: 0, mission: 0, hours: 0, ot: 0, single: 0, days: {} };
+        var note = String(a.note || ''), st = a.status;
+        if (st === 'P') o.present++; else if (st === 'A') o.absent++;
+        else if (/بدل/.test(note)) o.rest++; else if (/مأمورية/.test(note)) o.mission++; else o.leave++;
+        if (/واحدة/.test(note)) o.single++;
+        o.hours = U.r(o.hours + U.n(a.hours), 2); o.ot = U.r(o.ot + U.n(a.ot), 2);
+        o.days[a.date] = st === 'L' ? (/بدل/.test(note) ? 'ب' : /مأمورية/.test(note) ? 'م' : 'ج') : st === 'P' ? 'ح' : 'غ'; days[a.date] = 1;
+      });
+      var lt = DB.map('LeaveTypes');
+      lv.forEach(function (a) { var o = by[a.emp]; if (!o) return; var t3 = (lt[U.json(a.details, {}).type] || {}).nameAr || ''; o.leaveTypes = o.leaveTypes || {}; o.leaveTypes[t3] = (o.leaveTypes[t3] || 0) + HR.actDays_(a); });
+      var em = DB.map('Employees');
+      return { from: f2, to: t2, dates: Object.keys(days).sort(), rows: Object.keys(by).map(function (c) { var e = em[c] || {}; var o = by[c]; o.name = e.name || ''; o.dept = e.dept || ''; o.section = e.section || ''; o.shift = e.shift || ''; return o; }) };
+    }
+    if (k === 'advances') {   // السلف: المصروف والمخصوم والباقي لحد تاريخ
+      var upto = p.toDate || (to + '-31'), acts = DB.all('HRActions', function (a) { return (a.action === 'ADVANCE' || a.action === 'ADVANCE_DED') && a.status !== 'CANCELLED' && a.status !== 'REJECTED' && String(a.date) <= upto; });
+      var pays = DB.all('Payroll', function (r) { return r.period <= upto.substring(0, 7); }), ded = {}, em2 = DB.map('Employees'), o2 = {};
+      pays.forEach(function (r) { ded[r.emp] = (ded[r.emp] || 0) + U.n(r.advances); });
+      acts.forEach(function (a) {
+        var x = o2[a.emp] = o2[a.emp] || { emp: a.emp, name: (em2[a.emp] || {}).name || '', dept: (em2[a.emp] || {}).dept || '', advanced: 0, count: 0, last: '', installment: 0, manualDed: 0 };
+        if (a.action === 'ADVANCE') { x.advanced += U.n(a.amount); x.count++; if (a.date > x.last) x.last = a.date; var m = U.n(U.json(a.details, {}).months); if (m > 0) x.installment += U.n(a.amount) / m; }
+        else x.manualDed += U.n(a.amount);
+      });
+      return Object.keys(o2).map(function (c) { var x = o2[c]; x.deducted = U.r(ded[c] || 0, 2); x.remaining = U.r(Math.max(0, x.advanced - x.deducted), 2); x.installment = U.r(x.installment, 2); return x; })
+        .filter(function (x) { return x.advanced; }).sort(function (a, b) { return b.remaining - a.remaining; });
+    }
+    if (k === 'fpcompare') {   // مقارنة الحضور المسجل (يدوي أو كشف) بالبصمة يوم بيوم
+      var f4 = p.fromDate || from + '-01', t4 = p.toDate || to + '-31', tol = U.num('FP_TOL_MIN', 15), self = this;
+      var A = {}, F = {}, em4 = DB.map('Employees');
+      DB.all('Attendance', function (a) { return a.date >= f4 && a.date <= t4; }).forEach(function (a) { A[a.emp + '|' + a.date] = a; });
+      (this.fpOn_() ? DB.all('FpLog', function (a) { return a.date >= f4 && a.date <= t4; }) : []).forEach(function (a) { F[a.emp + '|' + a.date] = a; });
+      var keys = {}; Object.keys(A).concat(Object.keys(F)).forEach(function (x) { keys[x] = 1; });
+      var out4 = [];
+      Object.keys(keys).sort().forEach(function (key) {
+        var a = A[key], fp = F[key], emp = key.split('|')[0], date = key.split('|')[1], issue = '';
+        var manual = a && !/^بصمة/.test(String(a.note || ''));
+        if (a && !fp) { if (a.status === 'P') issue = 'NOFP'; }
+        else if (!a && fp) issue = 'NOATT';
+        else if (a && fp) {
+          if (a.status !== 'P') issue = 'FP_ON_LEAVE';
+          else if (!fp.timeOut) issue = 'SINGLE';
+          else if (manual && a.timeIn && Math.abs(self.min_(a.timeIn) - self.min_(fp.timeIn)) > tol) issue = 'TIME_IN';
+          else if (manual && a.timeOut && Math.abs(self.min_(a.timeOut) - self.min_(fp.timeOut)) > tol) issue = 'TIME_OUT';
+        }
+        if (!issue && !p.all) return;
+        out4.push({ emp: emp, name: (em4[emp] || {}).name || '', date: date, status: a ? a.status : '', note: a ? a.note || '' : '', timeIn: a ? a.timeIn : '', timeOut: a ? a.timeOut : '', fpIn: fp ? fp.timeIn : '', fpOut: fp ? fp.timeOut : '', issue: issue });
+      });
+      return { hasFp: this.fpOn_(), rows: out4 };
     }
     if (k === 'dashboard') return this.dashboard_();
     throw new Error('ERR_ACTION ' + k);
@@ -9565,7 +9691,7 @@ var ERRS = {
   ERR_OLDPASS: ['كلمة المرور الحالية غير صحيحة', 'Current password is wrong'], ERR_SHORTPASS: ['كلمة المرور 6 أحرف على الأقل', 'Password must be at least 6 characters'], ERR_REQUIRED: ['حقل مطلوب', 'Required field'],
   ERR_ACCOUNT: ['حساب غير موجود', 'Account not found'], ERR_NOT_LEAF: ['الحساب ليس حساباً فرعياً', 'Not a posting account'], ERR_CC_REQ: ['الحساب يتطلب مركز تكلفة', 'Account requires a cost center'], ERR_GLMAP: ['ربط حساب ناقص في التوجيه المحاسبي', 'Missing account mapping'],
   ERR_CASH_LOW: ['رصيد الخزينة/البنك لا يكفي', 'Insufficient cash/bank balance'], ERR_BEFORE_OPEN: ['التاريخ قبل بداية الفترة (الأرصدة الافتتاحية)', 'Date is before the opening date'], ERR_CONFIRM: ['اكتب كلمة التأكيد كما هي', 'Type the confirmation word exactly'],
-  ERR_ACTION: ['إجراء غير مسموح في هذه الحالة', 'Action not allowed now'], ERR_PAYROLL_POSTED: ['المسير مرحل بالفعل', 'Payroll already posted'], ERR_TPL_EMPTY: ['النموذج بدون عناصر', 'Template has no lines'],
+  ERR_ACTION: ['إجراء غير مسموح في هذه الحالة', 'Action not allowed now'], ERR_PAYROLL_POSTED: ['المسير مرحل بالفعل', 'Payroll already posted'], ERR_FP_SQL: ['شغّل ملف التحديث 011 في Supabase الأول', 'Run update 011 in Supabase first'], ERR_PAYROLL_NOT_POSTED: ['المسير لسه ماترحّلش — صرف الرواتب بيكون بعد الترحيل', 'Payroll not posted yet'], ERR_PAYROLL_PAID: ['صرف رواتب الشهر ده متسجل بالفعل', 'Payroll payment already recorded'], ERR_PAYROLL_LOCKED: ['المسير اتعتمد أو اتراجع، رجّعه للتعديل من الدورة المستندية الأول قبل ما تحسبه تاني', 'Payroll already approved or reviewed — return it for correction first'], ERR_TPL_EMPTY: ['النموذج بدون عناصر', 'Template has no lines'],
   ERR_SLOW: ['البرنامج بيرد ببطء دلوقتي (النت شغال) — استنى شوية وافتح الصفحة تاني تتأكد إن العملية خلصت', 'The server is slow right now (you are online) — wait a bit and reopen the page to check'], ERR_BUSY: ['فيه حفظ تاني شغال دلوقتي — جرّب كمان ثواني', 'Another save is running — try again in a few seconds'],
   ERR_OFFLINE_NET: ['مفيش اتصال بالنت — العملية دي محتاجة نت', 'No connection — this needs internet'], ERR_OFFLINE_ACTION: ['الاعتماد/الترحيل محتاج نت — احفظ دلوقتي واعتمد لما النت يرجع', 'Approval/posting needs a connection — save now, approve when online'],
   ERR_OFFLINE_NODATA: ['البيانات دي مش متحملة على الجهاز — افتحها مرة وانت متصل', 'Not available offline — open it once while online'], ERR_OFFLINE_SYNC_FIRST: ['المستند لسه ماتزامنش — استنى النت', 'Document not synced yet'], ERR_NOTFOUND: ['غير موجود', 'Not found'], ERR_WIP_REMAIN: ['فيه بكر متبقي في مخزن تحت التشغيل للباتش — اعمل مرتجع أو حوّله لباتش تاني، أو علّم "اعتبار المتبقي استهلاك"', 'Reels remain in WIP — return or move them, or tick "treat remainder as consumed"'], ERR_NO_REMAIN: ['مفيش متبقي تحت التشغيل للباتش', 'Nothing left in WIP'], ERR_PHASE: ['اختار المرحلة', 'Choose the phase'], ERR_STORE_PERM: ['المخزن ده مش من المخازن المسموحة ليك', 'This store is not allowed for you'], ERR_BATCH_OR_SHIFT: ['اكتب الباتش أو اختار الوردية', 'Enter a batch or choose the shift'], ERR_SHIFT_RET: ['المرتجع أكتر من المصروف للوردية دي في اليوم ده. المتاح:', 'Return exceeds what was issued to this shift. Available:'], ERR_EST_WT: ['التسعير بالطن: اكتب وزن القطعة (كجم) لكل صنف', 'Per-ton pricing: enter the unit weight for every line'], ERR_PAPER_TYPE: ['اختار نوع الورق', 'Choose the paper type'], ERR_MAT_AVAIL: ['الكمية المستهلكة أكبر من المصروف لتحت التشغيل — اصرف خامات مساعدة للباتش الأول. المتاح:', 'Consumed more than issued to WIP. Available:'], ERR_UNDO_LATER: ['مينفعش — فيه مرحلة بعدها اتعتمدت أو اتورّد منه منتج تام. ألغي اللي بعده الأول', 'A later phase or FG receipt exists — undo that first'], ERR_GOOD_OVER_PAPER: ['وزن الشيتات السليمة أكبر من وزن البكر المصروف للتشغيلة — اصرف باقي الطبقات (وش/سنة/حشو/ظهر) أو راجع وزن العينة', 'Good sheets weigh more than the paper issued — issue the remaining layers or check the sample weight'], ERR_NO_PREV: ['مفيش حاجة مستلمة للمرحلة دي — اعتمد تقرير المرحلة اللي قبلها الأول', 'Nothing received yet — approve the previous phase report first'], ERR_IN_OVER: ['المستلم أكتر من المتاح من المرحلة اللي قبلها', 'Received is more than available from the previous phase'], ERR_RUN_TAG: ['التشغيلة مش متحددة', 'Run not defined'], ERR_RUN_NO_MAT: ['خطة الباتش مفيهاش خامات (نوع الورق والجرام لكل طبقة) — كمّلها في الخطة الأول', 'The batch plan has no materials (paper/gsm per layer) — complete the plan first'], ERR_RUN_MATERIALS: ['الباتشين خاماتهم مختلفة — مينفعش يتربطوا', 'Different materials — cannot combine'], ERR_NO_REELS_WIP: ['مفيش بكر مصروف للتشغيلة/الباتش في تحت التشغيل — اصرف البكر الأول', 'No reels issued to this run yet'], ERR_ISS_REEL_ONLY: ['إذن صرف البكر للبكر بس — الحبر واللاصق وغيره من إذن صرف الخامات المساعدة', 'Reel issue accepts reels only — use the auxiliary materials issue'],
@@ -14016,10 +14142,11 @@ MENU.hr = [HD('الموظفين', 'Employees'), R('hrhome', 'hrHome'), TB('Emplo
   HD('المؤثرات الشهرية', 'Monthly effects'), R('attendance', 'attendance'), R('fingerprint', 'fingerprint'), R('hractions', 'hrActions'), R('penalties', 'penaltiesT'), R('leavebal', 'leaveBal'), R('roster', 'rosterT'),
   HD('الرواتب', 'Payroll'), R('payroll', 'payroll'), R('payslip', 'payslip'), R('incentives', 'incentivesT'),
   HD('الهيكل والتقييم', 'Structure & evaluation'), R('orgchart', 'orgChart'), R('evals', 'evalsT'), TB('Positions'), TB('EvalItems'), TB('Departments'),
-  HD('اللوائح والتقارير', 'Regulations & reports'), R('hrreports', 'hrReports'), TB('PenaltyRules'), TB('LeaveTypes')];
-Object.assign(RT_IC, { hrhome: 'dashboard', hrdocs: 'archive', hrimport: 'upload', hrpack: 'upload', fingerprint: 'clock', penalties: 'alert', leavebal: 'book', roster: 'clock', payslip: 'printer', orgchart: 'layers', evals: 'reports', hrreports: 'reports' });
+  HD('اللوائح والتقارير', 'Regulations & reports'), R('hrreports', 'hrReports'), R('hrreports/attendance', 'rAtt'), R('hrreports/effects', 'rEff'), R('hrreports/paysheet', 'rSheet'), R('hrreports/payroll', 'rPay'),
+  R('hrreports/advances', 'rAdv'), R('hrreports/shortage', 'rShort'), R('hrreports/fpcompare', 'rFp'), R('hrreports/penalties', 'rPen'), TB('PenaltyRules'), TB('LeaveTypes')];
+Object.assign(RT_IC, { hrhome: 'dashboard', hrdocs: 'archive', hrimport: 'upload', hrpack: 'upload', 'hrreports/attendance': 'clock', 'hrreports/effects': 'reports', 'hrreports/paysheet': 'printer', 'hrreports/payroll': 'reports', 'hrreports/advances': 'reports', 'hrreports/shortage': 'layers', 'hrreports/fpcompare': 'clock', 'hrreports/penalties': 'alert', fingerprint: 'clock', penalties: 'alert', leavebal: 'book', roster: 'clock', payslip: 'printer', orgchart: 'layers', evals: 'reports', hrreports: 'reports' });
 Object.assign(I18N, {
-  hrHome: ['لوحة شئون العاملين', 'HR dashboard'], hrDocs: ['ملف الموظف والأرشيف', 'Employee file & archive'], hrImport: ['استيراد ملف التأمينات', 'Import insurance file'], hrPack: ['تحميل جداول التشغيل الجاهزة', 'Load ready operating tables'],
+  hrHome: ['لوحة شئون العاملين', 'HR dashboard'], rAtt: ['تقرير الحضور لفترة', 'Attendance for a period'], rEff: ['المؤثرات لفترة', 'Effects for a period'], rSheet: ['كشف مرتبات شهر', 'Monthly payroll sheet'], rPay: ['إجمالي الرواتب بالإدارة والقسم والوردية', 'Payroll totals'], rAdv: ['بيان السلف المستحقة', 'Outstanding advances'], rShort: ['عجز العمالة حسب المان باور', 'Manpower shortages'], rFp: ['مقارنة الحضور بالبصمة', 'Attendance vs fingerprint'], rPen: ['سجل الجزاءات', 'Penalties register'], hrDocs: ['ملف الموظف والأرشيف', 'Employee file & archive'], hrImport: ['استيراد ملف التأمينات', 'Import insurance file'], hrPack: ['تحميل جداول التشغيل الجاهزة', 'Load ready operating tables'],
   fingerprint: ['سحب البصمة', 'Fingerprint import'], penaltiesT: ['الجزاءات حسب اللائحة', 'Penalties (regulation)'], leaveBal: ['رصيد الإجازات', 'Leave balances'], rosterT: ['جدول الورديات', 'Shift roster'],
   payslip: ['قسائم المرتب', 'Payslips'], by: ['بواسطة', 'By'], orgChart: ['الهيكل الإداري والمان باور', 'Org chart & manpower'], evalsT: ['تقييم الأداء', 'Performance evaluation'], hrReports: ['تقارير شئون العاملين', 'HR reports']
 });
@@ -14266,14 +14393,14 @@ ROUTES.hractions = function (c) {
     '<div class="fld"><label id="haDl">' + tt('أيام', 'Days') + '</label><input type="number" step="0.25" class="in" id="haDy"></div><div class="fld"><label id="haMl">' + t('amount') + '</label><input type="number" class="in" id="haM"></div>' +
     '<div class="fld" style="grid-column:span 4"><label>' + t('desc') + '</label><input class="in" id="haX"></div></div><p class="small muted" id="haH"></p><div class="toolbar" style="margin-top:6px"><button class="btn p" id="haS">' + t('save') + '</button><span class="sp"></span><a class="btn sm" href="#/penalties">' + tt('جزاء حسب اللائحة', 'Penalty by regulation') + '</a></div></div><div class="card" id="haList"></div>';
   attachAC($('#haE'), hrEmpOpts);
-  var help = { LEAVE: tt('الأيام بتتحسب من «من / إلى» أو من خانة الأيام. المرضي بيتخصم منه 25% والبدون أجر بيتخصم كله من المرتب.', 'Days from from/to or the days box.'), PENALTY: tt('اكتب أيام الخصم (من الأجر الأساسي اليومي) أو مبلغ. الأفضل تسجل الجزاء من شاشة «الجزاءات حسب اللائحة» عشان التكرار يتحسب.', 'Days of basic daily wage or an amount.'),
+  var help = { ADVANCE: tt('اكتب مبلغ السلفة وعدد الأقساط، والقسط بيتخصم لوحده من المسير كل شهر لحد ما تخلص. «بيان السلف» في التقارير بيوريك الباقي على كل موظف.', 'Amount and number of installments — deducted automatically each payroll.'), LEAVE: tt('الأيام بتتحسب من «من / إلى» أو من خانة الأيام. المرضي بيتخصم منه 25% والبدون أجر بيتخصم كله من المرتب.', 'Days from from/to or the days box.'), PENALTY: tt('اكتب أيام الخصم (من الأجر الأساسي اليومي) أو مبلغ. الأفضل تسجل الجزاء من شاشة «الجزاءات حسب اللائحة» عشان التكرار يتحسب.', 'Days of basic daily wage or an amount.'),
     ABSENCE: tt('أيام الغياب بتتخصم من الأجر الشامل اليومي', 'Absence days are deducted from daily total wage'), OT: tt('اكتب عدد الساعات في خانة المبلغ', 'Put hours in the amount box'), INCENTIVE: tt('بيظهر في تقرير الحوافز وبيتضاف للمرتب', 'Added to payroll and incentives report'), TRANSPORT: tt('مبلغ انتقالات الشهر (غير البدل الثابت المسجل على الموظف)', 'Monthly transport amount'), MISSION: tt('بدل المأمورية — واليوم مش بيتحسب غياب', 'Mission allowance — the day is not absence'), DEDUCT: tt('خصم من المرتب (بيتطرح من الإجمالي)', 'Deduction from gross') };
-  function sync() { var a = $('#haA').value; $('#haLTw').style.display = a === 'LEAVE' ? '' : 'none'; $('#haPTw').style.display = a === 'PENALTY' ? '' : 'none'; $('#haH').textContent = help[a] || ''; $('#haMl').textContent = a === 'OT' ? tt('ساعات', 'Hours') : t('amount'); }
+  function sync() { var a = $('#haA').value; $('#haDl').textContent = a === 'ADVANCE' ? tt('عدد الأقساط (شهور)', 'Installments (months)') : tt('أيام', 'Days'); $('#haLTw').style.display = a === 'LEAVE' ? '' : 'none'; $('#haPTw').style.display = a === 'PENALTY' ? '' : 'none'; $('#haH').textContent = help[a] || ''; $('#haMl').textContent = a === 'OT' ? tt('ساعات', 'Hours') : t('amount'); }
   $('#haA').onchange = sync; sync();
   function load() { api('hr.actions', {}).then(function (r) { $('#haList').innerHTML = table([{ l: t('date'), k: 'date' }, { l: t('emp'), k: 'emp', f: function (x) { return esc(x.emp) + ' ' + esc(nameOf('Employees', x.emp)); } }, { l: t('actions'), k: 'action', f: function (x) { var d = {}; try { d = JSON.parse(x.details || '{}'); } catch (e) { d = {}; } var lt = d.type ? (mapOf('LeaveTypes')[d.type] || {}).nameAr || d.type : d.ptype ? ({ ADMIN: tt('إداري', 'Administrative'), TECH: tt('فني', 'Technical'), SAFETY: tt('سلامة مهنية', 'Safety') }[d.ptype] || '') : ''; return esc(en ? x.action : A[x.action] || x.action) + (lt ? ' — ' + esc(lt) : '') + (d.rule ? ' — ' + tt('مخالفة ', 'rule ') + esc(d.rule) + ' (' + esc(d.penalty) + ')' : ''); } }, { l: t('from'), k: 'fromDate' }, { l: t('to'), k: 'toDate' }, { l: tt('أيام', 'Days'), k: 'days', n: 1, f: function (x) { var d = {}; try { d = JSON.parse(x.details || '{}'); } catch (e) { d = {}; } return d.days ? fmt(d.days, 2) : ''; } }, { l: t('amount'), k: 'amount', n: 1 }, { l: t('desc'), k: 'details', f: function (x) { var d = null; try { d = JSON.parse(x.details || ''); } catch (e) { d = null; } return esc(d ? (d.note || d.text || '') : x.details); } }, { l: t('by'), k: 'by' }], r); }).catch(fail); }
   $('#haS').onclick = function () {
     var a = $('#haA').value, det = {}, days = n($('#haDy').value);
-    if (a === 'LEAVE') det.type = $('#haLT').value; if (a === 'PENALTY') det.ptype = $('#haPT').value; if (days) det.days = days; if ($('#haX').value) det.note = $('#haX').value;
+    if (a === 'LEAVE') det.type = $('#haLT').value; if (a === 'PENALTY') det.ptype = $('#haPT').value; if (days && a === 'ADVANCE') det.months = days; else if (days) det.days = days; if ($('#haX').value) det.note = $('#haX').value;
     api('hr.action', { row: { emp: $('#haE').value, action: a, date: $('#haD').value, amount: $('#haM').value, fromDate: $('#haF').value, toDate: $('#haT').value, details: Object.keys(det).length ? JSON.stringify(det) : '' } }).then(function () { toast(t('saved'), 'ok'); load(); }).catch(fail);
   };
   load();
@@ -14283,9 +14410,10 @@ ROUTES.hractions = function (c) {
 ROUTES.fingerprint = function (c) {
   var en = S.lang === 'en'; setTitle(t('fingerprint'));
   var punches = [];
-  c.innerHTML = '<div class="card"><p class="small muted">' + tt('صدّر ملف الحركات من جهاز البصمة (Excel أو CSV أو attlog.dat) وارفعه هنا. البرنامج بياخد أول بصمة حضور وآخر بصمة انصراف لكل موظف في اليوم، والوردية الليلية بتتحسب على يوم بدايتها. لازم «رقم البصمة» يكون متسجل على كل موظف (أو يكون نفس كود الموظف). الحضور اللي اتسجل يدوي مش بيتغير إلا لو علّمت «استبدال».', 'Upload the attendance log exported from the device.') + '</p>' +
+  c.innerHTML = (String(S.meta.settings.FP_LOG || '') === '1' ? '' : '<div class="card"><div class="toolbar"><span class="small">' + tt('سجل البصمة مش شغال: بيحفظ بصمات كل يوم حتى لو اليوم متسجل يدوي، عشان تقارن الحضور اليدوي بالبصمة. شغّل تحديث 011 في Supabase الأول وبعدين دوس هنا.', 'Fingerprint log is off. Run update 011 first, then enable it.') + '</span><span class="sp"></span><button class="btn p" id="fpOn">' + tt('تشغيل سجل البصمة', 'Enable fingerprint log') + '</button></div></div>') + '<div class="card"><p class="small muted">' + tt('صدّر ملف الحركات من جهاز البصمة (Excel أو CSV أو attlog.dat) وارفعه هنا. البرنامج بياخد أول بصمة حضور وآخر بصمة انصراف لكل موظف في اليوم، والوردية الليلية بتتحسب على يوم بدايتها. لازم «رقم البصمة» يكون متسجل على كل موظف (أو يكون نفس كود الموظف). الحضور اللي اتسجل يدوي مش بيتغير إلا لو علّمت «استبدال».', 'Upload the attendance log exported from the device.') + '</p>' +
     '<div class="grid g4"><div class="fld"><label>' + tt('الملف', 'File') + '</label><input type="file" class="in" id="fpF" accept=".xlsx,.xls,.csv,.txt,.dat"></div><div class="fld"><label>' + t('from') + '</label><input type="date" class="in" id="fpA"></div><div class="fld"><label>' + t('to') + '</label><input type="date" class="in" id="fpB"></div>' +
     '<div class="fld"><label>' + tt('شكل التاريخ في الملف', 'Date format') + '</label>' + selHtml([{ v: 'dmy', l: tt('يوم/شهر/سنة', 'day/month/year') }, { v: 'mdy', l: tt('شهر/يوم/سنة', 'month/day/year') }], 'dmy', 'id="fpFm"', false) + '<label><input type="checkbox" id="fpO"> ' + tt('استبدال الحضور اليدوي', 'Overwrite manual entries') + '</label></div></div></div><div id="fpB2"></div>';
+  if ($('#fpOn')) $('#fpOn').onclick = function () { api('hr.fp.enable', {}).then(function () { toast(tt('سجل البصمة اشتغل', 'Fingerprint log enabled'), 'ok'); if (window.reloadMeta) reloadMeta(); go('fingerprint'); }).catch(fail); };
   function parse(all) {
     var fm = $('#fpFm').value, hi = -1, idCol = -1;
     for (var i = 0; i < Math.min(all.length, 10); i++) { var r = all[i].map(function (x) { return hrNorm(x).toLowerCase(); }); var k = r.findIndex(function (x) { return /^(ac-?no\.?|no\.?|id|enroll|user ?id|رقم|الرقم|كود|رقم البصمه)$/.test(x); }); if (k >= 0) { hi = i; idCol = k; break; } }
@@ -14419,13 +14547,32 @@ ROUTES.evals = function (c) {
 ROUTES.payroll = function (c) {
   var en = S.lang === 'en'; setTitle(t('payroll'));
   c.innerHTML = '<div class="card"><div class="toolbar"><input type="month" class="in" id="prP" style="max-width:180px" value="' + today().substring(0, 7) + '"><button class="btn" id="prL">' + t('refresh') + '</button><button class="btn p" id="prR">' + t('run') + ' ' + t('payroll') + '</button><span class="sp"></span><a class="btn" id="prS" href="#/payslip">' + t('payslip') + '</a><button class="btn" id="prE">CSV</button></div>' +
-    '<p class="small muted">' + tt('الإجمالي = الأساسي + البدلات + الإضافي + المكافآت والحوافز + الانتقالات والمأموريات والبدلات الإضافية − الغياب − الإجازات بدون أجر − الجزاءات − الخصومات. التأمينات 11% على أجر الاشتراك في حدوده للسنة، والضريبة بالشرائح بعد الإعفاء.', 'Gross = wages + OT + incentives + allowances − absence − unpaid − penalties − deductions.') + '</p><div id="prBody"></div></div>';
+    '<p class="small muted">' + tt('الإجمالي = الأساسي + البدلات + الإضافي + المكافآت والحوافز + الانتقالات والمأموريات والبدلات الإضافية − الغياب − الإجازات بدون أجر − الجزاءات − الخصومات. التأمينات 11% على أجر الاشتراك في حدوده للسنة، والضريبة بالشرائح بعد الإعفاء.', 'Gross = wages + OT + incentives + allowances − absence − unpaid − penalties − deductions.') + '</p><div id="prSt"></div><div id="prBody"></div></div>';
   var rows = [], N = function (k, l) { return { l: l, k: k, n: 1, f: function (x) { return n(x[k]) ? money(x[k]) : ''; } }; };
   var cols = [{ l: t('emp'), k: 'emp', f: function (x) { return esc(x.emp) + ' ' + esc(nameOf('Employees', x.emp)); }, raw: function (x) { return x.emp + ' ' + nameOf('Employees', x.emp); } }, { l: tt('الإدارة', 'Dept'), k: 'dept', f: function (x) { return esc(nameOf('Departments', x.dept)); }, raw: function (x) { return nameOf('Departments', x.dept); } }, { l: tt('أيام', 'Days'), k: 'days', n: 1 },
     N('basic', tt('أساسي', 'Basic')), N('allow', tt('بدلات', 'Allow.')), N('otAmount', tt('إضافي', 'OT')), N('bonus', tt('مكافآت', 'Bonus')), N('incentive', tt('حوافز', 'Incentive')), N('transport', tt('انتقالات', 'Transport')), N('mission', tt('مأموريات', 'Missions')), N('allowExtra', tt('بدل إضافي', 'Extra allow.')),
     N('absenceDed', tt('غياب', 'Absence')), N('unpaidDed', tt('بدون أجر', 'Unpaid')), N('penalties', tt('جزاءات', 'Penalties')), N('otherDed', tt('خصومات', 'Deductions')),
     { l: tt('الإجمالي', 'Gross'), k: 'gross', n: 1, f: function (x) { return '<b>' + money(x.gross) + '</b>'; } }, N('insBase', tt('أجر الاشتراك', 'Ins. base')), N('insEmp', tt('تأمينات 11%', 'Ins. 11%')), N('tax', t('tax')), N('advances', tt('سلف', 'Advances')), { l: t('net'), k: 'net', n: 1, f: function (x) { return '<b>' + money(x.net) + '</b>'; } }, N('insCo', tt('حصة الشركة', 'Employer ins.'))];
-  function load() { api('hr.payrollList', { period: $('#prP').value }).then(function (r) { rows = r; var foot = {}; cols.forEach(function (cc) { if (cc.n && cc.k !== 'days') foot[cc.k] = money(sumBy(r, cc.k)); }); $('#prBody').innerHTML = (r.length && r[0].docId ? '<p><a href="#/doc/' + r[0].docId + '">' + t('docs') + ' →</a></p>' : '') + table(cols, r, { foot: foot }); }).catch(fail); }
+  // دورة المسير: إعداد ← اعتماد ← مراجعة مالية ← ترحيل (قيد الاستحقاق) ← صرف (قيد التسوية)
+  function stages(st, per) {
+    var P = st.payr, Y = st.pay, ord = { DRAFT: 1, RETURNED: 1, APPROVED: 2, REVIEWED: 3, POSTED: 4 }, lv = P ? ord[P.status] || 1 : 0;
+    var steps = [[tt('إعداد (شئون العاملين)', 'Prepared (HR)'), lv >= 1], [tt('اعتماد (المدير)', 'Approved'), lv >= 2], [tt('مراجعة المالية', 'Finance review'), lv >= 3], [tt('ترحيل وقيد الاستحقاق', 'Posted (accrual entry)'), lv >= 4], [tt('صرف الرواتب وقيد التسوية', 'Paid (settlement entry)'), !!(Y && Y.status === 'POSTED')]];
+    var h = '<div style="margin:8px 0 12px"><div class="toolbar" style="flex-wrap:wrap;gap:6px">' + steps.map(function (x, i) { return '<span class="pill ' + (x[1] ? 'ok' : 'muted') + '">' + (x[1] ? '✓ ' : (i + 1) + ' ') + esc(x[0]) + '</span>'; }).join('<span class="muted">←</span>') + '</div>';
+    h += '<div class="toolbar" style="margin-top:8px">' + (P ? '<a class="btn" href="#/doc/' + P.id + '">' + tt('مستند المسير ', 'Payroll document ') + esc(P.no) + ' (' + esc((S.meta.status && S.meta.status[P.status] && S.meta.status[P.status][en ? 'en' : 'ar']) || P.status) + ')</a>' : '') +
+      '<a class="btn" href="#/hrreports/paysheet">' + tt('كشف المرتبات للطباعة', 'Printable payroll sheet') + '</a>' + (Y ? '<a class="btn" href="#/doc/' + Y.id + '">' + tt('مستند الصرف ', 'Payment document ') + esc(Y.no) + '</a>' : '');
+    if (P && P.status === 'POSTED' && !Y) h += '<span class="sp"></span>' + selHtml(optList('CashBanks'), '', 'id="prCB" style="max-width:200px"', tt('— الخزينة / البنك —', '— cash / bank —')) + '<input type="date" class="in" id="prPD" value="' + today() + '" style="max-width:160px"><button class="btn p" id="prPay">' + tt('سجّل صرف الرواتب', 'Record payment') + '</button>';
+    h += '</div>' + (P && lv < 4 ? '<p class="small muted">' + tt('الاعتماد والمراجعة والترحيل من مستند المسير (الدورة المستندية). اللي حسب المسير مايعتمدوش بنفسه. بعد الاعتماد المسير مايتحسبش تاني إلا لو اترجع للتعديل.', 'Approve, review and post from the payroll document. The preparer cannot approve it.') + '</p>' : '') + '</div>';
+    $('#prSt').innerHTML = h;
+    if ($('#prPay')) $('#prPay').onclick = function () {
+      if (!$('#prCB').value) { toast(tt('اختار الخزينة أو البنك', 'Pick cash / bank'), 'err'); return; }
+      confirmBox(tt('صرف صافي رواتب ', 'Pay net payroll ') + per + ' ' + tt('من ', 'from ') + $('#prCB').selectedOptions[0].text, function () { api('hr.payroll.pay', { period: per, cashBank: $('#prCB').value, date: $('#prPD').value }).then(function (d) { toast(tt('اتسجل مستند الصرف ', 'Payment document ') + d.no + tt(' — بيكمل في دورة المالية', ' — continues in finance cycle'), 'ok'); load(); }).catch(fail); });
+    };
+  }
+  function load() {
+    var per = $('#prP').value;
+    api('hr.payrollList', { period: per }).then(function (r) { rows = r; var foot = {}; cols.forEach(function (cc) { if (cc.n && cc.k !== 'days') foot[cc.k] = money(sumBy(r, cc.k)); }); $('#prBody').innerHTML = table(cols, r, { foot: foot }); }).catch(fail);
+    api('hr.payroll.status', { period: per }).then(function (st) { stages(st, per); }).catch(function () { $('#prSt').innerHTML = ''; });
+  }
   $('#prL').onclick = load; $('#prP').onchange = load; $('#prE').onclick = function () { csv(cols, rows, 'payroll-' + $('#prP').value); };
   $('#prR').onclick = function () { confirmBox(t('run') + ' ' + t('payroll') + ' ' + $('#prP').value, function () { api('hr.payroll', { period: $('#prP').value }).then(function (r) { toast(t('done') + ': ' + r.rows + ' — ' + money(r.net), 'ok'); load(); }).catch(fail); }); };
   load();
@@ -14497,19 +14644,89 @@ ROUTES.orgchart = function (c) {
 };
 
 /* ---------- تقارير شئون العاملين ---------- */
-ROUTES.hrreports = function (c) {
+ROUTES.hrreports = function (c, arg) {
   var en = S.lang === 'en'; setTitle(t('hrReports'));
   var m = today().substring(0, 7), A = S.meta.hrActions;
-  var KINDS = [{ v: 'payroll', l: tt('إجمالي الرواتب', 'Payroll totals') }, { v: 'incentives', l: tt('تقرير الحوافز والإضافي', 'Incentives & OT') }, { v: 'effects', l: tt('تقرير المؤثرات', 'Effects report') }, { v: 'penalties', l: tt('سجل الجزاءات', 'Penalties register') }, { v: 'leave', l: tt('رصيد الإجازات', 'Leave balances') }];
+  var KINDS = [{ v: 'payroll', l: tt('إجمالي الرواتب', 'Payroll totals') }, { v: 'incentives', l: tt('تقرير الحوافز والإضافي', 'Incentives & OT') }, { v: 'effects', l: tt('تقرير المؤثرات', 'Effects report') }, { v: 'penalties', l: tt('سجل الجزاءات', 'Penalties register') }, { v: 'leave', l: tt('رصيد الإجازات', 'Leave balances') }, { v: 'attendance', l: tt('تقرير الحضور لفترة', 'Attendance for a period') }, { v: 'paysheet', l: tt('كشف مرتبات شهر (للطباعة)', 'Monthly payroll sheet') }, { v: 'advances', l: tt('بيان السلف المستحقة', 'Outstanding advances') }, { v: 'shortage', l: tt('عجز العمالة حسب المان باور', 'Manpower shortages') }, { v: 'fpcompare', l: tt('مقارنة الحضور بالبصمة', 'Attendance vs fingerprint') }];
   var BY = [{ v: 'dept', l: tt('حسب الإدارة', 'By department') }, { v: 'section', l: tt('حسب القسم', 'By section') }, { v: 'shift', l: tt('حسب الوردية', 'By shift') }, { v: 'position', l: tt('حسب الوظيفة', 'By position') }, { v: 'period', l: tt('حسب الشهر', 'By month') }, { v: 'emp', l: tt('حسب الموظف', 'By employee') }];
-  c.innerHTML = '<div class="card"><div class="toolbar">' + selHtml(KINDS, 'payroll', 'id="hrK" style="max-width:220px"', false) + '<input type="month" class="in" id="hrA" value="' + m.substring(0, 4) + '-01" style="max-width:160px"><input type="month" class="in" id="hrB" value="' + m + '" style="max-width:160px">' + selHtml(BY, 'dept', 'id="hrBy" style="max-width:180px"', false) + '<button class="btn" id="hrGo">' + tt('عرض', 'Show') + '</button><span class="sp"></span><button class="btn" id="hrP">' + t('print') + '</button><button class="btn" id="hrE">CSV</button></div></div><div class="card" id="hrB2"></div>';
+  c.innerHTML = '<div class="card"><div class="toolbar">' + selHtml(KINDS, 'payroll', 'id="hrK" style="max-width:220px"', false) + '<input type="month" class="in" id="hrA" value="' + m.substring(0, 4) + '-01" style="max-width:160px"><input type="month" class="in" id="hrB" value="' + m + '" style="max-width:160px">' + selHtml(BY, 'dept', 'id="hrBy" style="max-width:180px"', false) + '<input type="date" class="in" id="hrDA" value="' + m + '-01" style="max-width:160px"><input type="date" class="in" id="hrDB" value="' + today() + '" style="max-width:160px"><label id="hrDetW" class="small"><input type="checkbox" id="hrDet"> ' + tt('يوم بيوم', 'Day by day') + '</label><button class="btn" id="hrGo">' + tt('عرض', 'Show') + '</button><span class="sp"></span><button class="btn" id="hrP">' + t('print') + '</button><button class="btn" id="hrE">CSV</button></div></div><div class="card" id="hrB2"></div>';
   var cols = [], rows = [];
   var lbl = function (by, k) { return by === 'dept' ? nameOf('Departments', k) : by === 'shift' ? nameOf('Shifts', k) : by === 'position' ? nameOf('Positions', k) : by === 'emp' ? k + ' ' + nameOf('Employees', k) : k; };
   function go() {
     var k = $('#hrK').value, by = $('#hrBy').value, from = $('#hrA').value, to = $('#hrB').value, done = function (h) { $('#hrB2').innerHTML = h; };
     $('#hrBy').style.display = k === 'payroll' ? '' : 'none';
+    var dated = ['attendance', 'fpcompare'].indexOf(k) >= 0, monthly = ['attendance', 'fpcompare', 'advances', 'shortage'].indexOf(k) < 0;
+    $('#hrDA').style.display = dated ? '' : 'none'; $('#hrDB').style.display = dated || k === 'advances' ? '' : 'none'; $('#hrDetW').style.display = k === 'attendance' ? '' : 'none';
+    $('#hrA').style.display = monthly && k !== 'paysheet' ? '' : 'none'; $('#hrB').style.display = monthly ? '' : 'none';
     if (k === 'leave') { api('hr.leave.report', { year: to.substring(0, 4) }).then(function (r) { rows = r; cols = [{ l: t('emp'), k: 'emp', raw: function (x) { return x.emp + ' ' + x.name; }, f: function (x) { return esc(x.emp + ' ' + x.name); } }, { l: tt('المرحل', 'Carried'), k: 'carried', n: 1 }, { l: tt('الاستحقاق', 'Entitled'), k: 'entitled', n: 1 }, { l: tt('المستخدم', 'Used'), k: 'used', n: 1 }, { l: tt('مرضي', 'Sick'), k: 'sick', n: 1 }, { l: tt('بدون أجر', 'Unpaid'), k: 'unpaid', n: 1 }, { l: tt('المتبقي', 'Remaining'), k: 'remaining', n: 1 }]; done(table(cols, rows)); }).catch(fail); return; }
     if (k === 'penalties') { api('hr.pen.register', { from: from + '-01', to: to + '-31' }).then(function (r) { rows = r; cols = [{ l: t('date'), k: 'date' }, { l: tt('النوع', 'Type'), k: 'ptype', f: function (x) { return esc({ ADMIN: tt('إداري', 'Administrative'), TECH: tt('فني', 'Technical'), SAFETY: tt('سلامة مهنية', 'Safety') }[x.ptype] || x.ptype || ''); }, raw: function (x) { return x.ptype; } }, { l: t('emp'), k: 'emp', raw: function (x) { return x.emp + ' ' + x.name; }, f: function (x) { return esc(x.emp + ' ' + x.name); } }, { l: tt('الإدارة', 'Dept'), k: 'dept', f: function (x) { return esc(nameOf('Departments', x.dept)); } }, { l: tt('رقم اللائحة', 'Rule'), k: 'rule' }, { l: tt('مرة', 'Occ.'), k: 'occ', n: 1 }, { l: tt('الجزاء', 'Penalty'), k: 'penalty' }, { l: tt('القيمة', 'Value'), k: 'value', n: 1, f: function (x) { return money(x.value); } }]; var byE = {}; r.forEach(function (x) { byE[x.name] = (byE[x.name] || 0) + 1; }); done('<div class="grid g2"><div>' + hBars(Object.keys(byE).map(function (k2) { return { l: k2, v: byE[k2] }; }).sort(function (a, b) { return b.v - a.v; }).slice(0, 12)) + '</div><div></div></div>' + table(cols, rows, { foot: { value: money(sumBy(rows, 'value')) } })); }).catch(fail); return; }
+    var fd = $('#hrDA').value, tdd = $('#hrDB').value, empC = function (x) { return { l: t('emp'), k: 'emp', raw: function (y) { return y.emp + ' ' + (y.name || nameOf('Employees', y.emp)); }, f: function (y) { return esc(y.emp + ' ' + (y.name || nameOf('Employees', y.emp))); } }; };
+    var deptC = { l: tt('الإدارة', 'Dept'), k: 'dept', f: function (x) { return esc(nameOf('Departments', x.dept)); }, raw: function (x) { return nameOf('Departments', x.dept); } };
+    if (k === 'attendance') {
+      api('hr.report', { kind: 'attendance', fromDate: fd, toDate: tdd }).then(function (R) {
+        rows = R.rows.sort(function (a, b) { return String(a.dept + a.emp).localeCompare(String(b.dept + b.emp)); });
+        cols = [empC(), deptC, { l: tt('حضور', 'Present'), k: 'present', n: 1 }, { l: tt('غياب', 'Absent'), k: 'absent', n: 1 }, { l: tt('إجازات', 'Leave'), k: 'leave', n: 1 }, { l: tt('بدل راحة', 'Rest in lieu'), k: 'rest', n: 1 }, { l: tt('مأمورية', 'Mission'), k: 'mission', n: 1 },
+          { l: tt('بصمة واحدة', 'Single punch'), k: 'single', n: 1 }, { l: tt('ساعات', 'Hours'), k: 'hours', n: 1 }, { l: tt('إضافي', 'OT h'), k: 'ot', n: 1 },
+          { l: tt('أنواع الإجازات', 'Leave types'), k: 'lt', f: function (x) { return esc(Object.keys(x.leaveTypes || {}).map(function (q) { return q + ' ' + x.leaveTypes[q]; }).join('، ')); }, raw: function (x) { return Object.keys(x.leaveTypes || {}).map(function (q) { return q + ' ' + x.leaveTypes[q]; }).join(' / '); } }];
+        var foot = {}; ['present', 'absent', 'leave', 'rest', 'mission', 'single'].forEach(function (q) { foot[q] = fmt(sumBy(rows, q)); }); foot.hours = fmt(sumBy(rows, 'hours'), 1); foot.ot = fmt(sumBy(rows, 'ot'), 1);
+        var grid = '';
+        if ($('#hrDet').checked && R.dates.length) {
+          var tone = { 'ح': '', 'غ': 'color:var(--err,#c00);font-weight:700', 'ج': 'color:#b26b00', 'ب': 'color:#2a7', 'م': 'color:#06c' };
+          grid = '<h3 style="margin-top:14px">' + tt('الحضور يوم بيوم', 'Day by day') + '</h3><div class="tbl-wrap" style="max-height:70vh"><table class="t"><thead><tr><th>' + t('emp') + '</th>' + R.dates.map(function (d) { return '<th class="n">' + d.substring(8) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+            rows.map(function (x) { return '<tr><td>' + esc(x.emp + ' ' + x.name) + '</td>' + R.dates.map(function (d) { var v = x.days[d] || ''; return '<td class="n" style="' + (tone[v] || '') + '">' + v + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' +
+            '<p class="small muted">' + tt('ح حاضر — غ غياب — ج إجازة — ب بدل راحة — م مأمورية', 'ح present, غ absent, ج leave, ب rest in lieu, م mission') + '</p>';
+        }
+        done('<p class="small muted">' + R.from + ' → ' + R.to + ' — ' + fmt(rows.length) + ' ' + tt('موظف', 'employees') + '</p>' + table(cols, rows, { foot: foot }) + grid);
+      }).catch(fail); return;
+    }
+    if (k === 'advances') {
+      api('hr.report', { kind: 'advances', toDate: tdd }).then(function (r) {
+        rows = r; var M3 = function (q, l) { return { l: l, k: q, n: 1, f: function (x) { return money(x[q]); } }; };
+        cols = [empC(), deptC, { l: tt('عدد السلف', 'Advances'), k: 'count', n: 1 }, { l: tt('آخر سلفة', 'Last'), k: 'last' }, M3('advanced', tt('إجمالي السلف', 'Advanced')), M3('installment', tt('القسط الشهري', 'Monthly installment')), M3('deducted', tt('المخصوم من المرتبات', 'Deducted')), M3('remaining', tt('الباقي', 'Remaining'))];
+        done(table(cols, rows, { foot: { advanced: money(sumBy(rows, 'advanced')), deducted: money(sumBy(rows, 'deducted')), remaining: '<b>' + money(sumBy(rows, 'remaining')) + '</b>' } }) +
+          '<p class="small muted">' + tt('السلفة بتتسجل من «شئون العاملين» بنوع «سلفة» ومعاها عدد الأقساط، والقسط بيتخصم لوحده من المسير كل شهر لحد ما تخلص. «خصم قسط سلفة» لو عايز تخصم مبلغ مختلف في شهر.', 'Record an advance with its number of installments; the installment is deducted automatically each payroll.') + '</p>');
+      }).catch(fail); return;
+    }
+    if (k === 'shortage') {
+      api('hr.report', { kind: 'manpower' }).then(function (R) {
+        rows = R.rows.filter(function (x) { return x.code && x.gap < 0; }).sort(function (a, b) { return a.gap - b.gap; });
+        var extra = R.rows.filter(function (x) { return x.gap > 0; });
+        cols = [{ l: tt('الوظيفة', 'Position'), k: 'title' }, deptC, { l: tt('القسم', 'Section'), k: 'section' }, { l: tt('المخطط', 'Planned'), k: 'planned', n: 1 }, { l: tt('الفعلي', 'Actual'), k: 'actual', n: 1 }, { l: tt('العجز', 'Shortage'), k: 'gap', n: 1, f: function (x) { return '<b style="color:var(--err,#c00)">' + fmt(-x.gap) + '</b>'; }, raw: function (x) { return -x.gap; } }];
+        var pl = sumBy(R.rows, 'planned'), ac = sumBy(R.rows.filter(function (x) { return x.code; }), 'actual');
+        done('<div class="grid g4" style="margin-bottom:12px">' + hrKpi(tt('المخطط', 'Planned'), fmt(pl)) + hrKpi(tt('الفعلي على الهيكل', 'Actual'), fmt(ac), '', 'k2') + hrKpi(tt('العجز', 'Shortage'), fmt(-sumBy(rows, 'gap')), fmt(rows.length) + ' ' + tt('وظيفة', 'positions'), 'k4') + hrKpi(tt('زيادة', 'Over'), fmt(sumBy(extra, 'gap')), fmt(extra.length) + ' ' + tt('وظيفة', 'positions'), 'k3') + '</div>' +
+          (rows.length ? table(cols, rows, { foot: { gap: '<b>' + fmt(-sumBy(rows, 'gap')) + '</b>', planned: fmt(sumBy(rows, 'planned')), actual: fmt(sumBy(rows, 'actual')) } }) : '<div class="empty">' + tt('مفيش عجز — كل الوظايف مكتملة حسب المان باور', 'No shortages') + '</div>') +
+          (extra.length ? '<h3 style="margin-top:14px">' + tt('وظايف فيها زيادة عن المخطط أو موظفين من غير وظيفة', 'Over plan / without position') + '</h3>' + table([{ l: tt('الوظيفة', 'Position'), k: 'title' }, { l: tt('المخطط', 'Planned'), k: 'planned', n: 1 }, { l: tt('الفعلي', 'Actual'), k: 'actual', n: 1 }, { l: tt('الزيادة', 'Over'), k: 'gap', n: 1 }], extra) : ''));
+      }).catch(fail); return;
+    }
+    if (k === 'fpcompare') {
+      api('hr.report', { kind: 'fpcompare', fromDate: fd, toDate: tdd }).then(function (R) {
+        var IS = { NOFP: tt('حاضر في الكشف ومفيش بصمة', 'Present, no punch'), NOATT: tt('بصم ومش متسجل حضوره', 'Punched, not recorded'), FP_ON_LEAVE: tt('بصم وهو متسجل غياب أو إجازة', 'Punched while absent/leave'), SINGLE: tt('بصمة واحدة بس', 'Single punch'), TIME_IN: tt('ميعاد الحضور مختلف', 'Time in differs'), TIME_OUT: tt('ميعاد الانصراف مختلف', 'Time out differs') };
+        rows = R.rows;
+        cols = [{ l: t('date'), k: 'date' }, empC(), { l: tt('الكشف', 'Recorded'), k: 'status', f: function (x) { return esc({ P: tt('حاضر', 'Present'), A: tt('غائب', 'Absent'), L: tt('إجازة', 'Leave') }[x.status] || '—') + (x.timeIn ? ' ' + esc(x.timeIn + '–' + (x.timeOut || '')) : ''); } }, { l: tt('البصمة', 'Fingerprint'), k: 'fpIn', f: function (x) { return x.fpIn ? esc(x.fpIn + '–' + (x.fpOut || '')) : '—'; } }, { l: tt('الفرق', 'Issue'), k: 'issue', f: function (x) { return '<span class="pill warn">' + esc(IS[x.issue] || x.issue) + '</span>'; }, raw: function (x) { return IS[x.issue] || x.issue; } }];
+        if (!R.hasFp) { done('<div class="empty">' + tt('سجل البصمة لسه مش شغال — شغّله من شاشة «سحب البصمة» بعد تحديث 011، وبعدين اسحب ملف البصمة.', 'Fingerprint log not enabled yet.') + '</div>'); return; }
+        var cnt = {}; rows.forEach(function (x) { cnt[x.issue] = (cnt[x.issue] || 0) + 1; });
+        done('<div class="toolbar" style="margin-bottom:8px">' + Object.keys(cnt).map(function (q) { return '<span class="pill warn">' + esc(IS[q] || q) + ': ' + cnt[q] + '</span>'; }).join(' ') + '</div>' + (rows.length ? table(cols, rows) : '<div class="empty">' + tt('الحضور المسجل مطابق للبصمة في الفترة دي', 'Records match the fingerprint') + '</div>'));
+      }).catch(fail); return;
+    }
+    if (k === 'paysheet') {
+      api('hr.payrollList', { period: to }).then(function (r) {
+        rows = r.sort(function (a, b) { return String((a.dept || '') + a.emp).localeCompare(String((b.dept || '') + b.emp), undefined, { numeric: true }); });
+        if (!rows.length) { done('<div class="empty">' + tt('مفيش مسير للشهر ده — احسبه من «مسير الرواتب»', 'No payroll for this month') + '</div>'); return; }
+        var M4 = function (q, l) { return { l: l, k: q, n: 1, f: function (x) { return money(x[q]); } }; };
+        cols = [{ l: tt('الكود', 'Code'), k: 'emp' }, { l: tt('الاسم', 'Name'), k: 'name', f: function (x) { return esc(nameOf('Employees', x.emp)); }, raw: function (x) { return nameOf('Employees', x.emp); } }, { l: tt('الوظيفة', 'Job'), k: 'job' }, { l: tt('أيام', 'Days'), k: 'days', n: 1 },
+          M4('basic', tt('الأساسي', 'Basic')), M4('allow', tt('البدلات', 'Allow.')), M4('otAmount', tt('الإضافي', 'OT')), M4('incentive', tt('الحوافز', 'Incentive')), M4('bonus', tt('مكافآت', 'Bonus')), M4('gross', tt('الإجمالي', 'Gross')),
+          M4('absenceDed', tt('غياب', 'Absence')), M4('unpaidDed', tt('بالخصم', 'Unpaid')), M4('penalties', tt('جزاءات', 'Penalties')), M4('insEmp', tt('تأمينات', 'Insurance')), M4('tax', tt('ضريبة', 'Tax')), M4('advances', tt('سلف', 'Advances')), M4('net', tt('الصافي', 'Net')), { l: tt('التوقيع', 'Signature'), k: 'sig', f: function () { return '<span style="display:inline-block;min-width:70px"></span>'; }, raw: function () { return ''; } }];
+        var sums = function (list) { var o = {}; cols.forEach(function (cc) { if (cc.n && cc.k !== 'days') o[cc.k] = '<b>' + money(sumBy(list, cc.k)) + '</b>'; }); return o; };
+        var g = {}; rows.forEach(function (x) { (g[x.dept || ''] = g[x.dept || ''] || []).push(x); });
+        var h = '<h3 style="text-align:center">' + tt('كشف مرتبات شهر ', 'Payroll sheet ') + to + '</h3>';
+        Object.keys(g).forEach(function (d) { h += '<h3 style="margin-top:12px">' + esc(nameOf('Departments', d) || tt('بدون إدارة', 'No department')) + ' (' + g[d].length + ')</h3>' + table(cols, g[d], { foot: sums(g[d]), h: 'none' }); });
+        var all = sums(rows);
+        h += '<h3 style="margin-top:14px">' + tt('الإجمالي العام', 'Grand total') + ' (' + rows.length + ')</h3>' + table([{ l: tt('الإدارة', 'Department'), k: 'd', f: function (x) { return esc(nameOf('Departments', x.d) || '—'); } }, { l: tt('العدد', 'Count'), k: 'c', n: 1 }, { l: tt('الإجمالي', 'Gross'), k: 'gross', n: 1, f: function (x) { return money(x.gross); } }, { l: tt('الاستقطاعات', 'Deductions'), k: 'ded', n: 1, f: function (x) { return money(x.ded); } }, { l: tt('الصافي', 'Net'), k: 'net', n: 1, f: function (x) { return money(x.net); } }],
+          Object.keys(g).map(function (d) { var L = g[d]; return { d: d, c: L.length, gross: sumBy(L, 'gross'), ded: sumBy(L, function (x) { return n(x.insEmp) + n(x.tax) + n(x.advances); }), net: sumBy(L, 'net') }; }), { foot: { gross: all.gross, net: all.net } }) +
+          '<div style="display:flex;justify-content:space-around;margin-top:40px"><div>' + tt('إعداد: شئون العاملين', 'Prepared by HR') + '</div><div>' + tt('اعتماد: المدير', 'Approved') + '</div><div>' + tt('مراجعة: المالية', 'Reviewed by finance') + '</div></div>';
+        done(h);
+      }).catch(fail); return;
+    }
     api('hr.report', { kind: k, from: from, to: to, by: by }).then(function (r) {
       rows = r;
       if (k === 'payroll') {
@@ -14527,7 +14744,8 @@ ROUTES.hrreports = function (c) {
       }
     }).catch(fail);
   }
-  $('#hrGo').onclick = go; $('#hrK').onchange = go;
+  $('#hrGo').onclick = go; $('#hrK').onchange = go; $('#hrDet').onchange = go;
+  if (arg && KINDS.some(function (x) { return x.v === arg; })) $('#hrK').value = arg;
   $('#hrE').onclick = function () { csv(cols, rows, 'hr-' + $('#hrK').value); };
   $('#hrP').onclick = function () { doPrint('<h3>' + esc($('#hrK').selectedOptions[0].text) + ' ' + $('#hrA').value + ' → ' + $('#hrB').value + '</h3>' + $('#hrB2').innerHTML, 'landscape'); };
   go();
