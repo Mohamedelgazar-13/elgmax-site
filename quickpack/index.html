@@ -5642,6 +5642,7 @@ function wht7_() {
 }
 /** قسم الحركة والنقل: حساب «نقل العاملين (الورديات)» 53109 وربطه، وضريبة الخصم على النولون 1% افتراضي. علامته SUP_WT_V = 8 */
 function trans8_() {
+  if (U.n(U.setting('SUP_WT_V', 0)) === 8) { movNotes9_(); return; }
   if (U.n(U.setting('SUP_WT_V', 0)) !== 7) return;
   if (DB.get('Accounts', '53') && !DB.get('Accounts', '53109')) { var sib = DB.get('Accounts', '53108') || DB.get('Accounts', '53101') || {}; DB.insert('Accounts', { code: '53109', nameAr: 'نقل العاملين (الورديات)', nameEn: 'Staff transport (shifts)', parent: '53', level: U.n(sib.level) || 3, type: sib.type || 'X', nature: 'Dr', final: sib.final || 'IS', isLeaf: true, sub: '', ccReq: false, active: true }); }
   var gm = DB.get('GLMap', 'EXP_STAFF_TRN');
@@ -5650,6 +5651,17 @@ function trans8_() {
   if (!DB.get('Settings', 'TRANS_WHT_PCT')) DB.insert('Settings', { key: 'TRANS_WHT_PCT', value: 1, note: 'ضريبة الخصم على نولون العربيات الخارجية % (الافتراضي — تتغير من العربية أو من أمر النقل)' });
   DB.update('Settings', 'SUP_WT_V', { value: 8, note: 'قسم الحركة والنقل' });
   try { audit_('system', 'TRANSPORT', 'GLMap', 'EXP_STAFF_TRN', {}); } catch (e) {}
+  DB.reset(); movNotes9_();
+}
+/** أذون استيراد حركات المخزن اللي اتسجلت قبل كده: رقم الإذن القديم في «المرجع» وفي الشرح، وأذون الرصيد بشرح واضح (جرد آخر يوم قبل الحركات). علامته SUP_WT_V = 9 */
+function movNotes9_() {
+  if (U.n(U.setting('SUP_WT_V', 0)) !== 8) return;
+  var dn = U.json(U.setting(MOVIMP.KEY, '')) || {};
+  if (dn.importId) DB.all('Docs', function (d) { return U.json(d.extra).importId === dn.importId; }).forEach(function (d) {
+    var p = MOVIMP.docText(d.type, U.json(d.extra).oldNo || '', dn.from, dn.to, WF.lines(d.id));
+    DB.update('Docs', d.id, { ref: p.ref, notes: p.notes });
+  });
+  DB.update('Settings', 'SUP_WT_V', { value: 9, note: 'رقم الإذن القديم في أذون استيراد حركات المخزن' });
   DB.reset();
 }
 function migrate17_() {
@@ -9753,6 +9765,14 @@ var MOVIMP = {
       ok: !P.problems.length };
   },
 
+  /** المرجع والشرح لإذن مستورد: رقم الإذن القديم (علشان المراجعة على الشيت) — وأذون الرصيد: جرد آخر يوم قبل الحركات */
+  docText: function (type, oldNo, from, to, lines) {
+    var per = 'استيراد حركات المخزن ' + (from || '') + ' → ' + (to || ''), kg = U.r(U.sum(lines || [], 'qty'), 1), n = (lines || []).length;
+    if (oldNo) return { ref: oldNo, notes: 'رقم المستند في شيت المخزن: ' + oldNo + ' — ' + per };
+    var day = from ? this.prevDay(from) : '';
+    if (type === 'ADJ') return { ref: 'جرد ' + day, notes: 'تسوية رصيد البكر على جرد آخر يوم ' + day + ' (شيت المخزن) — ' + n + ' بكرة — ' + per };
+    return { ref: 'جرد ' + day, notes: 'رصيد أول المدة: جرد البكر آخر يوم ' + day + ' من شيت المخزن (قبل حركات ' + (from || '') + ') — ' + n + ' بكرة / ' + kg + ' كجم' };
+  },
   /** سطر إذن مخزني: يتنفذ (بالدورة اللي عليها الإذن: تنفيذ مباشر أو تقديم ← تنفيذ) */
   exec_: function (user, id) {
     for (var i = 0; i < 3; i++) {
@@ -9777,7 +9797,7 @@ var MOVIMP = {
     if (P.newSuppliers.length) DB.insert('Suppliers', P.newSuppliers.map(strip));
     var importId = U.uid(), out = [], note = 'استيراد حركات المخزن ' + P.first + ' → ' + P.last;
     var save = function (doc, lines, oldNo) {
-      doc.notes = (oldNo ? 'إذن قديم رقم ' + oldNo + ' — ' : '') + note; doc.extra = { importId: importId, oldNo: oldNo || '' };
+      var tx = self.docText(doc.type, oldNo, P.first, P.last, lines); doc.notes = tx.notes; doc.ref = tx.ref; doc.extra = { importId: importId, oldNo: oldNo || '' };
       for (var i = 0; i < lines.length; i += 400) {
         var r = WF.save(user, JSON.parse(JSON.stringify(doc)), JSON.parse(JSON.stringify(lines.slice(i, i + 400))));
         var d = self.exec_(user, r.doc.id); out.push({ no: d.no, type: d.type, date: String(d.date).substring(0, 10), oldNo: oldNo || '', lines: Math.min(400, lines.length - i), status: d.status });
