@@ -2,8 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
   
-  <meta charset="utf-8">
-<meta name="robots" content="noindex">
+  <meta charset="utf-8"><meta name="robots" content="noindex">
 <script src="https://cdn.jsdelivr.net/gh/Mohamedelgazar-13/elgmax-site@main/brand.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Quick Pack ERP</title>
@@ -4977,6 +4976,8 @@ function route_(user, a, p) {
     case 'stageowners.save': AUTH.require(user, 'admin'); return STAGEOWN_SAVE_(user, p.owners);   // مسئولي مراحل الدورة المستندية لكل نوع مستند
     case 'custfix.preview': return CUSTFIX.preview(user, p.rows);   // تصحيح أكواد العملاء من ملف Excel مرفوع — معاينة
     case 'custfix.save': return CUSTFIX.apply(user, p.confirm, p.rows);
+    case 'movimp.preview': return MOVIMP.preview(user, p);   // استيراد رصيد البكر وحركات المخزن من الشيت القديم — معاينة
+    case 'movimp.save': return MOVIMP.apply(user, p);
     case 'audit.list': AUTH.require(user, 'admin,cfo,mgmt'); return DB.all('AuditLog').slice(-500).map(strip_).reverse();
   }
   throw new Error('ERR_ACTION ' + a);
@@ -6078,6 +6079,7 @@ var STOCKIMP = {
     var items = DB.all('Items'), byCode = {}, pts = {}, custIdx = {}, newItems = {}, newCust = {};
     items.forEach(function (i) { byCode[String(i.code)] = i; });
     DB.all('PaperTypes').forEach(function (t) { pts[self.norm(t.nameAr)] = t; });
+    (p.extraPapers || []).forEach(function (t) { pts[self.norm(t.nameAr)] = t; });   // أنواع ورق هتتضاف مع التطبيق (أو اسم بديل لنوع موجود)
     DB.all('Customers').forEach(function (c) { custIdx[self.norm(c.nameAr)] = c; });
     var makers = {}; DB.all('Makers').forEach(function (m) { makers[self.norm(m.nameAr)] = m.code; });
     var whOf = function (type) { return WF.defaultWh({ REEL: 'RAW', SUP: 'SUP', INK: 'SUP', PKG: 'PKG', SPR: 'SPR', FG: 'FG', TRD: 'FG', WST: 'WST' }[type] || 'SUP'); };
@@ -9503,6 +9505,260 @@ var SOIMP = {
   }
 };
 
+/**
+ * 32_MovImport — استيراد رصيد البكر وحركات المخزن من شيت المخازن القديم (مرة واحدة لفترة 19–24 ديسمبر)
+ *  الملف فيه شيتين:
+ *   «الرصيد»  : رصيد كل بكرة قبل أول يوم (نفس شكل ملف الجرد) ← رصيد أول المدة (ملك كويك) / استلام أمانات (بكر العملاء)
+ *              ولو البكرة ليها رصيد على البرنامج من قبل ← إذن تسوية بالفرق بس (مفيش تكرار)
+ *   «الحركات» : توريد (من مورد ← إذن استلام / من عميل ← استلام أمانات) — صرف بكر على الباتش — مرتجع من الماكينة
+ *  كل الأذون بتتسجل بتاريخها الأصلي ورقم الإذن القديم في الملاحظات، وبتتنفذ مخزنياً (الرصيد يتحرك) — المراجعة والترحيل بالدورة العادية.
+ *  معاينة الأول (بتحاكي الرصيد بكرة بكرة)، والتطبيق مرة واحدة كله أو ولا حاجة. للأدمن بس.
+ */
+var MOVIMP = {
+  ROLES: 'admin',
+  KEY: 'MOVIMP_DONE',
+  S: function (v) { return String(v === null || v === undefined ? '' : v).replace(/\s+/g, ' ').trim(); },
+  num: function (v) { if (typeof v === 'number') return v; var x = parseFloat(String(v || '').replace(/,/g, '')); return isFinite(x) ? x : 0; },
+  norm: function (s) { return String(s || '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[\u064B-\u0652\u0640]/g, '').replace(/[\s\-–_.()\/]/g, '').toLowerCase(); },
+  day: function (v) {
+    if (v instanceof Date) return U.fmtDate(v);
+    var s = String(v || '').trim(), m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) return m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
+    m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (m) return m[3] + '-' + ('0' + m[1]).slice(-2) + '-' + ('0' + m[2]).slice(-2);   // شيت جوجل: شهر/يوم/سنة
+    return '';
+  },
+  prevDay: function (d) { var a = String(d).split('-').map(Number), t = new Date(Date.UTC(a[0], a[1] - 1, a[2] - 1)); return t.getUTCFullYear() + '-' + ('0' + (t.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + t.getUTCDate()).slice(-2); },
+  KINDS: { 'توريد': 'IN', 'صرف': 'ISS', 'مرتجع': 'RET' },
+  LAYERS: { Face: 1, Fl1: 1, Med: 1, Fl2: 1, Back: 1 },
+
+  /** صفوف شيت الحركات ← كائنات بأسماء الأعمدة */
+  moves_: function (rows) {
+    rows = rows || []; var hi = -1, H = {};
+    for (var i = 0; i < Math.min(rows.length, 10) && hi < 0; i++) { var r = (rows[i] || []).map(this.S); if (r.indexOf('النوع') >= 0 && r.indexOf('كود البكر') >= 0) { hi = i; r.forEach(function (h, j) { if (h && H[h] === undefined) H[h] = j; }); } }
+    if (hi < 0) throw new Error('ERR_MOVIMP_HEADER');
+    var self = this, out = [];
+    for (var k = hi + 1; k < rows.length; k++) {
+      var r2 = rows[k] || [], g = function (n) { return H[n] === undefined ? '' : r2[H[n]]; }, kind = self.KINDS[self.S(g('النوع'))];
+      if (!kind) { if (self.S(g('النوع'))) out.push({ n: k + 1, kind: '', err: 'نوع الحركة «' + self.S(g('النوع')) + '» مش معروف (توريد / صرف / مرتجع)' }); continue; }
+      out.push({ n: k + 1, seq: self.num(g('م')) || k, date: self.day(g('التاريخ')), kind: kind, no: self.S(g('رقم الإذن')), supplier: self.S(g('المورد')), company: self.S(g('الشركة')),
+        paper: self.S(g('الصنف')), width: self.num(g('المقاس')), gsm: self.num(g('الجرام')), code: self.S(g('كود الصنف')), reel: self.S(g('كود البكر')), qty: self.num(g('الكمية')),
+        batch: self.S(g('الباتش')).toUpperCase(), layer: self.S(g('الطبقة')) });
+    }
+    return out;
+  },
+
+  /** الخطة كاملة من غير ما تكتب حاجة: الأذون اللي هتتعمل + محاكاة الرصيد + المشاكل */
+  plan_: function (user, p) {
+    var self = this, probs = [], warns = [], openRows = p.open || [], M = this.moves_(p.moves);
+    M.filter(function (m) { return m.err; }).forEach(function (m) { probs.push('سطر ' + m.n + ': ' + m.err); });
+    M = M.filter(function (m) { return !m.err; }).sort(function (a, b) { return a.seq - b.seq; });
+    var days = M.map(function (m) { return m.date; }).filter(function (d) { return d; }).sort(), first = days[0] || '', last = days[days.length - 1] || '';
+    M.forEach(function (m) { if (!m.date) probs.push('سطر ' + m.n + ': التاريخ فاضي'); if (!m.reel) probs.push('سطر ' + m.n + ': كود البكر فاضي'); if (!(m.qty > 0)) probs.push('سطر ' + m.n + ': الكمية لازم تبقى أكبر من صفر'); });
+    // تاريخ الرصيد: اليوم اللي قبل أول حركة
+    var openDate = p.openDate || (first ? this.prevDay(first) : '');
+    var od = String(U.setting('OPEN_DATE', '') || '').substring(0, 10), lock = String(U.setting('LOCK_DATE', '') || '').substring(0, 10);
+    if (od && openDate < od) { if (od <= first) { warns.push('بداية الفترة على البرنامج ' + od + ' ← الرصيد هيتسجل بتاريخ ' + od); openDate = od; } else probs.push('بداية الفترة على البرنامج (' + od + ') بعد أول حركة (' + first + ') — غيّرها من الإعدادات الأول'); }
+    if (lock && first && first <= lock) probs.push('الفترة مقفولة لحد ' + lock + ' — مينفعش تتسجل حركات قبلها');
+
+    // 1) الرصيد + بكر التوريد: نفس محلل ملف الجرد (الأصناف / الملكية / العملاء الجدد) في مرة واحدة
+    var H0 = ['الشركة', 'الصنف', 'المقاس', 'الجرام', 'كود الصنف', 'الكمية', 'كود البكر', 'تاريخ التوريد'];
+    var openN = Math.max(0, openRows.length - 1), oh = (openRows[0] || []).map(this.S), idx = H0.map(function (h) { return oh.indexOf(h); });
+    if (openRows.length && idx.some(function (j) { return j < 0; })) throw new Error('ERR_MOVIMP_OPEN_HEADER');
+    var all = [H0];
+    for (var i = 1; i < openRows.length; i++) all.push(idx.map(function (j) { return openRows[i][j]; }));
+    var rc = M.filter(function (m) { return m.kind === 'IN'; });
+    rc.forEach(function (m) { all.push([m.company, m.paper, m.width, m.gsm, m.code, m.qty, m.reel, m.date]); });
+    // أنواع الورق: الاسم بالظبط ← نفسه، اسم بديل معروف ← النوع الموجود، غير كده ← نوع جديد بيتضاف مع التطبيق (مش أقرب اسم — «تست عادي سيفتى» مش «تست عادي»)
+    var pmap = SOIMP.paperMap_(), extra = [], newPapers = [], seenP = {}, mxP = 0;
+    DB.all('PaperTypes').forEach(function (x) { var mm = String(x.code).match(/(\d+)$/); if (mm) mxP = Math.max(mxP, +mm[1]); });
+    all.slice(1).forEach(function (r0) {
+      var nm = self.S(r0[1]), k = SOIMP.norm(nm); if (!nm || seenP[k]) return; seenP[k] = 1;
+      var pp = SOIMP.paper_(nm, pmap);
+      if (pp.how === 'ok') return;
+      if (pp.how === 'alias') { extra.push(DB.get('PaperTypes', pp.code) ? { code: pp.code, nameAr: nm } : null); return; }
+      mxP++; var np = { code: 'P' + mxP, nameAr: nm, short: '', role: /فلوت|حشو/.test(nm) ? 'FLUTE' : 'LINER', active: true }; extra.push(np); newPapers.push(np);
+    });
+    extra = extra.filter(function (x) { return x; });
+    if (newPapers.length) warns.push(newPapers.length + ' نوع ورق مش موجود على البرنامج وهيتضاف: ' + newPapers.map(function (x) { return x.nameAr; }).join('، '));
+    var A = all.length > 1 ? STOCKIMP.analyze(user, { rows: all, mode: 'OPEN', kind: 'REEL', extraPapers: extra }) : { rows: [], newItems: [], newCustomers: [] };
+    var byN = {}; A.rows.forEach(function (o) { byN[o.n] = o; });
+    var info = {};   // كود البكر ← الصنف والملكية
+    var opening = [], adj = [], rcvOf = {};
+    for (var r = 2; r <= all.length; r++) {
+      var o = byN[r]; if (!o) continue;
+      var isOpen = r <= openN + 1, src = isOpen ? 'الرصيد سطر ' + r : 'الحركات سطر ' + rc[r - openN - 2].n;
+      if (o.status === 'err' && /رصيدها قائم/.test(o.msg)) { o.status = 'ok'; o.msg = ''; o._booked = 1; }
+      if (o.status === 'err') { probs.push(src + ' (' + (o.reel || '') + '): ' + o.msg); continue; }
+      if (o.status === 'skip') continue;
+      info[o.reel] = { item: o.item, itemName: o.itemName, owner: o.owner, party: o.party || '', partyName: o.partyName || '', wh: o.wh, price: o.price };
+      if (isOpen) opening.push(o); else rcvOf[rc[r - openN - 2].n] = o;
+    }
+    // الرصيد: البكرة اللي ليها رصيد على البرنامج ← تسوية بالفرق، والباقي رصيد أول مدة / أمانات
+    var RAWS = {}; DB.all('Warehouses').forEach(function (w) { if (w.type === 'RAW' || w.type === 'CONS') RAWS[w.code] = 1; });
+    var book = {}; INV.balances({ byReel: true }).forEach(function (b) { if (!b.reel || !RAWS[b.wh] || Math.abs(b.qty) < 0.0005) return; (book[b.reel] = book[b.reel] || []).push(b); });
+    var inFile = {}; opening.forEach(function (o) { inFile[o.reel] = 1; });
+    var openLines = [];
+    opening.forEach(function (o) {
+      var bk = book[o.reel] || [], bq = U.sum(bk, 'qty');
+      if (Math.abs(bq) < 0.0005) { if (o._booked) probs.push('البكرة ' + o.reel + ' ليها رصيد على البرنامج تحت التشغيل / بره المخازن — رجّعها الأول'); else openLines.push(o); return; }
+      var w0 = bk[0].wh, diff = U.r(o.qty - bq, 3);
+      bk.slice(1).forEach(function (b) { adj.push({ item: b.item, reel: o.reel, qty: -b.qty, wh: b.wh, owner: b.owner, book: b.qty, counted: 0 }); diff = U.r(diff + b.qty, 3); });
+      if (Math.abs(diff) >= 0.0005) adj.push({ item: bk[0].item, reel: o.reel, qty: diff, wh: w0, owner: bk[0].owner, book: bk[0].qty, counted: o.qty, price: o.owner === 'QP' ? o.price : '' });
+      info[o.reel].wh = w0;
+    });
+    // بكر ليها رصيد على البرنامج ومش موجودة في الرصيد ← تتصفّر
+    var zeroed = 0;
+    if (openRows.length > 1) Object.keys(book).forEach(function (rl) { if (inFile[rl]) return; book[rl].forEach(function (b) { if (b.qty <= 0.0005) return; zeroed++; adj.push({ item: b.item, reel: rl, qty: -b.qty, wh: b.wh, owner: b.owner, book: b.qty, counted: 0 }); }); });
+    if (adj.length) warns.push(adj.length + ' بكرة ليها رصيد على البرنامج من قبل ← إذن تسوية بالفرق بس' + (zeroed ? ' (منهم ' + zeroed + ' مش في الرصيد فهتتصفّر)' : ''));
+
+    // 2) الموردين (توريد ملك كويك)
+    var supIdx = {}, newSup = {}; DB.all('Suppliers').forEach(function (s) { supIdx[self.norm(s.nameAr)] = s; });
+    var supOf = function (name) {
+      var k = self.norm(name); if (!k) return null; if (supIdx[k]) return supIdx[k]; if (newSup[k]) return newSup[k];
+      var hit = Object.keys(supIdx).filter(function (x) { return x.length > 3 && (x.indexOf(k) >= 0 || k.indexOf(x) >= 0); })[0]; if (hit) return supIdx[hit];
+      var n0 = DB.all('Suppliers').length + Object.keys(newSup).length + 1, code;
+      do { code = 'S9' + ('0000' + n0).slice(-4); n0++; } while (DB.get('Suppliers', code));
+      return (newSup[k] = { code: code, nameAr: name, category: 'RAW', active: true, _new: 1 });
+    };
+
+    // 3) الأذون بالترتيب الأصلي — كل إذن قديم ممكن يطلع أكتر من إذن (مورد / أمانات، مرتجع لمخزن البكر / الأمانات)
+    var WH = { RAW: WF.defaultWh('RAW'), CONS: WF.defaultWh('CONS'), WIP: WF.defaultWh('WIP') }, docs = [], dk = {}, missBatch = {}, oddBatch = {}, existB = {};
+    DB.all('Batches').forEach(function (b) { existB[String(b.batch).toUpperCase()] = b.batch; });
+    var reelInfo = function (rl) {
+      if (info[rl]) return info[rl];
+      var re = DB.get('Reels', rl); if (!re) return null; var it = DB.get('Items', re.item) || {};
+      return (info[rl] = { item: re.item, itemName: it.nameAr || '', owner: re.owner || 'QP', party: re.ownerParty || '', wh: re.location || ((re.owner || 'QP') === 'QP' ? WH.RAW : WH.CONS) });
+    };
+    var docFor = function (key, mk) { if (!dk[key]) { dk[key] = mk(); dk[key].lines = []; docs.push(dk[key]); } return dk[key]; };
+    M.forEach(function (m) {
+      if (!m.date || !m.reel || !(m.qty > 0)) return;
+      if (m.kind === 'IN') {
+        var o = rcvOf[m.n]; if (!o) return;
+        if (o._booked) { probs.push('الحركات سطر ' + m.n + ': البكرة ' + m.reel + ' متسجلة على البرنامج ورصيدها قائم — يمكن التوريد ده اتسجل قبل كده'); return; }
+        if (o.owner === 'QP') {
+          var sp = supOf(m.supplier); if (!sp) { probs.push('الحركات سطر ' + m.n + ': اسم المورد فاضي'); return; }
+          var g = docFor('GRN|' + m.no + '|' + m.date + '|' + sp.code, function () { return { type: 'GRN', oldNo: m.no, date: m.date, party: sp.code, partyName: sp.nameAr, partyType: 'SUPP', wh: WH.RAW }; });
+          g.lines.push({ item: o.item, reel: m.reel, desc: o.itemName, qty: m.qty, unit: 'كجم', wh: WH.RAW, owner: 'QP', rdate: m.date });
+        } else {
+          var c = docFor('CIN|' + m.no + '|' + m.date + '|' + o.party, function () { return { type: 'CIN', oldNo: m.no, date: m.date, party: o.party, partyName: o.partyName, partyType: 'CUST', wh: WH.CONS }; });
+          c.lines.push({ item: o.item, reel: m.reel, desc: o.itemName, qty: m.qty, unit: 'كجم', wh: WH.CONS, rdate: m.date });
+        }
+        return;
+      }
+      var ri = reelInfo(m.reel); if (!ri) { probs.push('الحركات سطر ' + m.n + ': البكرة ' + m.reel + ' مش في الرصيد ولا في التوريد ولا على البرنامج'); return; }
+      var b = m.batch;
+      if (!/^P\d+\/\d+$/.test(b)) { b = 'NB-' + m.no; oddBatch[m.no + ' (' + (m.batch || 'فاضي') + ')'] = b; }
+      else if (existB[b]) b = existB[b]; else missBatch[b] = 1;
+      if (m.kind === 'ISS') {
+        var d = docFor('ISS|' + m.no + '|' + m.date, function () { return { type: 'ISS', oldNo: m.no, date: m.date, wh: WH.RAW, wh2: WH.WIP, batch: b }; });
+        var ln = { item: ri.item, reel: m.reel, desc: ri.itemName, qty: m.qty, unit: 'كجم', batch: b, wh: '@' };
+        if (self.LAYERS[m.layer]) ln.layer = m.layer;
+        d.lines.push(ln);
+      } else {
+        var dest = (ri.owner || 'QP') === 'QP' ? WH.RAW : WH.CONS;
+        var rt = docFor('RET|' + m.no + '|' + m.date + '|' + dest, function () { return { type: 'RET', oldNo: m.no, date: m.date, wh: WH.WIP, wh2: dest, batch: b }; });
+        rt.lines.push({ item: ri.item, reel: m.reel, desc: ri.itemName, qty: m.qty, unit: 'كجم', batch: b, wh: WH.WIP });
+      }
+    });
+    if (Object.keys(oddBatch).length) warns.push('صرف من غير رقم باتش في الشيت ← اتسجل على باتش مؤقت باسم الإذن: ' + Object.keys(oddBatch).map(function (k) { return k + ' ← ' + oddBatch[k]; }).join('، ') + ' — عدّله بعدين لو تعرف الباتش');
+    var mb = Object.keys(missBatch).sort();
+    if (mb.length) warns.push(mb.length + ' باتش مش موجودين على البرنامج (البكر هيتصرف عليهم برقمهم، والتكلفة تتربط لما الأمر يتسجل): ' + mb.join('، '));
+
+    // 4) محاكاة الرصيد بكرة بكرة: الرصيد ← الأذون بالترتيب (البكرة مكانها بيتغير مع الصرف والمرتجع)
+    var bal = {}, at = {}, key = function (rl, wh, bt) { return rl + '|' + wh + '|' + (bt || ''); };
+    Object.keys(book).forEach(function (rl) { book[rl].forEach(function (x) { bal[key(rl, x.wh)] = (bal[key(rl, x.wh)] || 0) + x.qty; }); });
+    INV.balances({ byReel: true }).forEach(function (x) { if (x.reel && !RAWS[x.wh] && Math.abs(x.qty) > 0.0005) bal[key(x.reel, x.wh, x.batch)] = (bal[key(x.reel, x.wh, x.batch)] || 0) + x.qty; });
+    adj.forEach(function (l) { bal[key(l.reel, l.wh)] = (bal[key(l.reel, l.wh)] || 0) + l.qty; });
+    openLines.forEach(function (o) { bal[key(o.reel, o.wh)] = (bal[key(o.reel, o.wh)] || 0) + o.qty; at[o.reel] = o.wh; });
+    Object.keys(info).forEach(function (rl) { if (!at[rl]) at[rl] = info[rl].wh; });
+    var neg = [];
+    docs.forEach(function (d) {
+      d.lines.forEach(function (l) {
+        if (d.type === 'GRN' || d.type === 'CIN') { bal[key(l.reel, l.wh)] = (bal[key(l.reel, l.wh)] || 0) + l.qty; at[l.reel] = l.wh; return; }
+        var from = d.type === 'ISS' ? (at[l.reel] || WH.RAW) : WH.WIP, fb = d.type === 'ISS' ? '' : l.batch, to = d.wh2, tb = d.type === 'ISS' ? l.batch : '';
+        if (d.type === 'ISS') l.wh = from;
+        var k1 = key(l.reel, from, fb); bal[k1] = (bal[k1] || 0) - l.qty;
+        if (bal[k1] < -0.05) neg.push(d.type + ' ' + d.oldNo + ' (' + d.date + '): البكرة ' + l.reel + ' — الرصيد ' + U.r(bal[k1] + l.qty, 1) + ' والمطلوب ' + l.qty);
+        bal[key(l.reel, to, tb)] = (bal[key(l.reel, to, tb)] || 0) + l.qty; if (d.type === 'RET') at[l.reel] = to;
+      });
+    });
+    neg.slice(0, 30).forEach(function (x) { probs.push(x); }); if (neg.length > 30) probs.push('و' + (neg.length - 30) + ' كمان');
+
+    // 5) حركات متسجلة على البرنامج في نفس الفترة (علشان ماتتكررش)
+    var ST = { GRN: 1, CIN: 1, ISS: 1, RET: 1, OPEN: 1, ADJ: 1 }, done = U.json(U.setting(this.KEY, '')) || {};
+    var exist = first ? DB.all('Docs', function (d) { var dd = String(d.date).substring(0, 10); return ST[d.type] && d.status !== 'CANCELLED' && d.status !== 'REJECTED' && dd >= first && dd <= last; }) : [];
+    if (exist.length) warns.push(exist.length + ' إذن مخزني متسجل على البرنامج في نفس الفترة (' + first + ' → ' + last + '): ' + exist.slice(0, 15).map(function (d) { return d.no; }).join('، ') + (exist.length > 15 ? ' …' : '') + ' — لو دول نفس الحركات الغيهم الأول علشان ماتتكررش');
+    if (done.importId) probs.push('الاستيراد ده اتعمل قبل كده (' + String(done.at || '').substring(0, 16) + ') — ' + (done.docs || []).length + ' إذن');
+
+    var sumBy = function (t) { var ds = docs.filter(function (d) { return d.type === t; }); return { docs: ds.length, lines: U.sum(ds, function (d) { return d.lines.length; }), qty: U.r(U.sum(ds, function (d) { return U.sum(d.lines, 'qty'); }), 1) }; };
+    var own = openLines.filter(function (o) { return o.owner === 'QP'; }), cons = openLines.filter(function (o) { return o.owner !== 'QP'; });
+    return { first: first, last: last, openDate: openDate, problems: probs, warnings: warns, openLines: openLines, adj: adj, docs: docs, newItems: A.newItems || [], newCustomers: A.newCustomers || [],
+      newSuppliers: Object.keys(newSup).map(function (k) { return newSup[k]; }), newPapers: newPapers, existing: exist.length, missingBatches: mb,
+      summary: { open: { reels: own.length, qty: U.r(U.sum(own, 'qty'), 1) }, consign: { reels: cons.length, qty: U.r(U.sum(cons, 'qty'), 1), parties: Object.keys(cons.reduce(function (a, o) { a[o.party] = 1; return a; }, {})).length },
+        adj: { lines: adj.length, qty: U.r(U.sum(adj, 'qty'), 1) }, GRN: sumBy('GRN'), CIN: sumBy('CIN'), ISS: sumBy('ISS'), RET: sumBy('RET') } };
+  },
+
+  preview: function (user, p) {
+    AUTH.require(user, this.ROLES);
+    var P = this.plan_(user, p || {});
+    var byDay = {}; P.docs.forEach(function (d) { var x = byDay[d.date] || (byDay[d.date] = { date: d.date, GRN: 0, CIN: 0, ISS: 0, RET: 0, inQty: 0, issQty: 0, retQty: 0 }); x[d.type]++; var q = U.sum(d.lines, 'qty'); if (d.type === 'GRN' || d.type === 'CIN') x.inQty += q; else if (d.type === 'ISS') x.issQty += q; else x.retQty += q; });
+    return { first: P.first, last: P.last, openDate: P.openDate, problems: P.problems, warnings: P.warnings, summary: P.summary, existing: P.existing,
+      newItems: P.newItems.length, newCustomers: P.newCustomers.map(function (c) { return c.nameAr; }), newSuppliers: P.newSuppliers.map(function (s) { return s.nameAr; }), missingBatches: P.missingBatches,
+      days: Object.keys(byDay).sort().map(function (k) { var x = byDay[k]; x.inQty = U.r(x.inQty, 1); x.issQty = U.r(x.issQty, 1); x.retQty = U.r(x.retQty, 1); return x; }),
+      docs: P.docs.map(function (d) { return { type: d.type, oldNo: d.oldNo, date: d.date, party: d.partyName || '', batch: d.batch || '', lines: d.lines.length, qty: U.r(U.sum(d.lines, 'qty'), 1) }; }),
+      ok: !P.problems.length };
+  },
+
+  /** سطر إذن مخزني: يتنفذ (بالدورة اللي عليها الإذن: تنفيذ مباشر أو تقديم ← تنفيذ) */
+  exec_: function (user, id) {
+    for (var i = 0; i < 3; i++) {
+      var d = DB.get('Docs', id); if (['EXECUTED', 'REVIEWED', 'POSTED'].indexOf(d.status) >= 0) return d;
+      var a = WF.actions(user, d), act = a.indexOf('execute') >= 0 ? 'execute' : a.indexOf('submit') >= 0 ? 'submit' : '';
+      if (!act) throw new Error('ERR_ACTION execute ' + d.no);
+      WF.act(user, id, act, 'استيراد حركات المخزن');
+    }
+    return DB.get('Docs', id);
+  },
+
+  apply: function (user, p) {
+    AUTH.require(user, this.ROLES); p = p || {};
+    if (p.confirm !== 'تطبيق' && p.confirm !== 'APPLY') throw new Error('ERR_CONFIRM');
+    var P = this.plan_(user, p), self = this;
+    if (P.problems.length) throw new Error('ERR_MOVIMP ' + P.problems.slice(0, 5).join(' | '));
+    var bk = null; try { bk = ADMIN.backup(user, 'قبل استيراد حركات المخزن'); } catch (e) {}
+    var strip = function (x) { var o = {}; for (var k in x) if (k !== '_new' && k !== 'group') o[k] = x[k]; return o; };
+    if (P.newPapers.length) DB.insert('PaperTypes', P.newPapers.map(strip));
+    if (P.newItems.length) DB.insert('Items', P.newItems.map(strip));
+    if (P.newCustomers.length) DB.insert('Customers', P.newCustomers.map(strip));
+    if (P.newSuppliers.length) DB.insert('Suppliers', P.newSuppliers.map(strip));
+    var importId = U.uid(), out = [], note = 'استيراد حركات المخزن ' + P.first + ' → ' + P.last;
+    var save = function (doc, lines, oldNo) {
+      doc.notes = (oldNo ? 'إذن قديم رقم ' + oldNo + ' — ' : '') + note; doc.extra = { importId: importId, oldNo: oldNo || '' };
+      for (var i = 0; i < lines.length; i += 400) {
+        var r = WF.save(user, JSON.parse(JSON.stringify(doc)), JSON.parse(JSON.stringify(lines.slice(i, i + 400))));
+        var d = self.exec_(user, r.doc.id); out.push({ no: d.no, type: d.type, date: String(d.date).substring(0, 10), oldNo: oldNo || '', lines: Math.min(400, lines.length - i), status: d.status });
+      }
+    };
+    // الرصيد: تسوية الفروق الأول (علشان البكرة تفضى)، وبعدين رصيد أول المدة لكل مخزن والأمانات لكل عميل
+    if (P.adj.length) save({ type: 'ADJ', date: P.openDate, wh: WF.defaultWh('RAW') }, P.adj.map(function (l) { var o = { item: l.item, reel: l.reel, qty: l.qty, unit: 'كجم', wh: l.wh, owner: l.owner, book: l.book, counted: l.counted }; if (l.price) o.price = l.price; return o; }), '');
+    var g = {};
+    P.openLines.forEach(function (o) { var k = o.owner === 'QP' ? 'OPEN|' + o.wh : 'CIN|' + o.party; (g[k] = g[k] || { o: o, lines: [] }).lines.push(o); });
+    Object.keys(g).forEach(function (k) {
+      var o = g[k].o, doc = o.owner === 'QP' ? { type: 'OPEN', date: P.openDate, wh: o.wh } : { type: 'CIN', date: P.openDate, wh: o.wh, partyType: 'CUST', party: o.party };
+      save(doc, g[k].lines.map(function (x) { var l = { item: x.item, reel: x.reel, desc: x.itemName, qty: x.qty, unit: 'كجم', wh: x.wh, owner: x.owner }; if (x.owner === 'QP' && x.price !== '' && x.price !== undefined) l.price = x.price; if (x.rdate) l.rdate = x.rdate; if (x.maker) l.maker = x.maker; return l; }), '');
+    });
+    // الحركات بالترتيب الأصلي
+    P.docs.forEach(function (d) {
+      var doc = { type: d.type, date: d.date, wh: d.wh }; if (d.wh2) doc.wh2 = d.wh2; if (d.batch) doc.batch = d.batch; if (d.party) { doc.party = d.party; doc.partyType = d.partyType; }
+      save(doc, d.lines, d.oldNo);
+    });
+    DB.upsert('Settings', { key: this.KEY, value: JSON.stringify({ importId: importId, at: U.now(), by: user.username, from: P.first, to: P.last, docs: out.map(function (x) { return x.no; }) }), note: 'استيراد حركات المخزن من الشيت القديم (مرة واحدة)' });
+    DB.insert('Imports', { id: importId, at: U.now(), user: user.username, mode: 'MOVES', kind: 'REEL', source: p.fileName || '', rows: (p.moves || []).length, ok: out.length, skipped: 0, docs: JSON.stringify(out.map(function (x) { return x.no; })) });
+    audit_(user.username, 'MOV_IMPORT', 'Docs', importId, { docs: out.length, from: P.first, to: P.last });
+    var cnt = {}; out.forEach(function (x) { cnt[x.type] = (cnt[x.type] || 0) + 1; });
+    return { importId: importId, docs: out, counts: cnt, summary: P.summary, backup: bk };
+  }
+};
+
 /** ELG MAX — أيقونة التاب الموحّدة (الصورة نفسها متخزنة على موقع الشركة) */
 var ELG_ICON = 'https://cdn.jsdelivr.net/gh/Mohamedelgazar-13/elgmax-site@main/icon.png';
 function elgFav_(o) { try { return o.setFaviconUrl(ELG_ICON); } catch (e) { return o; } }
@@ -9690,7 +9946,7 @@ var ERRS = {
   ERR_REEL_EXISTS: ['كود البكرة موجود ورصيده قائم', 'Reel code already in stock'], ERR_QTY: ['الكمية غير صحيحة', 'Invalid quantity'], ERR_CASHBANK: ['اختر الخزينة/البنك', 'Choose cash/bank'],
   ERR_OLDPASS: ['كلمة المرور الحالية غير صحيحة', 'Current password is wrong'], ERR_SHORTPASS: ['كلمة المرور 6 أحرف على الأقل', 'Password must be at least 6 characters'], ERR_REQUIRED: ['حقل مطلوب', 'Required field'],
   ERR_ACCOUNT: ['حساب غير موجود', 'Account not found'], ERR_NOT_LEAF: ['الحساب ليس حساباً فرعياً', 'Not a posting account'], ERR_CC_REQ: ['الحساب يتطلب مركز تكلفة', 'Account requires a cost center'], ERR_GLMAP: ['ربط حساب ناقص في التوجيه المحاسبي', 'Missing account mapping'],
-  ERR_CASH_LOW: ['رصيد الخزينة/البنك لا يكفي', 'Insufficient cash/bank balance'], ERR_BEFORE_OPEN: ['التاريخ قبل بداية الفترة (الأرصدة الافتتاحية)', 'Date is before the opening date'], ERR_CONFIRM: ['اكتب كلمة التأكيد كما هي', 'Type the confirmation word exactly'],
+  ERR_CASH_LOW: ['رصيد الخزينة/البنك لا يكفي', 'Insufficient cash/bank balance'], ERR_BEFORE_OPEN: ['التاريخ قبل بداية الفترة (الأرصدة الافتتاحية)', 'Date is before the opening date'], ERR_CONFIRM: ['اكتب كلمة التأكيد كما هي', 'Type the confirmation word exactly'], ERR_MOVIMP_HEADER: ['شيت «الحركات» مافيهوش صف العناوين (النوع / كود البكر …)', 'Movements sheet header not found'], ERR_MOVIMP_OPEN_HEADER: ['شيت «الرصيد» لازم يبقى فيه: الشركة / الصنف / المقاس / الجرام / كود الصنف / الكمية / كود البكر / تاريخ التوريد', 'Balance sheet header is missing columns'], ERR_MOVIMP: ['في مشاكل في الملف — اعمل معاينة', 'The file has problems — preview first'],
   ERR_ACTION: ['إجراء غير مسموح في هذه الحالة', 'Action not allowed now'], ERR_PAYROLL_POSTED: ['المسير مرحل بالفعل', 'Payroll already posted'], ERR_FP_SQL: ['شغّل ملف التحديث 011 في Supabase الأول', 'Run update 011 in Supabase first'], ERR_PAYROLL_NOT_POSTED: ['المسير لسه ماترحّلش — صرف الرواتب بيكون بعد الترحيل', 'Payroll not posted yet'], ERR_PAYROLL_PAID: ['صرف رواتب الشهر ده متسجل بالفعل', 'Payroll payment already recorded'], ERR_PAYROLL_LOCKED: ['المسير اتعتمد أو اتراجع، رجّعه للتعديل من الدورة المستندية الأول قبل ما تحسبه تاني', 'Payroll already approved or reviewed — return it for correction first'], ERR_TPL_EMPTY: ['النموذج بدون عناصر', 'Template has no lines'],
   ERR_SLOW: ['البرنامج بيرد ببطء دلوقتي (النت شغال) — استنى شوية وافتح الصفحة تاني تتأكد إن العملية خلصت', 'The server is slow right now (you are online) — wait a bit and reopen the page to check'], ERR_BUSY: ['فيه حفظ تاني شغال دلوقتي — جرّب كمان ثواني', 'Another save is running — try again in a few seconds'],
   ERR_OFFLINE_NET: ['مفيش اتصال بالنت — العملية دي محتاجة نت', 'No connection — this needs internet'], ERR_OFFLINE_ACTION: ['الاعتماد/الترحيل محتاج نت — احفظ دلوقتي واعتمد لما النت يرجع', 'Approval/posting needs a connection — save now, approve when online'],
@@ -15218,6 +15474,35 @@ ROUTES.datatools = function (c) {
     $('#cfGo').disabled = !S.user.isAdmin;
   }).catch(fail); };
   $('#cfGo').onclick = function () { var cv = $('#cfC').value.trim(); confirmBox(en ? 'Apply customer codes from the file?' : 'تطبيق أكواد العملاء من الملف؟', function () { (CF_ROWS ? Promise.resolve(CF_ROWS) : cfRead()).then(function (rows) { return api('custfix.save', { confirm: cv, rows: rows }); }).then(function (r) { S.cache = {}; return reloadMeta().then(function () { $('#cfRes').innerHTML = '<p class="green">✔ ' + (en ? 'Done' : 'تم') + ' — ' + Object.keys(r.counts).map(function (k) { return AL[k][0] + ' ' + r.counts[k]; }).join(' · ') + '</p>' + (r.backup && r.backup.url ? '<a href="' + esc(r.backup.url) + '" target="_blank" rel="noopener">' + (en ? 'Backup copy' : 'النسخة الاحتياطية') + '</a>' : ''); }); }).catch(fail); }); };
+  /* استيراد رصيد البكر وحركات المخزن من الشيت القديم (شيت «الرصيد» + شيت «الحركات»): معاينة ← تطبيق */
+  var mv = document.createElement('div'); mv.className = 'card'; mv.style.marginTop = '14px';
+  mv.innerHTML = '<h3>📦 ' + (en ? 'Import reel balance + store movements (old sheet)' : 'استيراد رصيد البكر وحركات المخزن (من الشيت القديم)') + '</h3><p class="small muted">' + (en ? 'One Excel file with two sheets: «الرصيد» (each reel before the first day) and «الحركات» (receipts, issues to batches, returns). Every note is entered with its original date and number and executed so the balance shows. Reels already on the program get an adjustment with the difference only. A backup is taken first.' : 'ملف إكسل واحد فيه شيتين: «الرصيد» (رصيد كل بكرة قبل أول يوم) و«الحركات» (توريد، صرف على الباتشات، مرتجع من الماكينة). كل إذن بيتسجل بتاريخه ورقمه القديم ويتنفذ علشان الرصيد يبان. البكرة اللي ليها رصيد على البرنامج بتاخد تسوية بالفرق بس. بياخد نسخة احتياطية الأول.') + '</p><div class="toolbar"><input type="file" id="mvF" accept=".xlsx,.xls" class="in" style="max-width:280px"><button class="btn" id="mvPrev">🔍 ' + (en ? 'Preview' : 'معاينة') + '</button><input class="in" id="mvC" style="max-width:160px" placeholder="' + (en ? 'type APPLY' : 'اكتب «تطبيق»') + '"><button class="btn bad" id="mvGo" disabled>' + (en ? 'Apply' : 'تطبيق') + '</button></div><div id="mvRes"></div>';
+  c.appendChild(mv);
+  var MV = null, TN = { GRN: en ? 'Receipt (supplier)' : 'استلام من مورد', CIN: en ? 'Consignment receipt' : 'استلام أمانات', ISS: en ? 'Issue to batch' : 'صرف على باتش', RET: en ? 'Return from machine' : 'مرتجع من الماكينة' };
+  function mvRead() {
+    var f = $('#mvF').files[0]; if (!f) return Promise.reject(new Error(en ? 'Choose the Excel file first' : 'اختار ملف الإكسل الأول'));
+    return loadXLSX().then(function (X) { return f.arrayBuffer().then(function (buf) {
+      var wb = X.read(buf, { type: 'array', cellDates: false }), sh = function (n) { var w = wb.Sheets[n]; return w ? X.utils.sheet_to_json(w, { header: 1, raw: true, defval: '' }) : null; };
+      var mvs = sh('الحركات'); if (!mvs) throw new Error(en ? 'Sheet «الحركات» not found' : 'مالقيتش شيت «الحركات» في الملف');
+      MV = { open: sh('الرصيد') || [], moves: mvs, fileName: f.name }; return MV;
+    }); });
+  }
+  $('#mvF').onchange = function () { MV = null; $('#mvGo').disabled = true; $('#mvRes').innerHTML = ''; };
+  $('#mvPrev').onclick = function () { $('#mvRes').innerHTML = '<p class="muted">' + (en ? 'Checking…' : 'بيراجع…') + '</p>'; mvRead().then(function (d) { return api('movimp.preview', d); }).then(function (r) {
+    var sm = r.summary || {}, n = function (x) { return fmt(x || 0); };
+    var h = '<div class="toolbar" style="flex-wrap:wrap;gap:6px;margin:8px 0">' +
+      '<span class="pill ok">' + (en ? 'Opening (QP) ' : 'رصيد أول المدة (كويك) ') + r.openDate + ': ' + sm.open.reels + (en ? ' reels / ' : ' بكرة / ') + n(sm.open.qty) + ' كجم</span>' +
+      '<span class="pill info">' + (en ? 'Consignment: ' : 'أمانات العملاء: ') + sm.consign.reels + (en ? ' reels / ' : ' بكرة / ') + n(sm.consign.qty) + ' كجم (' + sm.consign.parties + (en ? ' customers' : ' عميل') + ')</span>' +
+      (sm.adj.lines ? '<span class="pill warn">' + (en ? 'Adjustments: ' : 'تسويات: ') + sm.adj.lines + ' (' + n(sm.adj.qty) + ' كجم)</span>' : '') +
+      ['GRN', 'CIN', 'ISS', 'RET'].map(function (k) { return '<span class="pill">' + TN[k] + ': ' + sm[k].docs + (en ? ' notes / ' : ' إذن / ') + n(sm[k].qty) + ' كجم</span>'; }).join('') + '</div>';
+    if (r.problems.length) h += '<div class="card" style="border-color:var(--bad)"><b class="bad">❌ ' + (en ? 'Fix these first:' : 'لازم يتصلحوا الأول:') + '</b><ul>' + r.problems.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
+    if (r.warnings.length) h += '<div class="card" style="border-color:var(--warn)"><b class="warn">⚠️ ' + (en ? 'Notes:' : 'ملاحظات:') + '</b><ul>' + r.warnings.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
+    if (r.newCustomers.length || r.newSuppliers.length || r.newItems) h += '<p class="small">' + (r.newItems ? (en ? 'New reel items: ' : 'أصناف بكر جديدة: ') + r.newItems + ' · ' : '') + (r.newCustomers.length ? (en ? 'New customers: ' : 'عملاء جداد: ') + esc(r.newCustomers.join('، ')) + ' · ' : '') + (r.newSuppliers.length ? (en ? 'New suppliers: ' : 'موردين جداد: ') + esc(r.newSuppliers.join('، ')) : '') + '</p>';
+    h += '<h4>' + (en ? 'By day' : 'باليوم') + '</h4>' + table([{ l: en ? 'Date' : 'التاريخ', k: 'date' }, { l: TN.GRN, k: 'GRN' }, { l: TN.CIN, k: 'CIN' }, { l: en ? 'Received kg' : 'الوارد كجم', k: 'inQty', f: function (x) { return n(x.inQty); } }, { l: TN.ISS, k: 'ISS' }, { l: en ? 'Issued kg' : 'المنصرف كجم', k: 'issQty', f: function (x) { return n(x.issQty); } }, { l: TN.RET, k: 'RET' }, { l: en ? 'Returned kg' : 'المرتجع كجم', k: 'retQty', f: function (x) { return n(x.retQty); } }], r.days);
+    h += '<details style="margin-top:8px"><summary>' + (en ? 'All notes that will be created' : 'كل الأذون اللي هتتعمل') + ' (' + r.docs.length + ')</summary>' + table([{ l: en ? 'Date' : 'التاريخ', k: 'date' }, { l: en ? 'Type' : 'النوع', k: 'type', f: function (x) { return TN[x.type]; } }, { l: en ? 'Old no.' : 'رقم الإذن القديم', k: 'oldNo' }, { l: en ? 'Party' : 'الجهة', k: 'party' }, { l: en ? 'Batch' : 'الباتش', k: 'batch' }, { l: en ? 'Lines' : 'السطور', k: 'lines' }, { l: en ? 'Kg' : 'كجم', k: 'qty', f: function (x) { return n(x.qty); } }], r.docs) + '</details>';
+    $('#mvRes').innerHTML = h; $('#mvGo').disabled = !r.ok || !S.user.isAdmin;
+  }).catch(function (e) { $('#mvRes').innerHTML = ''; fail(e); }); };
+  $('#mvGo').onclick = function () { var cv = $('#mvC').value.trim(); confirmBox(en ? 'Create and execute all these store notes?' : 'تسجيل وتنفيذ كل الأذون دي؟', function () { $('#mvRes').insertAdjacentHTML('afterbegin', '<p class="muted" id="mvWait">' + (en ? 'Working… this can take a few minutes' : 'شغال… ممكن ياخد كام دقيقة') + '</p>'); (MV ? Promise.resolve(MV) : mvRead()).then(function (d) { var q = {}; for (var k in d) q[k] = d[k]; q.confirm = cv; return api('movimp.save', q); }).then(function (r) { S.cache = {}; BATCHES = null; REELS = null; return reloadMeta().then(function () { $('#mvRes').innerHTML = '<p class="green">✔ ' + (en ? 'Done — ' : 'تم — ') + r.docs.length + (en ? ' notes: ' : ' إذن: ') + Object.keys(r.counts).map(function (k) { return (TN[k] || k) + ' ' + r.counts[k]; }).join(' · ') + '</p><p class="small muted">' + (en ? 'Stock is updated. Finance reviews and posts them in the normal cycle.' : 'الرصيد اتحرك. المالية تراجع وترحّل بالدورة العادية.') + '</p>' + (r.backup && r.backup.url ? '<a href="' + esc(r.backup.url) + '" target="_blank" rel="noopener">' + (en ? 'Backup copy' : 'النسخة الاحتياطية') + '</a>' : ''); }); }).catch(function (e) { var w = $('#mvWait'); if (w) w.remove(); fail(e); }); }); };
   if ($('#rstDemo2')) $('#rstDemo2').onclick = function () { confirmBox(t('resetDemo'), function () { window.resetDemo && window.resetDemo(); }); };
 };
 </script>
