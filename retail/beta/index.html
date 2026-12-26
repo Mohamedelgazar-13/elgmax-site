@@ -2196,7 +2196,7 @@ function showLogin(msg) {
 }
 function doLogin() {
   if ($('lurlw').style.display !== 'none') { SERVER = val('lurl').trim(); lsSet('erp_url', SERVER); if (!SERVER) return ($('lmsg').textContent = '\u0627\u0643\u062a\u0628 \u0631\u0627\u0628\u0637 \u0627\u0644\u0633\u064a\u0631\u0641\u0631'); }
-  busy(1); rawCall('login', [null, val('lu').trim(), val('lp')]).then(function (r) { busy(-1); TK = r.token; lsSet('erp_tk', TK); return loadMaster().then(function () { ME = M.me; lsSet('erp_me', ME); buildApp(); }); }).catch(function (e) { busy(-1); $('lmsg').textContent = e.message; });
+  busy(1); tmark('ضغط دخول'); rawCall('login', [null, val('lu').trim(), val('lp')]).then(function (r) { busy(-1); tmark('رد تسجيل الدخول'); TK = r.token; lsSet('erp_tk', TK); return loadMaster().then(function () { tmark('البيانات الأساسية وصلت'); ME = M.me; lsSet('erp_me', ME); buildApp(); }); }).catch(function (e) { busy(-1); $('lmsg').textContent = e.message; });
 }
 function logout() { api('logout').catch(function () {}); TK = ''; lsSet('erp_tk', ''); showLogin(''); }
 function boot() {
@@ -2214,12 +2214,17 @@ function boot() {
    بعد الدخول: تصريح مؤقت للقراءة + نسخة من كود السيرفر بتشتغل في المتصفح على بيانات Supabase.
    أي حفظ بيعدي على السيرفر زي ما هو، وبعدها الشاشة بتتحدّث. أي خطأ ← بيرجع للسيرفر تلقائياً.
    إيقافها على جهاز: localStorage.erp_direct='off' — ومقارنة محلي/سيرفر: localStorage.erp_le_verify='1' */
+var TM = { t0: (window.performance ? performance.now() : 0), m: [], sh: [] };
+function tmark(n) { try { TM.m.push([n, Math.round(performance.now() - TM.t0)]); } catch (e) {} }
 var LE = { ready: false, loading: false, cfg: null, code: null, data: {}, vers: {}, maxAt: '', win: null, frame: null, timer: null, stats: { local: 0, fallback: 0 } };
 var LE_READ = { whoami: 1, getMaster: 1, mList: 1, repsReport: 1, getSettings: 1, getInvoice: 1, listInvoices: 1, listVouchers: 1, listJournal: 1, getJournal: 1, stockBalance: 1, stockCard: 1, stockCountPrepare: 1, drawerPrepare: 1, listDrawers: 1, attList: 1, attendanceDay: 1, advanceList: 1, payrollPrepare: 1, ticketList: 1, customer360: 1, campList: 1, campReport: 1, audience: 1, bcOptions: 1, bcSource: 1, bcAudience: 1, bcList: 1, trialBalance: 1, ledger: 1, incomeStatement: 1, balanceSheet: 1, ratios: 1, partyStatement: 1, partiesReport: 1, salesAnalysis: 1, purchaseAnalysis: 1, treasuryBalances: 1, dashboard: 1 };
 function leFlag(k) { try { var v = localStorage.getItem(k); return v === null ? '' : String(v).replace(/^"|"$/g, ''); } catch (e) { return ''; } }
 function leHdr() { return { apikey: LE.cfg.key, Authorization: 'Bearer ' + LE.cfg.token }; }
 function leGet(path, xh, cnt) { var h = leHdr(); if (xh) Object.keys(xh).forEach(function (k) { h[k] = xh[k]; }); return fetch(LE.cfg.url + '/rest/v1/' + path, { headers: h }).then(function (r) { if (!r.ok) throw new Error('SB ' + r.status); if (cnt) { var m = /\/(\d+)$/.exec(r.headers.get('content-range') || ''); return m ? Number(m[1]) : 0; } return r.json(); }); }
 function leSheet(name) {
+  var t1 = performance.now(); return leSheet0(name).then(function (d) { TM.sh.push([name, d ? d.length - 1 : 0, Math.round(performance.now() - t1)]); return d; });
+}
+function leSheet0(name) {
   var c = LE.cfg.company, base = 'elg_rows?select=row_key,row_no,data&company_id=eq.' + c + '&sheet=eq.' + encodeURIComponent(name) + '&order=row_no&limit=1000';
   function page(off) { return leGet(base + '&offset=' + off); }
   // أول صفحة بنعرف منها لو فيه كمان، وباقي الصفحات بتتحمّل بالتوازي
@@ -2272,7 +2277,7 @@ function leReady(cfg) {
   if (LE.timer) clearInterval(LE.timer); LE.timer = setInterval(lePoll, 15000);
   setTimeout(leRefreshToken, Math.max(60000, cfg.exp - Date.now() - 15 * 60000));
   try { console.info('⚡ القراءة المباشرة من Supabase شغالة — ' + Object.keys(LE.data).length + ' ورقة'); } catch (e) {}
-  leBadge(true); if (LE.done) LE.done();
+  tmark('القراءة السريعة جاهزة'); leBadge(true); if (LE.done) LE.done();
 }
 function leSync() {
   return leGet('elg_sheet_ver?select=sheet,ver,updated_at&company_id=eq.' + LE.cfg.company).then(function (v) {
@@ -2283,38 +2288,43 @@ function leSync() {
 }
 function leStart() {
   if (LE.loading || LE.ready || !TK || !window.fetch || leFlag('erp_direct') === 'off') return;
-  LE.loading = true; LE.readyP = new Promise(function (res) { LE.done = res; });
+  LE.loading = true; tmark('بدء تجهيز القراءة السريعة'); LE.readyP = new Promise(function (res) { LE.done = res; });
   var cc = null; try { cc = JSON.parse(localStorage.getItem('erp_lecfg') || 'null'); } catch (e) {}
   var fast = !!(cc && cc.tk === TK && cc.cfg && cc.cfg.enabled && cc.cfg.exp - Date.now() > 20 * 60000);
   var cfgP = fast ? Promise.resolve(cc.cfg) : rawCall('sbAccess', [TK]).then(function (cfg) { if (cfg && cfg.enabled) { try { localStorage.setItem('erp_lecfg', JSON.stringify({ tk: TK, cfg: cfg })); } catch (e) {} } return cfg; });
   cfgP.then(function (cfg) {
     if (!cfg || !cfg.enabled) { LE.loading = false; if (LE.done) LE.done(); return; }
-    LE.cfg = cfg;
+    LE.cfg = cfg; tmark(fast ? 'إعداد Supabase من الكاش' : 'إعداد Supabase (sbAccess) وصل');
     var cached = null; try { cached = JSON.parse(localStorage.getItem('erp_srvjs') || 'null'); } catch (e) {}
     var useCached = cached && cached.code && (fast || cached.ver === cfg.srvVer);
     var codeP = useCached ? Promise.resolve(cached.code) : rawCall('srvJs', [TK]).then(function (r) { try { localStorage.setItem('erp_srvjs', JSON.stringify(r)); } catch (e) { try { localStorage.removeItem('erp_srvjs'); } catch (x) {} } return r.code; });
     var idxP = leIdbGet(cfg.company + ':__idx');
     return Promise.all([codeP, idxP]).then(function (r) {
-      var code = r[0], idx = r[1];
+      var code = r[0], idx = r[1]; tmark(useCached ? 'كود السيرفر من الكاش' : 'كود السيرفر (srvJs) نزل'); tmark(idx ? 'كاش البيانات موجود' : 'مفيش كاش بيانات — تحميل كامل');
       if (idx && Object.keys(idx).length) {
         LE.idx = idx; var names = Object.keys(idx);
         return Promise.all(names.map(function (n) { return leIdbGet(cfg.company + ':' + n).then(function (c) { if (c && c.d) { LE.data[n] = c.d; LE.vers[n] = c.ver; } }); })).then(function () {
           if (Object.keys(LE.data).length < names.length) { LE.data = {}; LE.vers = {}; LE.idx = {}; throw new Error('cache incomplete'); }
-          LE.code = code; leBuild(); leReady(cfg); leSync();
+          tmark('البيانات من الكاش'); LE.code = code; leBuild(); tmark('المحرك اتبنى'); leReady(cfg); leSync();
           if (fast) rawCall('sbAccess', [TK]).then(function (c2) { if (c2 && c2.enabled) { LE.cfg.token = c2.token; LE.cfg.exp = c2.exp; try { localStorage.setItem('erp_lecfg', JSON.stringify({ tk: TK, cfg: c2 })); } catch (e) {} if (cached && c2.srvVer !== cached.ver) { rawCall('srvJs', [TK]).then(function (sj) { try { localStorage.setItem('erp_srvjs', JSON.stringify(sj)); } catch (e) {} LE.code = sj.code; leBuild(); }).catch(function () {}); } } }).catch(function () {});
         });
       }
       return leGet('elg_sheet_ver?select=sheet,ver,updated_at&company_id=eq.' + cfg.company).then(function (v) {
         v.forEach(function (x) { if (!LE.maxAt || x.updated_at > LE.maxAt) LE.maxAt = x.updated_at; });
         return Promise.all(v.map(leLoadSheet));
-      }).then(function () { LE.code = code; leBuild(); leReady(cfg); });
+      }).then(function () { tmark('البيانات نزلت'); LE.code = code; leBuild(); tmark('المحرك اتبنى'); leReady(cfg); });
     });
   }).catch(function (e) { if (LE.done) LE.done(); LE.loading = false; LE.ready = false; try { if (fast) localStorage.removeItem('erp_lecfg'); } catch (x) {} try { console.warn('القراءة المباشرة متوقفة:', e && e.message || e); } catch (x) {} });
 }
 function leRefreshToken() { if (!TK || !LE.cfg) return; rawCall('sbAccess', [TK]).then(function (c) { if (c && c.enabled) { LE.cfg.token = c.token; LE.cfg.exp = c.exp; setTimeout(leRefreshToken, Math.max(60000, c.exp - Date.now() - 15 * 60000)); } }).catch(function () {}); }
 function leBadge(on) {
   var b = $('leBadge'); if (!b) { b = document.createElement('div'); b.id = 'leBadge'; b.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:9999;background:#0f5132;color:#fff;font:700 12px Cairo,Tahoma,sans-serif;padding:4px 10px;border-radius:14px;opacity:.85;cursor:default'; document.body.appendChild(b); }
-  b.style.display = on ? '' : 'none'; b.textContent = '⚡ سريع'; b.title = 'القراءة المباشرة من Supabase شغالة';
+  b.style.display = on ? '' : 'none'; b.textContent = '⚡ سريع'; b.style.cursor = 'pointer'; b.onclick = tmShow; b.title = 'القراءة المباشرة من Supabase شغالة';
+}
+function tmShow() {
+  var h = '<div class="tw"><table><tr><th>المرحلة</th><th>الوقت من فتح الصفحة (ث)</th></tr>' + TM.m.map(function (x) { return '<tr><td>' + esc(x[0]) + '</td><td class="num">' + (x[1] / 1000).toFixed(1) + '</td></tr>'; }).join('') + '</table></div>' +
+    (TM.sh.length ? '<h4>تحميل الأوراق من Supabase</h4><div class="tw"><table><tr><th>الورقة</th><th>الصفوف</th><th>الوقت (ث)</th></tr>' + TM.sh.map(function (x) { return '<tr><td>' + esc(x[0]) + '</td><td class="num">' + x[1] + '</td><td class="num">' + (x[2] / 1000).toFixed(1) + '</td></tr>'; }).join('') + '</table></div>' : '');
+  modal('توقيت التشغيل', h, true);
 }
 function leStop() { leBadge(false); LE.ready = false; LE.loading = false; if (LE.timer) clearInterval(LE.timer); LE.timer = null; if (LE.frame) LE.frame.remove(); LE.frame = null; LE.win = null; LE.data = {}; LE.vers = {}; LE.maxAt = ''; LE.cfg = null; }
 /* تنفيذ محلي: بيرجع undefined لو لازم يروح للسيرفر (خطأ / كتابة / صور وأسرار مش منقولة) */
@@ -2334,10 +2344,12 @@ api = function (fn) {
       return Promise.resolve(r);
     }
   }
-  if (!LE.ready && LE.loading && LE.readyP && LE_READ[fn] && !window.__leNoWait) {
-    return Promise.race([LE.readyP, new Promise(function (r) { setTimeout(r, 20000); })]).then(function () {
-      if (LE.ready) return api.apply(null, [fn].concat(args));
-      return _api.apply(null, [fn].concat(args));
+  if (!LE.ready && LE.loading && LE.readyP && LE_READ[fn] && !window.__leNoWait) {   // سباق: السيرفر ضد المحرك المحلي — أي واحد يخلص الأول
+    var tS = performance.now();
+    return new Promise(function (res, rej) {
+      var done = false, ok = function (v) { if (!done) { done = true; res(v); } }, bad = function (e) { if (!done) { done = true; rej(e); } };
+      _api.apply(null, [fn].concat(args)).then(function (v) { tmark('رد السيرفر على ' + fn + ' (' + Math.round(performance.now() - tS) + 'ms)'); ok(v); }, function (e) { if (LE.ready) return; bad(e); });
+      LE.readyP.then(function () { if (!done && LE.ready) { var r = leLocal(fn, [TK].concat(args)); if (r !== undefined) { tmark('رد المحرك المحلي على ' + fn); ok(r); } } });
     });
   }
   var p = _api.apply(null, [fn].concat(args));
