@@ -329,3 +329,5 @@ html[data-sb=dark] .sidebar .n-item.active{background:var(--brand);color:#fff}
 .fcard{color:var(--ink)}.sbp{color:var(--ink)}.stage,.tile{color:var(--ink)}
 html[data-mode=dark] .btn{background:var(--card);color:var(--ink)}html[data-mode=dark] .btn.primary{background:var(--brand);color:#fff}
 html[data-mode=dark] .soon,html[data-mode=dark] .toast{color:var(--ink)}
+/* شاشة بيانات الشركة وتنسيق الطباعة (elg-print.js) */
+.epk-w .epk-cks label,.epk-w label.f[style*="row"]{flex-direction:row;color:inherit}.epk-w .epk-cks input[type=checkbox]{width:auto;padding:0}.epk-w label.f input[type=color]{height:38px;padding:3px}.epk-w h3{font-weight:500}

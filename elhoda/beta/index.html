@@ -1126,6 +1126,7 @@ window.HD_SPLASH = { autoplay: false, speed: 0.7, hold: 900 };
 
     <div class="nav-group-title">الإدارة</div>
     <div class="nav" data-page="companySettings" onclick="showPage('companySettings',this)">🏢 بيانات الشركة والإعدادات</div>
+    <div class="nav" data-page="printSettings" onclick="showPage('printSettings',this)">🖨️ بيانات الشركة وتنسيق الطباعة</div>
     <div class="nav" data-page="usersActivity" onclick="showPage('usersActivity',this)">👀 من يستخدم النظام</div>
     <div class="nav" data-page="users" onclick="showPage('users',this)">👤 المستخدمون والصلاحيات</div>
     <div class="nav" data-page="systemAudit" onclick="showPage('systemAudit',this)">🩺 مراجعة النظام</div>
@@ -1538,7 +1539,7 @@ window.HD_SPLASH = { autoplay: false, speed: 0.7, hold: 900 };
           <div class="field"><label>الاسم</label><select id="stmtParty"></select></div>
           <div class="field"><label>من تاريخ</label><input id="stmtPageFrom" type="date"></div>
           <div class="field"><label>إلى تاريخ</label><input id="stmtPageTo" type="date"></div>
-        </div><br><button class="btn primary" onclick="loadPartyStatementPageUI()">عرض الكشف</button> <button class="btn muted" onclick="window.print()">🖨️ طباعة</button>
+        </div><br><button class="btn primary" onclick="loadPartyStatementPageUI()">عرض الكشف</button> <button class="btn muted" onclick="printPartyStatementV61()">🖨️ طباعة</button>
       </div>
       <div id="partyStatementHead" class="notice" style="margin-top:12px"></div>
       <div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>نوع الحركة</th><th>رقم المستند</th><th>البيان</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr></thead><tbody id="partyStatementBody"></tbody></table></div>
@@ -1556,8 +1557,16 @@ window.HD_SPLASH = { autoplay: false, speed: 0.7, hold: 900 };
       </div>
       <div class="small" style="margin-top:8px">«متصل الآن» = استخدم البرنامج خلال آخر 3 دقائق. «غير نشط» = آخر 20 دقيقة. «جلسة مفتوحة» = مسجل دخول لكن مش فاتح البرنامج.</div>
     </section>
+    <section id="printSettings" class="page" style="display:none">
+      <div class="page-title"><h1>🖨️ بيانات الشركة وتنسيق الطباعة</h1><button class="btn muted" onclick="showPage('companySettings',document.querySelector('.nav[data-page=&quot;companySettings&quot;]'))">🏢 بيانات الشركة والإعدادات</button></div>
+      <div id="epkHostV61"><div class="notice">جاري التحميل…</div></div>
+    </section>
     <section id="companySettings" class="page" style="display:none">
       <div class="page-title"><h1>🏢 بيانات الشركة والإعدادات</h1></div>
+      <div class="card" id="epkCardV61" style="border:2px solid var(--acc,#29A8E0)"><h3>🖨️ بيانات الشركة وتنسيق الطباعة</h3>
+        <div class="notice">من هنا تتحكم في شكل كل مستند مطبوع: بيانات الشركة في الرأس، مقاس الورق (A4 / A5 / إيصال 80 أو 58 مم)، حجم الخط، عدد النسخ، عنوان كل مستند، الحقول اللي تظهر أو تستخبى، التوقيعات والملاحظة تحت المستند — مع معاينة وطباعة تجربة.</div>
+        <button class="btn primary" style="margin-top:8px" onclick="showPage('printSettings',document.querySelector('.nav[data-page=&quot;printSettings&quot;]'))">🖨️ فتح شاشة تنسيق الطباعة</button>
+      </div>
       <div class="card" id="printSetV49"><h3>🖨️ إعدادات الطباعة (على الجهاز ده)</h3>
         <div class="notice">الطابعة نفسها بتتختار مرة واحدة من نافذة الطباعة في كروم، أو بتكون الطابعة الافتراضية في ويندوز. الإعدادات دي بتتحفظ على الجهاز ده بس، فكل جهاز يتظبط على طابعته.</div>
         <div class="grid">
@@ -1650,14 +1659,14 @@ window.HD_SPLASH = { autoplay: false, speed: 0.7, hold: 900 };
    <div class="grid">
     <div class="field"><label>تاريخ الحجز</label><input id="bkDate" type="date"></div>
     <div class="field"><label>تاريخ الاستلام المتوقع</label><input id="bkDelivery" type="date"></div>
-    <div class="field"><label>العميل</label><select id="bkCustomer"></select></div>
+    <div class="field"><label>العميل</label><div class="pick-row"><select id="bkCustomer"></select><button class="btn success" type="button" title="عميل جديد" onclick="quickPartyV32('customer','bkCustomer')">➕</button></div></div>
     <div class="field"><label>المخزن</label><select id="bkWarehouse" onchange="bkLinesAvailV42()"></select></div>
     <div class="field"><label>العربون المدفوع (يتسجل تحصيل وقت التحويل لأمر بيع)</label><input id="bkDeposit" type="text" inputmode="decimal" value="0"></div>
     <div class="field"><label>ملاحظات</label><input id="bkNotes" placeholder="مثال: بط مسكوفي عمر يوم"></div>
    </div>
    <h3 style="margin:12px 0 6px">الأصناف</h3>
    <div id="bkLines"></div>
-   <button class="btn muted" onclick="addBookingLineV42()">➕ صنف</button>
+   <button class="btn muted" onclick="addBookingLineV42()">➕ صنف</button> <button class="btn success" type="button" onclick="quickItemV51('bkLines')">🆕 صنف جديد</button>
    <div id="bkTot" class="notice" style="margin-top:10px"></div>
    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
     <button class="btn success" onclick="saveBookingV42UI(false)">💾 حفظ الحجز</button>
@@ -1675,12 +1684,13 @@ window.HD_SPLASH = { autoplay: false, speed: 0.7, hold: 900 };
     <div class="field"><label>العميل</label><div class="pick-row"><select id="sCustomer"></select><button class="btn success" type="button" title="عميل جديد" onclick="quickPartyV32('customer')">➕</button></div></div>
     <div class="field"><label>المخزن</label><select id="sWarehouse" onchange="refreshAllLineAvailability()"></select></div>
     <div class="field"><label>🎫 رقم الانتظار</label><select id="sQueue"><option value="">— بدون —</option></select></div>
+    <div class="field" id="sBookingWrapV52"><label>📌 من حجز (إذن حجز)</label><select id="sBookingV52" onchange="pickBookingV52(this.value)"><option value="">— بدون حجز —</option></select></div>
    </div>
    <div class="lines l7">
     <div class="line-head"><div>الصنف</div><div>الكمية</div><div>السعر</div><div>خصم السعر</div><div>خصم الصنف</div><div>القيمة</div><div></div></div>
     <div id="saleLines"></div>
    </div>
-   <br><button class="btn primary" onclick="addSaleLine()">+ إضافة صنف</button>
+   <br><button class="btn primary" onclick="addSaleLine()">+ إضافة صنف</button> <button class="btn success" type="button" onclick="quickItemV51('saleLines')">🆕 صنف جديد</button>
    <div class="doc-summary">
     <div class="ds-left">
      <div class="field"><label>ملاحظات</label><input id="sNotes" placeholder="ملاحظات أمر البيع"></div>
@@ -1721,7 +1731,7 @@ window.HD_SPLASH = { autoplay: false, speed: 0.7, hold: 900 };
         <div class="line-head"><div>الصنف</div><div>الكمية</div><div>سعر الشراء</div><div>خصم السعر</div><div>خصم الصنف</div><div>القيمة</div><div></div></div>
         <div id="purchaseLines"></div>
       </div>
-      <br><button class="btn primary" onclick="addPurchaseLine()">+ إضافة صنف</button>
+      <br><button class="btn primary" onclick="addPurchaseLine()">+ إضافة صنف</button> <button class="btn success" type="button" onclick="quickItemV51('purchaseLines')">🆕 صنف جديد</button>
       <div class="doc-summary">
         <div class="ds-left">
           <div class="field"><label>ملاحظات</label><input id="pNotes" placeholder="ملاحظات فاتورة الشراء"></div>
@@ -2709,7 +2719,7 @@ function printSale(id){
     var s=d.header||DB.sales.find(function(x){return String(x.SaleID)===String(id);});
     if(!s)return;
     var rows=(d.details||[]).map(function(x,i){return '<tr><td>'+(i+1)+'</td><td>'+esc(x.ItemID)+'</td><td>'+esc(x.ItemName)+'</td><td>'+esc(x.Qty)+'</td><td>'+money(x.Price)+'</td><td>'+money(x.Discount)+'</td><td>'+money(x.Value)+'</td></tr>';}).join('');
-    var body='<div class="head"><h1>ERP - ELG</h1><h2>أمر بيع</h2></div>'+queueBadgeV36(s.QueueNo,s.QueueDate||s.SaleDate)+'<div class="meta"><div><b>رقم الأمر:</b>'+esc(s.SaleNo)+'</div><div><b>التاريخ:</b>'+esc(s.SaleDate)+'</div><div><b>العميل:</b>'+esc(customerName(s.CustomerID))+custPhoneV40(s.CustomerID)+'</div><div><b>المخزن:</b>'+esc(warehouseName(s.WarehouseID))+'</div><div><b>الحالة:</b>'+esc(s.Status)+'</div><div><b>المستخدم:</b>'+esc(s.CreatedBy||'')+'</div></div><table><thead><tr><th>#</th><th>الكود</th><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الخصم</th><th>القيمة</th></tr></thead><tbody>'+rows+'</tbody></table><div class="totals">'+discLinesPrint(s)+'<div><b>الإجمالي</b><b>'+money(s.Total)+'</b></div><div><b>التحصيل</b><b>'+money(s.Collected)+'</b></div><div><b>المتبقي</b><b>'+money(s.Remaining)+'</b></div></div>'+notesBlockV40(s.Notes)+'<div class="sign"><div>إعداد المبيعات</div><div>اعتماد</div><div>استلام المخزن</div></div>';
+    var body='<div class="head"><h1>ERP - ELG</h1><h2>أمر بيع</h2></div>'+queueBadgeV36(s.QueueNo,s.QueueDate||s.SaleDate)+bookingBadgeV51(s.Booking)+'<div class="meta"><div><b>رقم الأمر:</b>'+esc(s.SaleNo)+'</div><div><b>التاريخ:</b>'+esc(s.SaleDate)+'</div><div><b>العميل:</b>'+esc(customerName(s.CustomerID))+custPhoneV40(s.CustomerID)+'</div><div><b>المخزن:</b>'+esc(warehouseName(s.WarehouseID))+'</div><div><b>الحالة:</b>'+esc(s.Status)+'</div><div><b>المستخدم:</b>'+esc(s.CreatedBy||'')+'</div></div><table><thead><tr><th>#</th><th>الكود</th><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الخصم</th><th>القيمة</th></tr></thead><tbody>'+rows+'</tbody></table><div class="totals">'+discLinesPrint(s)+'<div><b>الإجمالي</b><b>'+money(s.Total)+'</b></div><div><b>التحصيل</b><b>'+money(s.Collected)+'</b></div><div><b>المتبقي</b><b>'+money(s.Remaining)+'</b></div></div>'+notesBlockV40(s.Notes)+'<div class="sign"><div>إعداد المبيعات</div><div>اعتماد</div><div>استلام المخزن</div></div>';
     printWindowDocument('أمر بيع '+s.SaleNo,body);
   });
 }
@@ -2718,11 +2728,11 @@ function printSaleNoPrices(id){
     var s=d.header||DB.sales.find(function(x){return String(x.SaleID)===String(id);});
     if(!s)return;
     var rows=(d.details||[]).map(function(x,i){return '<tr><td>'+(i+1)+'</td><td>'+esc(x.ItemID)+'</td><td>'+esc(x.ItemName)+'</td><td>'+esc(x.Qty)+'</td></tr>';}).join('');
-    var body='<div class="head"><h1>ERP - ELG</h1><h2>أمر بيع - نسخة صرف بدون أسعار</h2></div>'+queueBadgeV36(s.QueueNo,s.QueueDate||s.SaleDate)+'<div class="meta"><div><b>رقم الأمر:</b>'+esc(s.SaleNo)+'</div><div><b>التاريخ:</b>'+esc(s.SaleDate)+'</div><div><b>العميل:</b>'+esc(customerName(s.CustomerID))+custPhoneV40(s.CustomerID)+'</div><div><b>المخزن:</b>'+esc(warehouseName(s.WarehouseID))+'</div><div><b>الحالة:</b>'+esc(s.Status)+'</div></div><table><thead><tr><th>#</th><th>الكود</th><th>الصنف</th><th>الكمية</th></tr></thead><tbody>'+rows+'</tbody></table><div class="totals"><div><b>إجمالي الكميات</b><b>'+money((d.details||[]).reduce(function(a,x){return a+(Number(x.Qty)||0);},0))+'</b></div></div>'+notesBlockV40(s.Notes)+'<div class="sign"><div>إعداد المبيعات</div><div>أمين المخزن</div><div>المستلم</div></div>';
+    var body='<div class="head"><h1>ERP - ELG</h1><h2>أمر بيع - نسخة صرف بدون أسعار</h2></div>'+queueBadgeV36(s.QueueNo,s.QueueDate||s.SaleDate)+bookingBadgeV51(s.Booking)+'<div class="meta"><div><b>رقم الأمر:</b>'+esc(s.SaleNo)+'</div><div><b>التاريخ:</b>'+esc(s.SaleDate)+'</div><div><b>العميل:</b>'+esc(customerName(s.CustomerID))+custPhoneV40(s.CustomerID)+'</div><div><b>المخزن:</b>'+esc(warehouseName(s.WarehouseID))+'</div><div><b>الحالة:</b>'+esc(s.Status)+'</div></div><table><thead><tr><th>#</th><th>الكود</th><th>الصنف</th><th>الكمية</th></tr></thead><tbody>'+rows+'</tbody></table><div class="totals"><div><b>إجمالي الكميات</b><b>'+money((d.details||[]).reduce(function(a,x){return a+(Number(x.Qty)||0);},0))+'</b></div></div>'+notesBlockV40(s.Notes)+'<div class="sign"><div>إعداد المبيعات</div><div>أمين المخزن</div><div>المستلم</div></div>';
     printWindowDocument('أمر بيع بدون أسعار '+s.SaleNo,body);
   });
 }
-function printIssue(id){call('getIssueDetailsData',id,function(d){var s=d.header,rows=(d.details||[]).map(function(x,i){return '<tr><td>'+(i+1)+'</td><td>'+esc(x.ItemID)+'</td><td>'+esc(x.ItemName)+'</td><td>'+esc(x.Qty)+'</td></tr>';}).join('');var body='<div class="head"><h1>ERP - ELG</h1><h2>أمر صرف مخزني</h2></div>'+queueBadgeV36(s.QueueNo,s.QueueDate||s.IssueDate)+'<div class="meta"><div><b>رقم الصرف:</b>'+esc(s.IssueNo)+'</div><div><b>أمر البيع:</b>'+esc(s.SaleNo)+'</div><div><b>التاريخ:</b>'+esc(s.IssueDate)+'</div><div><b>العميل:</b>'+esc(customerName(s.CustomerID))+custPhoneV40(s.CustomerID)+'</div><div><b>المخزن:</b>'+esc(warehouseName(s.WarehouseID))+'</div><div><b>الحالة:</b>'+esc(s.Status)+'</div></div><table><thead><tr><th>#</th><th>الكود</th><th>الصنف</th><th>الكمية</th></tr></thead><tbody>'+rows+'</tbody></table><div class="totals"><div><b>إجمالي الكميات</b><b>'+money(s.TotalQty)+'</b></div></div>'+notesBlockV40(s.Notes)+'<div class="sign"><div>أمين المخزن</div><div>مراجع</div><div>المستلم</div></div>';printWindowDocument('أمر صرف '+s.IssueNo,body);});}
+function printIssue(id){call('getIssueDetailsData',id,function(d){var s=d.header,rows=(d.details||[]).map(function(x,i){return '<tr><td>'+(i+1)+'</td><td>'+esc(x.ItemID)+'</td><td>'+esc(x.ItemName)+'</td><td>'+esc(x.Qty)+'</td></tr>';}).join('');var body='<div class="head"><h1>ERP - ELG</h1><h2>أمر صرف مخزني</h2></div>'+queueBadgeV36(s.QueueNo,s.QueueDate||s.IssueDate)+bookingBadgeV51(s.Booking)+'<div class="meta"><div><b>رقم الصرف:</b>'+esc(s.IssueNo)+'</div><div><b>أمر البيع:</b>'+esc(s.SaleNo)+'</div><div><b>التاريخ:</b>'+esc(s.IssueDate)+'</div><div><b>العميل:</b>'+esc(customerName(s.CustomerID))+custPhoneV40(s.CustomerID)+'</div><div><b>المخزن:</b>'+esc(warehouseName(s.WarehouseID))+'</div><div><b>الحالة:</b>'+esc(s.Status)+'</div></div><table><thead><tr><th>#</th><th>الكود</th><th>الصنف</th><th>الكمية</th></tr></thead><tbody>'+rows+'</tbody></table><div class="totals"><div><b>إجمالي الكميات</b><b>'+money(s.TotalQty)+'</b></div></div>'+notesBlockV40(s.Notes)+'<div class="sign"><div>أمين المخزن</div><div>مراجع</div><div>المستلم</div></div>';printWindowDocument('أمر صرف '+s.IssueNo,body);});}
 function printPurchase(id){call('getPurchaseDetailsData',id,function(d){var s=d.header,rows=(d.details||[]).map(function(x,i){return '<tr><td>'+(i+1)+'</td><td>'+esc(x.ItemID)+'</td><td>'+esc(x.ItemName)+'</td><td>'+esc(x.Qty)+'</td><td>'+money(x.Price)+'</td><td>'+money(x.Discount)+'</td><td>'+money(x.Value)+'</td></tr>';}).join('');var body='<div class="head"><h1>ERP - ELG</h1><h2>أمر شراء / استلام</h2></div><div class="meta"><div><b>رقم الشراء:</b>'+esc(s.PurchaseNo)+'</div><div><b>رقم الفاتورة:</b>'+esc(s.InvoiceNo||'')+'</div><div><b>التاريخ:</b>'+esc(s.PurchaseDate)+'</div><div><b>المورد:</b>'+esc(supplierName(s.SupplierID))+'</div><div><b>المخزن:</b>'+esc(warehouseName(s.WarehouseID))+'</div><div><b>الحالة:</b>'+esc(s.Status)+'</div></div><table><thead><tr><th>#</th><th>الكود</th><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الخصم</th><th>القيمة</th></tr></thead><tbody>'+rows+'</tbody></table><div class="totals">'+discLinesPrint(s)+'<div><b>الإجمالي</b><b>'+money(s.Total)+'</b></div><div><b>المدفوع</b><b>'+money(s.Paid)+'</b></div><div><b>المتبقي</b><b>'+money(s.Remaining)+'</b></div></div><div class="sign"><div>المشتريات</div><div>المورد</div><div>أمين المخزن</div></div>';printWindowDocument('أمر شراء '+s.PurchaseNo,body);});}
 function printCollection(id){var x=(DB.collections||[]).find(function(a){return String(a.CollectionID)===String(id);});if(!x){alert('إيصال التحصيل غير موجود.');return;}var body='<div class="head"><h1>ERP - ELG</h1><h2>إيصال استلام نقدية من عميل</h2></div><div class="meta"><div><b>رقم الإيصال:</b>'+esc(x.CollectionID)+'</div><div><b>التاريخ:</b>'+esc(x.CollectionDate)+'</div><div><b>العميل:</b>'+esc(customerName(x.CustomerID))+custPhoneV40(x.CustomerID)+'</div><div><b>أمر البيع:</b>'+esc(x.SaleNo||'تحصيل عام')+'</div><div><b>طريقة التحصيل:</b>'+esc(x.Method||'')+'</div><div><b>البيان:</b>'+esc(x.Notes||'')+'</div></div><div class="totals"><div><b>المبلغ</b><b>'+money(x.Amount)+'</b></div></div><div class="sign"><div>المستلم</div><div>المراجع</div><div>العميل</div></div>';printWindowDocument('إيصال تحصيل '+x.CollectionID,body);}
 function printSupplierPayment(id){var x=(DB.supplierPayments||[]).find(function(a){return String(a.PaymentID)===String(id);});if(!x){alert('إيصال السداد غير موجود.');return;}var body='<div class="head"><h1>ERP - ELG</h1><h2>إيصال صرف نقدية / سداد مورد</h2></div><div class="meta"><div><b>رقم الإيصال:</b>'+esc(x.PaymentNo||x.PaymentID)+'</div><div><b>التاريخ:</b>'+esc(x.PaymentDate)+'</div><div><b>المورد:</b>'+esc(supplierName(x.SupplierID))+'</div><div><b>فاتورة الشراء:</b>'+esc(x.PurchaseID||'سداد عام')+'</div><div><b>طريقة الدفع:</b>'+esc(x.Method||'')+'</div><div><b>البيان:</b>'+esc(x.Notes||'')+'</div></div><div class="totals"><div><b>المبلغ</b><b>'+money(x.Amount)+'</b></div></div><div class="sign"><div>أمين الخزينة</div><div>المراجع</div><div>المورد</div></div>';printWindowDocument('إيصال سداد '+(x.PaymentNo||x.PaymentID),body);}
@@ -4789,7 +4799,7 @@ function bkFindV42(id){return (BK_V42.rows||[]).filter(function(o){return String
 function addBookingLineV42(x){
   x=x||{};var row=document.createElement("div");row.className="line";row.style.cssText="display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:8px;align-items:center;margin-bottom:6px";
   row.innerHTML='<select class="bk-item" onchange="bkItemPickedV42(this)"><option value="">اختر الصنف</option>'+DB.items.filter(function(it){return it.Active!==false&&String(it.Active)!=="false";}).map(function(it){return '<option value="'+esc(it.ItemID)+'" data-price="'+esc(it.SalePrice||0)+'">'+esc(it.ItemName)+'</option>';}).join("")+'</select>'+
-    '<input class="bk-qty" type="text" inputmode="decimal" placeholder="الكمية" value="'+esc(x.qty||"")+'" oninput="bkTotV42()"><input class="bk-price" type="text" inputmode="decimal" placeholder="السعر" value="'+esc(x.price!==undefined?x.price:"")+'" oninput="bkTotV42()"><button class="btn danger" onclick="this.parentElement.remove();bkTotV42()">✕</button>';
+    '<input class="bk-qty" type="text" inputmode="decimal" placeholder="الكمية" value="'+esc(x.qty||"")+'" oninput="bkTotV42()"><input class="bk-price" type="text" inputmode="decimal" placeholder="السعر (اختياري)" value="'+esc(x.price!==undefined&&Number(x.price)?x.price:"")+'" oninput="bkTotV42()"><button class="btn danger" onclick="this.parentElement.remove();bkTotV42()">✕</button>';
   $("bkLines").appendChild(row);
   if(x.itemId){row.querySelector(".bk-item").value=x.itemId;}
   bkLineAvailV42(row);bkTotV42();
@@ -5637,6 +5647,969 @@ function stageCard60(){
       onSave:function(o){ return new Promise(function(ok,bad){ api_('saveStageOwnersV60',JSON.stringify(o),function(){ STAGE_OW60=o; ok(); },function(e){ bad(e&&e.message?e.message:e); }); }); } });
   },function(e){ host.textContent='تعذر التحميل: '+(e&&e.message?e.message:e); });
 }
+</script>
+<style>
+/* V51: التاريخ يتقري صح (يوم/شهر/سنة) */
+input[type=date],input[type=datetime-local],input[type=month]{direction:ltr;text-align:right;unicode-bidi:plaintext}
+.tz51{display:flex;gap:4px;align-items:center;justify-content:flex-end;margin:0 0 4px;flex-wrap:wrap}
+.tz51 button{border:1px solid var(--line,#e2e8f0);background:#fff;border-radius:8px;height:28px;min-width:32px;padding:0 8px;cursor:pointer;font:600 12px inherit;color:#334155}
+.tz51 button:hover{background:#f1f5f9}
+.tz51 .z{min-width:42px;text-align:center;color:#64748b;font-size:12px;font-variant-numeric:tabular-nums}
+table.cw51 th{position:relative}
+.cg51{position:absolute;top:0;bottom:0;inset-inline-end:-3px;width:7px;cursor:col-resize;z-index:3}
+.cg51:hover,.cg51.on{background:rgba(14,116,144,.35)}
+table.cwfix51{table-layout:fixed}
+table.cwfix51 td,table.cwfix51 th{overflow-wrap:anywhere}
+@media(max-width:760px){.cg51,.tz51 .cw{display:none}}
+.bk51{display:flex;justify-content:center;margin:0 0 10px}
+.bk51>div{border:2px dashed #111;border-radius:12px;padding:5px 18px;text-align:center;font-size:13px}
+</style>
+<div class="modal" id="quickItemModal"><div class="box" style="width:min(460px,100%)">
+  <div class="box-head"><b>🆕 صنف جديد</b><button class="btn muted" onclick="closeModal('quickItemModal')">✕</button></div>
+  <div class="box-body">
+    <div class="field"><label>اسم الصنف</label><input id="qiName" onkeydown="if(event.key==='Enter')saveQuickItemV51()"></div><br>
+    <div class="field"><label>الوحدة</label><input id="qiUnit" placeholder="مثلاً: قطعة / كيلو"></div><br>
+    <div class="grid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div class="field"><label>سعر البيع</label><input id="qiSale" type="text" inputmode="decimal"></div>
+      <div class="field"><label>سعر التكلفة</label><input id="qiCost" type="text" inputmode="decimal"></div>
+    </div>
+  </div>
+  <div class="box-foot"><button class="btn success" onclick="saveQuickItemV51()">💾 حفظ واختيار</button><button class="btn muted" onclick="closeModal('quickItemModal')">إلغاء</button></div>
+</div></div>
+<script>
+/* ===================== V51: ملاحظات العميل (رغيد) ===================== */
+function bookingBadgeV51(b){
+  if(!b||!b.BookingNo)return '';
+  return '<div class="bk51"><div>📌 من الحجز رقم <b>'+esc(b.BookingNo)+'</b>'+(b.BookingDate?' — بتاريخ '+esc(b.BookingDate):'')+(b.Deposit?' — العربون '+money(b.Deposit):'')+'</div></div>';
+}
+
+/* ---- 1) إضافة عميل/مورد مباشر من أي قائمة اختيار (البيع، الشراء، الحجز) ---- */
+var QP_TARGET_V51="";
+var _quickPartyV51=quickPartyV32;
+quickPartyV32=function(kind,target){QP_TARGET_V51=target||(kind==="customer"?"sCustomer":"pSupplier");return _quickPartyV51(kind);};
+saveQuickPartyV32=function(){
+  var name=$("qpName").value.trim(),kind=QP_KIND_V32,target=QP_TARGET_V51||(kind==="customer"?"sCustomer":"pSupplier");
+  if(!name){alert("اكتب الاسم.");return;}
+  var list=kind==="customer"?DB.customers:DB.suppliers,key=kind==="customer"?"CustomerName":"SupplierName";
+  if(list.some(function(x){return String(x[key]).trim()===name;})&&!confirm("يوجد "+(kind==="customer"?"عميل":"مورد")+" بنفس الاسم. إضافة جديد على أي حال؟"))return;
+  var data=kind==="customer"?{CustomerName:name,Phone:$("qpPhone").value.trim(),Address:$("qpAddress").value.trim(),OpeningBalance:0,Active:true}
+                            :{SupplierName:name,Phone:$("qpPhone").value.trim(),Address:$("qpAddress").value.trim(),TaxNo:"",OpeningBalance:0,Active:true,Notes:""};
+  call(kind==="customer"?"saveCustomer":"saveSupplier",data,function(id){
+    id=String(id||"");if(!id)return;
+    if(kind==="customer"){
+      if(!DB.customers.some(function(x){return String(x.CustomerID)===id;}))DB.customers.push(Object.assign({},data,{CustomerID:id}));
+      ["sCustomer","bkCustomer"].forEach(function(sid){var el=$(sid);if(!el)return;var keep=el.value;fillSelect(sid,DB.customers,"CustomerID","CustomerName","اختر العميل");el.value=keep;});
+    }else{
+      if(!DB.suppliers.some(function(x){return String(x.SupplierID)===id;}))DB.suppliers.push(Object.assign({},data,{SupplierID:id}));
+      fillSelect("pSupplier",DB.suppliers,"SupplierID","SupplierName","اختر المورد");
+    }
+    var el=$(target);if(el){el.value=id;el.dispatchEvent(new Event("change",{bubbles:true}));}
+    if(target==="sCustomer"&&typeof saleCustomerChangedV32==="function")saleCustomerChangedV32();
+    if(target==="bkCustomer"&&$("bkPhone")&&data.Phone&&!$("bkPhone").value)$("bkPhone").value=data.Phone;
+    closeModal("quickPartyModal");toastV31("تمت الإضافة: "+name);
+  });
+};
+
+/* ---- صنف جديد مباشر من الفاتورة/الحجز ---- */
+var QI_TARGET_V51="saleLines";
+function quickItemV51(target){
+  QI_TARGET_V51=target;["qiName","qiUnit","qiSale","qiCost"].forEach(function(k){$(k).value="";});
+  $("quickItemModal").classList.add("show");setTimeout(function(){$("qiName").focus();},50);
+}
+function saveQuickItemV51(){
+  var name=$("qiName").value.trim();if(!name){alert("اكتب اسم الصنف.");return;}
+  if(DB.items.some(function(x){return String(x.ItemName).trim()===name;})&&!confirm("فيه صنف بنفس الاسم. تضيف جديد برضه؟"))return;
+  var data={ItemName:name,Unit:$("qiUnit").value.trim(),SalePrice:numV38n($("qiSale").value)||0,CostPrice:numV38n($("qiCost").value)||0,MinStock:0,Active:true};
+  call("saveItem",data,function(id){
+    id=String(id||"");if(!id)return;
+    if(!DB.items.some(function(x){return String(x.ItemID)===id;}))DB.items.push(Object.assign({},data,{ItemID:id}));
+    document.querySelectorAll("select.li-item,select.bk-item,select.pi-item").forEach(function(sel){
+      if(sel.querySelector('option[value="'+id.replace(/"/g,'')+'"]'))return;
+      var o=document.createElement("option");o.value=id;o.textContent=name;
+      o.setAttribute("data-price",sel.classList.contains("pi-item")?data.CostPrice:data.SalePrice);sel.appendChild(o);
+    });
+    var box=$(QI_TARGET_V51),cls=QI_TARGET_V51==="purchaseLines"?"select.pi-item":QI_TARGET_V51==="bkLines"?"select.bk-item":"select.li-item";
+    var sel=null;if(box)box.querySelectorAll(cls).forEach(function(s){if(!sel&&!s.value)sel=s;});
+    if(!sel&&box){
+      if(QI_TARGET_V51==="purchaseLines")addPurchaseLine();else if(QI_TARGET_V51==="bkLines")addBookingLineV42();else addSaleLine();
+      var all=box.querySelectorAll(cls);sel=all[all.length-1];
+    }
+    if(sel){sel.value=id;sel.dispatchEvent(new Event("change",{bubbles:true}));var q=sel.parentNode.querySelector(".li-qty,.pi-qty,.bk-qty");if(q)setTimeout(function(){q.focus();},60);}
+    closeModal("quickItemModal");toastV31("تمت إضافة الصنف: "+name);
+  });
+}
+
+/* ---- 2) تفاصيل أمر الصرف: رقم فاتورة البيع + العميل + الصنف + العدد ---- */
+viewIssue=function(id){
+  call("getIssueDetailsData",id,function(d){
+    var h=d.header||{},tot=0;
+    var rows=(d.details||[]).map(function(x,i){tot+=Number(x.Qty)||0;return "<tr><td>"+(i+1)+"</td><td><b>"+esc(x.ItemName)+"</b><div class='small'>"+esc(x.ItemID)+"</div></td><td><b style='font-size:17px'>"+esc(x.Qty)+"</b></td></tr>";}).join("");
+    var cell=function(l,v){return "<div class='card' style='padding:10px'><div class='small'>"+l+"</div><div style='font-weight:800;font-size:16px'>"+v+"</div></div>";};
+    $("issueDetails").innerHTML=
+      "<div style='display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:10px'>"+
+      cell("رقم أمر الصرف",esc(h.IssueNo||""))+cell("رقم فاتورة البيع",esc(h.SaleNo||"—"))+
+      (h.QueueNo?cell("رقم الترتيب","🎫 "+esc(h.QueueNo)):"")+
+      cell("اسم العميل",esc(customerName(h.CustomerID)))+cell("المخزن",esc(warehouseName(h.WarehouseID)))+
+      (h.Booking&&h.Booking.BookingNo?cell("من الحجز","📌 "+esc(h.Booking.BookingNo)):"")+"</div>"+
+      "<div class='table-wrap'><table><thead><tr><th>#</th><th>الصنف (النوع)</th><th>العدد</th></tr></thead><tbody>"+rows+
+      "<tr><td></td><td><b>الإجمالي</b></td><td><b>"+money(tot)+"</b></td></tr></tbody></table></div>"+
+      "<div style='margin-top:10px;display:flex;gap:8px;flex-wrap:wrap'><button class='btn primary' onclick=\"printIssue('"+esc(h.IssueID||id)+"')\">🖨️ طباعة أمر الصرف</button></div>"+
+      "<br><div class='notice'>🔒 أمر الصرف مأخوذ من أمر البيع المعتمد، والمخزني لا يستطيع تعديل الصنف أو الكمية.</div>";
+    $("issueModal").classList.add("show");
+  });
+};
+
+/* ---- 3) «جاري الترحيل»: الطباعة تستنى الرقم الحقيقي من السيرفر ---- */
+var NO_MAP_V51={},LAST_TMP_V51="";
+var _fakeResultV51=fakeResultV31;
+fakeResultV31=function(op){LAST_TMP_V51=(op&&op.tempId)||"";return _fakeResultV51(op);};
+var _apiV51=api_;
+api_=function(fn,args,ok,fail){
+  if(fn==="syncOfflineBatchV34"&&Array.isArray(args)){
+    var batch=args,ok0=ok;
+    ok=function(results){
+      try{(results||[]).forEach(function(r){
+        var b=batch.filter(function(x){return x.ref===r.ref;})[0],res=r&&r.result;
+        if(b&&b.tempId&&res&&typeof res==="object"){var no=res.saleNo||res.purchaseNo||res.voucherNo||res.returnNo||"";if(no)NO_MAP_V51[b.tempId]=String(no);}
+      });}catch(e){}
+      return ok0&&ok0.apply(this,arguments);
+    };
+  }
+  return _apiV51(fn,args,ok,fail);
+};
+function pendingPrintV51(core){
+  return function(p,no){
+    var self=this,tmp=LAST_TMP_V51;
+    if(!/جاري الترحيل/.test(String(no||""))||!tmp)return core.apply(self,arguments);
+    var w=window.open('','_blank','width=900,height=700');
+    if(w)w.document.write('<html dir="rtl"><body style="font-family:sans-serif;padding:40px;text-align:center"><h2>⏳ لحظة… بنستنى رقم الفاتورة من السيرفر</h2><p>الفاتورة اتحفظت، والطباعة هتطلع بالرقم الحقيقي أول ما يوصل.</p></body></html>');
+    var t0=Date.now();
+    (function wait(){
+      var real=NO_MAP_V51[tmp];
+      if(real||!navigator.onLine||Date.now()-t0>25000){
+        var n=real||"مؤقت — هيتحدد بعد رجوع النت (اطبع تاني من القائمة)";
+        var ow=window.open;
+        if(w&&!w.closed)window.open=function(){window.open=ow;try{w.document.open();}catch(e){}return w;};
+        try{core.call(self,p,n);}finally{window.open=ow;}
+        return;
+      }
+      try{if(typeof flushV31==="function")flushV31();}catch(e){}
+      setTimeout(wait,700);
+    })();
+  };
+}
+/* بيانات الحجز في فاتورة البيع اللي بتتطبع وقت الحفظ */
+var _printSaleLocalBkV51=printSaleLocalV32;
+printSaleLocalV32=function(p,no){
+  var c=BOOKING_CONV_V42;
+  if(p&&p.bookingId&&c&&String(c.bookingId)===String(p.bookingId)){
+    var orig=printWindowDocument,badge=bookingBadgeV51({BookingNo:c.bookingNo,BookingDate:c.queueDate,Deposit:c.deposit});
+    printWindowDocument=function(t,body){printWindowDocument=orig;return orig(t,String(body).replace('</h2></div>','</h2></div>'+badge));};
+    try{return _printSaleLocalBkV51.apply(this,arguments);}finally{printWindowDocument=orig;}
+  }
+  return _printSaleLocalBkV51.apply(this,arguments);
+};
+printSaleLocalV32=pendingPrintV51(printSaleLocalV32);
+printPurchaseLocalV32=pendingPrintV51(printPurchaseLocalV32);
+
+/* ---- 4) الحجوزات: رقم فاتورة البيع بعد التحويل ---- */
+var _renderBookingsV51=renderBookingsV42;
+renderBookingsV42=function(){
+  var r=_renderBookingsV51.apply(this,arguments);
+  try{
+    var trs=$("bkBody").children;
+    (BK_V42.rows||[]).forEach(function(o,i){
+      var tr=trs[i];if(!tr||!o.SaleNo)return;var td=tr.lastElementChild;if(!td)return;
+      var div=document.createElement("div");div.className="small";div.style.marginTop="6px";
+      div.innerHTML='🧾 فاتورة البيع: <b style="font-size:14px">'+esc(o.SaleNo)+'</b>'+(o.SaleID?' <button class="btn muted" style="padding:2px 8px" onclick="printSale(\''+esc(o.SaleID)+'\')">🖨️ طباعة الفاتورة</button>':'');
+      td.appendChild(div);
+    });
+  }catch(e){}
+  return r;
+};
+
+/* ---- 5) القوائم: تكبير/تصغير الخط + ضم وفرد عرض العمود ---- */
+function tblKeyV51(t){var b=t.querySelector("tbody[id]");return b?b.id:(t.id||"");}
+function tzApplyV51(t,k){
+  var z=Number(lsGet("erp_tz_"+k))||100;t.style.fontSize=z===100?"":z+"%";
+  var lbl=t.parentNode&&t.parentNode.previousElementSibling;if(lbl&&lbl.classList.contains("tz51")){var s=lbl.querySelector(".z");if(s)s.textContent=z+"%";}
+}
+function tzStepV51(k,d){
+  var z=Number(lsGet("erp_tz_"+k))||100;z=d===0?100:Math.max(60,Math.min(200,z+d));lsSet("erp_tz_"+k,String(z));
+  document.querySelectorAll("table[data-v51='"+k+"']").forEach(function(t){tzApplyV51(t,k);});
+}
+function cwSaveV51(t,k){var w=[].map.call(t.querySelectorAll("thead th"),function(th){return th.offsetWidth;});lsSet("erp_cw_"+k,JSON.stringify(w));}
+function cwFreezeV51(t){
+  if(t.classList.contains("cwfix51"))return;
+  var ths=t.querySelectorAll("thead th"),sum=0;
+  [].forEach.call(ths,function(th){var w=th.offsetWidth;th.style.width=w+"px";sum+=w;});
+  t.style.width=sum+"px";t.style.minWidth="0";t.classList.add("cwfix51");
+}
+function cwRestoreV51(t,k){
+  var w=null;try{w=JSON.parse(lsGet("erp_cw_"+k)||"null");}catch(e){}
+  var ths=t.querySelectorAll("thead th");if(!w||w.length!==ths.length)return;
+  var sum=0;[].forEach.call(ths,function(th,i){th.style.width=w[i]+"px";sum+=w[i];});
+  t.style.width=sum+"px";t.style.minWidth="0";t.classList.add("cwfix51");
+}
+function cwResetV51(k){
+  try{localStorage.removeItem("erp_cw_"+k);}catch(e){}
+  document.querySelectorAll("table[data-v51='"+k+"']").forEach(function(t){t.classList.remove("cwfix51");t.style.width="";t.style.minWidth="";t.querySelectorAll("thead th").forEach(function(th){th.style.width="";});});
+}
+function cwDragV51(e,th){
+  e.preventDefault();e.stopPropagation();
+  var t=th.closest("table"),k=t.getAttribute("data-v51");cwFreezeV51(t);
+  var rtl=getComputedStyle(t).direction==="rtl",x0=e.clientX,w0=th.offsetWidth,tw0=t.offsetWidth,g=e.target;g.classList.add("on");
+  function mv(ev){var dx=(rtl?(x0-ev.clientX):(ev.clientX-x0)),w=Math.max(36,w0+dx);th.style.width=w+"px";t.style.width=(tw0+(w-w0))+"px";}
+  function up(){document.removeEventListener("pointermove",mv);document.removeEventListener("pointerup",up);g.classList.remove("on");cwSaveV51(t,k);}
+  document.addEventListener("pointermove",mv);document.addEventListener("pointerup",up);
+}
+function initTablesV51(){
+  document.querySelectorAll(".table-wrap > table").forEach(function(t){
+    if(t.getAttribute("data-v51"))return;
+    var k=tblKeyV51(t);if(!k||!t.querySelector("thead th"))return;
+    t.setAttribute("data-v51",k);t.classList.add("cw51");
+    t.querySelectorAll("thead th").forEach(function(th){
+      var g=document.createElement("span");g.className="cg51";g.title="اسحب لتوسيع أو تضييق العمود";
+      g.addEventListener("pointerdown",function(e){cwDragV51(e,th);});g.addEventListener("click",function(e){e.stopPropagation();});
+      th.appendChild(g);
+    });
+    var wrap=t.parentNode;
+    if(!(wrap.previousElementSibling&&wrap.previousElementSibling.classList.contains("tz51"))){
+      var bar=document.createElement("div");bar.className="tz51";
+      bar.innerHTML='<button type="button" title="تصغير الخط" onclick="tzStepV51(\''+k+'\',-10)">A−</button><span class="z">100%</span><button type="button" title="تكبير الخط" onclick="tzStepV51(\''+k+'\',10)">A+</button><button type="button" title="الخط الأصلي" onclick="tzStepV51(\''+k+'\',0)">↺</button><button type="button" class="cw" title="رجّع عرض الأعمدة زي الأول" onclick="cwResetV51(\''+k+'\')">↔ عرض الأعمدة</button>';
+      wrap.parentNode.insertBefore(bar,wrap);
+    }
+    tzApplyV51(t,k);cwRestoreV51(t,k);
+  });
+}
+var TZ_TIMER_V51=null;
+new MutationObserver(function(){clearTimeout(TZ_TIMER_V51);TZ_TIMER_V51=setTimeout(initTablesV51,150);}).observe(document.body,{childList:true,subtree:true});
+setTimeout(initTablesV51,300);
+</script>
+<script>
+/* ===================== V52: اختيار الحجز من داخل فاتورة البيع ===================== */
+var BK_OPEN_V52=[];
+function fillBookingSelectV52(){
+  var sel=$("sBookingV52");if(!sel)return;
+  var cur=BOOKING_CONV_V42?String(BOOKING_CONV_V42.bookingId):"";
+  sel.innerHTML='<option value="">— بدون حجز —</option>'+BK_OPEN_V52.map(function(o){
+    return '<option value="'+esc(o.BookingID)+'">'+esc(o.BookingNo)+' — '+esc(o.CustomerName||"")+(o.QueueNo?' — رقم '+esc(o.QueueNo):'')+' — '+o.lines.length+' صنف'+(o.Deposit?' — عربون '+money(o.Deposit):'')+'</option>';
+  }).join("");
+  if(cur&&!BK_OPEN_V52.some(function(o){return String(o.BookingID)===cur;})&&BOOKING_CONV_V42)
+    sel.insertAdjacentHTML("beforeend",'<option value="'+esc(cur)+'">'+esc(BOOKING_CONV_V42.bookingNo)+'</option>');
+  sel.value=cur;
+  sel.disabled=!!editingSale;
+}
+function loadOpenBookingsV52(){
+  var sel=$("sBookingV52");if(!sel)return;
+  if(!can("bookings","view")&&!can("sales","view")){$("sBookingWrapV52").style.display="none";return;}
+  fillBookingSelectV52();
+  if(!navigator.onLine)return;
+  api_("getBookingsV42",{status:"مفتوح",search:"",from:"",to:"",dateField:"booking"},function(d){
+    BK_OPEN_V52=(d&&d.rows)||[];fillBookingSelectV52();
+  },function(){});
+}
+function pickBookingV52(id){
+  if(!id){
+    if(BOOKING_CONV_V42&&confirm("فك الحجز من الفاتورة؟ الأصناف اللي نزلت هتفضل، وتقدر تعدلها.")){BOOKING_CONV_V42=null;var bx=$("bkConvNote");if(bx)bx.style.display="none";$("saleTitle").textContent="أمر بيع جديد";}
+    fillBookingSelectV52();return;
+  }
+  var o=BK_OPEN_V52.filter(function(x){return String(x.BookingID)===String(id);})[0];if(!o)return;
+  var hasLines=[].some.call(document.querySelectorAll("#saleLines .li-item"),function(s){return !!s.value;});
+  if(hasLines&&!confirm("الأصناف اللي في الفاتورة هتتشال وينزل مكانها أصناف الحجز "+o.BookingNo+". تكمل؟")){fillBookingSelectV52();return;}
+  BK_V42.rows=BK_V42.rows||[];
+  if(!BK_V42.rows.some(function(x){return String(x.BookingID)===String(o.BookingID);}))BK_V42.rows.push(o);
+  convertBookingV42(o.BookingID);
+}
+var _openSaleV52=openSale;
+openSale=function(){var r=_openSaleV52.apply(this,arguments);setTimeout(loadOpenBookingsV52,0);return r;};
+var _editSaleV52=editSale;
+editSale=function(){var r=_editSaleV52.apply(this,arguments);setTimeout(function(){var w=$("sBookingWrapV52");if(w)w.style.display="none";},0);return r;};
+var _openSaleShowV52=openSale;
+openSale=function(){var w=$("sBookingWrapV52");if(w)w.style.display="";return _openSaleShowV52.apply(this,arguments);};
+/* بعد التحويل: الحجز يختفي من القائمة */
+var _saveSaleBkV52=saveSaleFromUI;
+saveSaleFromUI=function(){var b=BOOKING_CONV_V42&&BOOKING_CONV_V42.bookingId;var r=_saveSaleBkV52.apply(this,arguments);if(b&&!$("saleModal").classList.contains("show"))BK_OPEN_V52=BK_OPEN_V52.filter(function(o){return String(o.BookingID)!==String(b);});return r;};
+</script>
+<script>
+/* V52: سعر الحجز اختياري — السعر الفعلي بيتحدد يوم البيع من سعر الصنف الحالي */
+bkItemPickedV42=function(sel){var row=sel.closest(".line");bkLineAvailV42(row);bkTotV42();};
+var _convertBookingV52=convertBookingV42;
+convertBookingV42=function(id){
+  var o=bkFindV42(id);
+  if(o){var price={};DB.items.forEach(function(it){price[String(it.ItemID)]=Number(it.SalePrice)||0;});
+    o.lines=o.lines.map(function(x){var cur=price[String(x.itemId)];return Object.assign({},x,{price:cur!==undefined&&cur>0?cur:(Number(x.price)||0)});});}
+  return _convertBookingV52.apply(this,arguments);
+};
+</script>
+<script>
+/* ================================================================
+   ELG MAX — نموذج تنسيق الطباعة الموحّد (EPK) v1
+   بيانات الشركة + تنسيق طباعة كل مستند (العنوان، المقاس، الخط، النسخ،
+   الحقول اللي تظهر، الملاحظة، التوقيعات) + معاينة وطباعة تجربة + اختيار
+   لكل جهاز. نفس الملف في كل برامج ELG MAX؛ كل برنامج بيعرّف مستنداته
+   وطريقة الحفظ بـ EPK.init({...}).
+   الحقول الاختيارية في جسم المستند بتتعلّم بكلاس pf-<field> وبتستخبى لو
+   الحقل مقفول (مثال: <tr class="pf-disc">).
+   ================================================================ */
+(function (W) {
+  'use strict';
+  if (W.EPK && W.EPK.ver) return;
+  var FIELDS = [
+    ['logo', 'اللوجو'], ['co', 'اسم الشركة'], ['slogan', 'السطر تحت الاسم'], ['addr', 'العنوان والتليفون'], ['tax', 'الرقم الضريبي والسجل'],
+    ['branch', 'الفرع / المخزن'], ['party', 'العميل / المورد / الموظف'], ['user', 'المستخدم / الكاشير'], ['status', 'حالة المستند'],
+    ['unit', 'الوحدة'], ['price', 'الأسعار والقيم'], ['disc', 'الخصم'], ['pays', 'المدفوع والمتبقي'], ['notes', 'الملاحظات'],
+    ['sig', 'التوقيعات'], ['printedBy', 'اسم اللي طبع ووقت الطباعة'], ['elg', 'تطوير وتشغيل ELG MAX']
+  ];
+  var FMTS = [['a4', 'A4 طولي'], ['a4l', 'A4 عرضي'], ['a5', 'A5'], ['r80', 'إيصال 80mm'], ['r58', 'إيصال 58mm']];
+  var DEF = {
+    v: 1,
+    co: { name: '', nameEn: '', slogan: '', address: '', phones: '', wa: '', email: '', tax: '', cr: '', footer: '' },
+    def: { fmt: 'a4', font: 13, copies: 1, head: 'side', color: '', note: '', logo: 'm', show: { logo: 1, co: 1, slogan: 1, addr: 1, tax: 1, branch: 1, party: 1, user: 1, status: 1, unit: 1, price: 1, disc: 1, pays: 1, notes: 1, sig: 1, printedBy: 1, elg: 1 } },
+    docs: {}
+  };
+  var O = { app: 'app', docs: [], get: null, save: null, logo: null, coDefault: null, color: null, canEdit: null, sample: null, user: null, groups: null };
+  var S = { cfg: null, sel: '', ed: null };
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function clone(o) { return JSON.parse(JSON.stringify(o == null ? null : o)); }
+  function isObj(o) { return o && typeof o === 'object' && !Array.isArray(o); }
+  function merge(a, b) { var r = clone(a) || {}; if (!isObj(b)) return r; Object.keys(b).forEach(function (k) { r[k] = isObj(b[k]) && isObj(r[k]) ? merge(r[k], b[k]) : clone(b[k]); }); return r; }
+  function lsGet(k) { try { return JSON.parse(W.localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+  function lsSet(k, v) { try { W.localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }
+  function fnv(f, d) { try { return typeof f === 'function' ? f() : (f == null ? d : f); } catch (e) { return d; } }
+  function parse(x) { if (!x) return {}; if (typeof x === 'string') { try { return JSON.parse(x) || {}; } catch (e) { return {}; } } return x; }
+  function sig0(x) { try { return typeof x === 'string' ? x : JSON.stringify(x == null ? null : x); } catch (e) { return String(x); } }
+  function docDef(k) { for (var i = 0; i < O.docs.length; i++) if (O.docs[i].k === k) return O.docs[i]; return null; }
+  function devKey() { return 'epk:' + O.app + ':dev'; }
+  function dev() { return lsGet(devKey()) || {}; }
+
+  /* الإعدادات الكاملة = الافتراضي + بيانات البرنامج القديمة + المحفوظ */
+  function cfg() {
+    if (S.cfg) return S.cfg;
+    var g0 = fnv(O.get, null), raw = parse(g0);
+    if (O._saved) { if (sig0(g0) === O._stale) raw = O._saved; else O._saved = null; }
+    var base = clone(DEF), cd = fnv(O.coDefault, {}) || {};
+    Object.keys(cd).forEach(function (k) { if (cd[k] != null && cd[k] !== '') base.co[k] = String(cd[k]); });
+    var c = merge(base, raw);
+    S.cfg = c; return c;
+  }
+  function reset(raw) { S.cfg = null; if (raw !== undefined) O._raw = raw; return cfg(); }
+
+  /* الإعداد الفعلي لمستند: الافتراضي ← افتراضي المستند في البرنامج ← المحفوظ للمستند ← اختيار الجهاز */
+  function doc(k, c) {
+    c = c || cfg(); var d = docDef(k) || {}, sv = (c.docs && c.docs[k]) || {}, dv = dev(), base = c.def || DEF.def;
+    var show = merge(merge(base.show || {}, d.show || {}), sv.show || {});
+    var r = {
+      k: k, title: sv.title || d.t || '', fmt: sv.fmt || d.fmt || base.fmt || 'a4', font: Number(sv.font || d.font || base.font) || 13,
+      copies: Math.max(1, Math.min(5, Number(sv.copies || d.copies || base.copies) || 1)), head: sv.head || d.head || base.head || 'side',
+      note: sv.note != null && sv.note !== '' ? sv.note : (d.note || base.note || ''), sig: sv.sig != null ? sv.sig : (d.sig || []), show: show,
+      color: base.color || fnv(O.color, '') || '#1f6feb', logo: base.logo || 'm', fields: d.fields || null
+    };
+    if (typeof r.sig === 'string') r.sig = r.sig.split(/[,،]/).map(function (x) { return x.trim(); }).filter(Boolean);
+    var df = (dv.docs && dv.docs[k]) || dv.fmt; if (df) r.fmt = df;
+    if (dv.copies) r.copies = Math.max(1, Math.min(5, Number(dv.copies) || r.copies));
+    if (r.fmt === 'r80' || r.fmt === 'r58') r.head = 'center';
+    return r;
+  }
+  function title(k, fallback) { var d = doc(k), sv = (cfg().docs || {})[k] || {}; return sv.title || fallback || d.title || ''; }
+  function logoUrl() { return fnv(O.logo, '') || ''; }
+  function isRc(f) { return f === 'r80' || f === 'r58'; }
+
+  /* رأس المستند */
+  function head(k, ttl, opt) {
+    opt = opt || {}; var c = opt.cfg || cfg(), d = opt.d || doc(k, c), co = c.co || {}, s = d.show, lg = logoUrl(), t = title(k, ttl);
+    if (opt.cfg) t = ((opt.cfg.docs || {})[k] || {}).title || ttl || d.title;
+    var info = [];
+    if (s.addr && co.address) info.push(esc(co.address));
+    if (s.addr && co.phones) info.push('ت: ' + esc(co.phones));
+    if (s.addr && co.wa) info.push('واتساب: ' + esc(co.wa));
+    if (s.addr && co.email) info.push(esc(co.email));
+    var tx = [];
+    if (s.tax && co.tax) tx.push('رقم ضريبي: ' + esc(co.tax));
+    if (s.tax && co.cr) tx.push('سجل تجاري: ' + esc(co.cr));
+    var nm = s.co ? '<div class="epk-co">' + esc(co.name || '') + '</div>' + (co.nameEn && !isRc(d.fmt) ? '<div class="epk-en">' + esc(co.nameEn) + '</div>' : '') : '';
+    var sl = s.slogan && co.slogan ? '<div class="epk-sl">' + esc(co.slogan) + '</div>' : '';
+    var ln = (info.length ? '<div class="epk-in">' + info.join(' • ') + '</div>' : '') + (tx.length ? '<div class="epk-in">' + tx.join(' • ') + '</div>' : '');
+    var im = s.logo && lg ? '<img class="epk-lg" src="' + esc(lg) + '" alt="">' : '';
+    var h = d.head === 'center'
+      ? '<div class="epk-hd epk-c">' + im + nm + sl + ln + '</div>'
+      : '<div class="epk-hd epk-s"><div class="epk-hi">' + nm + sl + ln + '</div>' + im + '</div>';
+    return h + (t ? '<div class="epk-tt">' + esc(t) + '</div>' : '');
+  }
+  function sig(k, defs, opt) {
+    opt = opt || {}; var d = opt.d || doc(k, opt.cfg), L = (d.sig && d.sig.length ? d.sig : (defs || []));
+    if (!d.show.sig || !L.length) return '';
+    return '<div class="epk-sig">' + L.map(function (x) { return '<div>' + esc(x) + '</div>'; }).join('') + '</div>';
+  }
+  function foot(k, opt) {
+    opt = opt || {}; var c = opt.cfg || cfg(), d = opt.d || doc(k, c), co = c.co || {}, s = d.show, out = '';
+    if (!opt.noSig) out += sig(k, opt.sig, { d: d });
+    if (d.note) out += '<div class="epk-nt">' + esc(d.note).replace(/\n/g, '<br>') + '</div>';
+    if (co.footer) out += '<div class="epk-ft">' + esc(co.footer).replace(/\n/g, '<br>') + '</div>';
+    var u = fnv(O.user, ''), meta = [];
+    if (s.printedBy) meta.push((u ? esc(u) + ' • ' : '') + esc(new Date().toLocaleString('ar-EG-u-nu-latn')));
+    if (s.elg) meta.push('تطوير وتشغيل ELG MAX');
+    if (meta.length) out += '<div class="epk-mt">' + meta.join(' — ') + '</div>';
+    return out;
+  }
+  /* CSS الطباعة حسب المقاس والحقول */
+  function css(k, opt) {
+    opt = opt || {}; var d = opt.d || doc(k, opt.cfg), f = d.fmt, col = d.color, fs = d.font, rc = isRc(f), w = f === 'r58' ? 48 : 72;
+    var page = f === 'a4l' ? '@page{size:A4 landscape;margin:10mm}' : f === 'a5' ? '@page{size:A5;margin:8mm}' : rc ? '' : '@page{size:A4;margin:12mm}';
+    var hide = FIELDS.map(function (x) { return x[0]; }).filter(function (x) { return !d.show[x]; }).map(function (x) { return '.pf-' + x; });
+    var s = page + '.epk-doc{font-size:' + (rc ? Math.round(fs * (f === 'r58' ? 0.85 : 0.92)) : fs) + 'px;color:#111}' +
+      '.epk-hd{margin-bottom:8px}.epk-s{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:3px solid ' + col + ';padding-bottom:8px}' +
+      '.epk-c{text-align:center;border-bottom:1px dashed #333;padding-bottom:6px}.epk-c .epk-lg{display:block;margin:0 auto 4px}' +
+      '.epk-lg{max-height:' + ({ s: rc ? 36 : 48, m: rc ? 56 : 72, l: rc ? 80 : 100, xl: rc ? 110 : 130 }[d.logo] || 72) + 'px;max-width:' + (rc ? '85%' : '240px') + ';object-fit:contain}' +
+      '.epk-co{font-size:1.45em;font-weight:700;color:' + (rc ? '#000' : col) + ';line-height:1.3}.epk-en{font-size:.95em;color:#444}.epk-sl{font-size:.95em;color:#333}.epk-in{font-size:.85em;color:#333;margin-top:2px}' +
+      '.epk-tt{text-align:center;font-weight:700;font-size:1.25em;margin:8px 0 10px}' +
+      '.epk-sig{display:flex;justify-content:space-between;gap:12px;margin-top:' + (rc ? 24 : 54) + 'px}.epk-sig div{flex:1;text-align:center;border-top:1px solid #333;padding-top:5px;font-size:.9em}' +
+      '.epk-nt{margin-top:12px;font-size:.9em;border-top:1px solid #ccc;padding-top:6px}.epk-ft{margin-top:8px;text-align:center;font-size:.95em}.epk-mt{margin-top:10px;text-align:center;font-size:.75em;color:#666}' +
+      (rc ? '.epk-doc{width:' + w + 'mm;margin:0 auto;padding:2mm 0}.epk-doc table{width:100%;border-collapse:collapse;font-size:.92em}.epk-doc th,.epk-doc td{padding:2px 3px!important;border:0!important;border-bottom:1px dotted #999!important}' +
+        '.epk-doc .meta,.epk-doc .epk-meta{display:block!important}.epk-doc .meta>div,.epk-doc .epk-meta>div{display:flex;justify-content:space-between}' : '') +
+      (hide.length ? hide.join(',') + '{display:none!important}' : '');
+    return s;
+  }
+  function wrapBody(k, ttl, body, opt) {
+    opt = opt || {}; var d = opt.d || doc(k, opt.cfg), one = '<div class="epk-doc">' + (opt.noHead ? '' : head(k, ttl, opt)) + body + (opt.noFoot ? '' : foot(k, opt)) + '</div>', n = opt.copies || d.copies, a = [];
+    for (var i = 0; i < n; i++) a.push(one);
+    return a.join(isRc(d.fmt) ? '<div style="height:10mm;border-bottom:1px dashed #999;margin-bottom:6mm"></div>' : '<div style="page-break-after:always"></div>');
+  }
+  /* صفحة طباعة كاملة */
+  function page(k, ttl, body, opt) {
+    opt = opt || {}; var d = opt.d || doc(k, opt.cfg), rc = isRc(d.fmt), w = d.fmt === 'r58' ? 58 : 80;
+    var fit = rc ? '<script>(function(){function go(){var h=Math.ceil(document.body.scrollHeight*25.4/96)+8;var s=document.createElement("style");s.textContent="@page{size:' + w + 'mm "+Math.max(h,60)+"mm;margin:0}";document.head.appendChild(s);' + (opt.noAuto ? '' : 'setTimeout(function(){window.print();},120);') + '}' +
+      'var im=[].slice.call(document.images).filter(function(i){return !i.complete});if(!im.length)setTimeout(go,150);else{var n=im.length,t=setTimeout(go,1200);im.forEach(function(i){i.onload=i.onerror=function(){if(--n===0){clearTimeout(t);setTimeout(go,60);}};});}})();<\/script>'
+      : (opt.noAuto ? '' : '<script>window.addEventListener("load",function(){setTimeout(function(){window.print();},350);});<\/script>');
+    return '<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>' + esc(title(k, ttl)) + '</title>' +
+      '<link href="https:\/\/fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet"><style>body{font-family:Cairo,Tahoma,Arial;margin:' + (rc ? 0 : '16px') + ';background:#fff}' +
+      (rc ? '' : 'table{width:100%;border-collapse:collapse;margin-top:8px}th,td{border:1px solid #999;padding:5px 7px;text-align:start}th{background:#eee}.n,.num{text-align:end}.meta,.epk-meta{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 16px;margin:10px 0}') +
+      css(k, { d: d }) + (opt.css || '') + '</style></head><body>' + wrapBody(k, ttl, body, opt) + fit + '</body></html>';
+  }
+  /* الطباعة: نافذة جديدة، ولو المتصفح منعها نطبع في إطار مخفي */
+  function print(k, ttl, body, opt) {
+    var html = page(k, ttl, body, opt), w = null;
+    try { w = W.open('', '_blank'); } catch (e) { w = null; }
+    if (w && w.document) { w.document.open(); w.document.write(html); w.document.close(); return w; }
+    var f = document.createElement('iframe'); f.style.cssText = 'position:fixed;left:-9999px;top:0;width:900px;height:1200px;border:0';
+    document.body.appendChild(f); var dd = f.contentWindow.document; dd.open(); dd.write(html.replace(/window\.print\(\)/g, 'window.focus();window.print()')); dd.close();
+    setTimeout(function () { try { f.remove(); } catch (e) { } }, 60000); return f.contentWindow;
+  }
+
+  /* ===================== شاشة بيانات الشركة وتنسيق الطباعة ===================== */
+  function opts(list, v) { return list.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(v) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); }
+  function canEdit() { var r = fnv(O.canEdit, true); return r !== false; }
+  var CSS = '.epk-w{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:start}.epk-w .epk-card{background:var(--card,#fff);border:1px solid var(--line,#e3e8ef);border-radius:12px;padding:14px 16px;margin-bottom:14px}' +
+    '.epk-w h3{margin:0 0 10px;font-size:17px}.epk-g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}.epk-g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 12px}' +
+    '.epk-w label.f{display:flex;flex-direction:column;font-size:12.5px;color:var(--mu,#667);gap:3px}.epk-w label.f input,.epk-w label.f select,.epk-w label.f textarea{font:inherit;font-size:14px;color:var(--tx,#111);padding:7px 9px;border:1px solid var(--line,#d5dbe3);border-radius:8px;background:var(--in,#fff)}' +
+    '.epk-cks{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0}.epk-cks label{display:flex;align-items:center;gap:5px;font-size:13.5px;cursor:pointer}.epk-mu{color:var(--mu,#778);font-size:12.5px;margin:6px 0 0}' +
+    '.epk-dl{display:flex;flex-direction:column;gap:2px;max-height:360px;overflow:auto;border:1px solid var(--line,#e3e8ef);border-radius:10px;padding:4px}.epk-dl .gh{font-size:12px;color:var(--mu,#778);padding:6px 8px 2px;font-weight:700}' +
+    '.epk-dl button{all:unset;cursor:pointer;padding:6px 10px;border-radius:8px;display:flex;justify-content:space-between;gap:8px;font-size:14px}.epk-dl button:hover{background:rgba(0,0,0,.05)}.epk-dl button.on{background:var(--acc,#1f6feb);color:#fff}.epk-dl small{opacity:.75}' +
+    '.epk-pv{position:sticky;top:8px}.epk-pvb{border:1px dashed #bbb;border-radius:8px;background:#fff;color:#111;padding:10px;max-height:72vh;overflow:auto;direction:rtl}.epk-pvb .epk-doc{margin:0 auto}' +
+    '.epk-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}.epk-btn{cursor:pointer;border:0;border-radius:8px;padding:8px 16px;font:inherit;font-size:14px;background:var(--acc,#1f6feb);color:#fff}.epk-btn.alt{background:transparent;color:var(--acc,#1f6feb);border:1px solid var(--acc,#1f6feb)}' +
+    '.epk-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 12px}.epk-bar{position:sticky;bottom:0;z-index:5;display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--card,#fff);border:1px solid var(--line,#e3e8ef);border-radius:12px;padding:10px 14px;box-shadow:0 -4px 14px rgba(0,0,0,.08)}.epk-bar.dirty{border-color:#f59e0b;background:#fffbeb}.epk-bar.dirty .epk-mu{color:#b45309;font-weight:700}.epk-bar .epk-btn{font-size:15px;padding:10px 22px}' +
+    '.epk-dd{display:grid;grid-template-columns:200px minmax(0,1fr);gap:12px}@media(max-width:1000px){.epk-w{grid-template-columns:1fr}.epk-pv{position:static}.epk-dd{grid-template-columns:1fr}.epk-g3{grid-template-columns:repeat(2,minmax(0,1fr))}}';
+
+  function inp(id, t, v, ph) { return '<label class="f">' + esc(t) + '<input id="' + id + '" value="' + esc(v || '') + '" placeholder="' + esc(ph || '') + '" data-epk></label>'; }
+  function groupsOf() { var g = [], m = {}; O.docs.forEach(function (d) { var k = d.g || 'المستندات'; if (!m[k]) { m[k] = []; g.push([k, m[k]]); } m[k].push(d); }); return g; }
+
+  function screen(el, opt) {
+    opt = opt || {}; if (typeof el === 'string') el = document.getElementById(el); if (!el) return;
+    S.root = el; S.ed = clone(cfg()); S.ed.docs = S.ed.docs || {}; if (!S.sel || !docDef(S.sel)) S.sel = O.docs.length ? O.docs[0].k : '';
+    var c = S.ed, co = c.co, p = c.def, dv = dev(), ro = !canEdit();
+    var ck = function (k, t, on) { return '<label><input type="checkbox" data-epk-sh="' + k + '"' + (on ? ' checked' : '') + '> ' + esc(t) + '</label>'; };
+    el.innerHTML = '<style>' + CSS + '</style>' + '<div class="epk-top">' + (opt.title === false ? '<span></span>' : '<h2 style="margin:0">' + esc(opt.title || 'بيانات الشركة وتنسيق الطباعة') + '</h2>') + (ro ? '' : '<button class="epk-btn" id="epk_save2">💾 حفظ الإعدادات</button>') + '</div>' +
+      '<div class="epk-w"><div>' +
+      '<div class="epk-card"><h3>بيانات الشركة (بتظهر في كل المستندات)</h3><div class="epk-g2">' +
+      inp('epk_name', 'اسم الشركة', co.name) + inp('epk_en', 'الاسم بالإنجليزي (اختياري)', co.nameEn) + inp('epk_slg', 'سطر تحت الاسم (النشاط / الشعار)', co.slogan) + inp('epk_adr', 'العنوان', co.address) +
+      inp('epk_ph', 'التليفونات', co.phones) + inp('epk_wa', 'واتساب', co.wa) + inp('epk_em', 'الإيميل', co.email) + inp('epk_tax', 'الرقم الضريبي', co.tax) + inp('epk_cr', 'السجل التجاري', co.cr) +
+      '<label class="f">رسالة آخر المستند<textarea id="epk_ft" rows="2" data-epk>' + esc(co.footer || '') + '</textarea></label></div>' +
+      '<p class="epk-mu">' + esc(opt.logoHint || 'اللوجو بيتاخد من إعدادات الشكل واللوجو في البرنامج.') + '</p></div>' +
+      '<div class="epk-card"><h3>التنسيق الافتراضي لكل المستندات</h3><div class="epk-g3">' +
+      '<label class="f">المقاس<select id="epk_fmt" data-epk>' + opts(FMTS, p.fmt) + '</select></label>' +
+      '<label class="f">حجم الخط<input type="number" id="epk_font" min="9" max="22" value="' + (p.font || 13) + '" data-epk></label>' +
+      '<label class="f">عدد النسخ<select id="epk_cp" data-epk>' + opts([[1, 1], [2, 2], [3, 3], [4, 4], [5, 5]], p.copies || 1) + '</select></label>' +
+      '<label class="f">شكل الرأس<select id="epk_head" data-epk>' + opts([['side', 'الاسم يمين واللوجو شمال'], ['center', 'في النص']], p.head) + '</select></label>' +
+      '<label class="f">حجم اللوجو<select id="epk_lgs" data-epk>' + opts([['s', 'صغير'], ['m', 'متوسط'], ['l', 'كبير'], ['xl', 'كبير جداً']], p.logo || 'm') + '</select></label>' +
+      '<label class="f">لون الخط تحت الرأس<input type="color" id="epk_col" value="' + esc(p.color || fnv(O.color, '') || '#1f6feb') + '" data-epk></label></div>' +
+      '<div class="epk-cks" id="epk_dsh">' + FIELDS.map(function (f) { return ck(f[0], f[1], p.show[f[0]]); }).join('') + '</div>' +
+      '<label class="f">ملاحظة أسفل المستندات (شروط / استرجاع)<input id="epk_note" value="' + esc(p.note || '') + '" data-epk></label></div>' +
+      '<div class="epk-card"><h3>تنسيق كل مستند</h3><div class="epk-dd"><div class="epk-dl" id="epk_dl"></div><div id="epk_de"></div></div>' +
+      '<p class="epk-mu">أي خانة فاضية في المستند بتاخد من التنسيق الافتراضي.</p></div>' +
+      '<div class="epk-card"><h3>على الجهاز ده بس</h3><div class="epk-g3">' +
+      '<label class="f">مقاس الطباعة على الجهاز ده<select id="epk_dfmt">' + opts([['', 'زي إعدادات البرنامج']].concat(FMTS), dv.fmt || '') + '</select></label>' +
+      '<label class="f">عدد النسخ على الجهاز ده<select id="epk_dcp">' + opts([['', 'زي إعدادات البرنامج'], [1, 1], [2, 2], [3, 3]], dv.copies || '') + '</select></label></div>' +
+      '<p class="epk-mu">مفيد لجهاز الكاشير اللي عليه طابعة إيصالات، والأجهزة التانية تفضل A4. بيتحفظ على الجهاز فوراً.</p></div>' +
+      (ro ? '<p class="epk-mu">الحفظ للمدير بس.</p>' : '<div class="epk-bar"><button class="epk-btn" id="epk_save">💾 حفظ الإعدادات</button><span id="epk_msg" class="epk-mu">أي تعديل بيظهر في المعاينة على طول، وبيتطبق على الطباعة بعد «حفظ الإعدادات».</span></div>') +
+      '</div><div class="epk-card epk-pv"><h3>معاينة: <span id="epk_pvt"></span></h3><div class="epk-pvb" id="epk_pv"></div>' +
+      '<div class="epk-row"><button class="epk-btn alt" id="epk_test">طباعة تجربة</button></div></div></div>';
+    drawList(); drawDoc();
+    el.addEventListener('input', onInput); el.addEventListener('change', onInput);
+    el.querySelector('#epk_test').onclick = function () { readForm(); var b = sampleBody(S.sel); print(S.sel, docTitle(S.sel), b.body, { cfg: S.ed, d: doc(S.sel, S.ed), noSig: b.noSig, sig: b.sig }); };
+    var sv = el.querySelector('#epk_save'); if (sv) sv.onclick = doSave; var sv2 = el.querySelector('#epk_save2'); if (sv2) sv2.onclick = doSave; S.dirty = false;
+    el.querySelector('#epk_dfmt').onchange = el.querySelector('#epk_dcp').onchange = function () {
+      var d = dev(); d.fmt = el.querySelector('#epk_dfmt').value; d.copies = el.querySelector('#epk_dcp').value; lsSet(devKey(), d); preview();
+    };
+    preview();
+  }
+  function docTitle(k) { var d = docDef(k) || {}, sv = S.ed.docs[k] || {}; return sv.title || d.t || ''; }
+  function drawList() {
+    var box = S.root.querySelector('#epk_dl');
+    box.innerHTML = groupsOf().map(function (g) {
+      return '<div class="gh">' + esc(g[0]) + '</div>' + g[1].map(function (d) {
+        var sv = S.ed.docs[d.k] || {}, f = sv.fmt || d.fmt || ''; return '<button data-k="' + esc(d.k) + '"' + (d.k === S.sel ? ' class="on"' : '') + '><span>' + esc(sv.title || d.t) + '</span><small>' + esc(f ? (FMTS.filter(function (x) { return x[0] === f; })[0] || ['', ''])[1] : '') + '</small></button>';
+      }).join('');
+    }).join('');
+    Array.prototype.forEach.call(box.querySelectorAll('button'), function (b) { b.onclick = function () { readForm(); S.sel = b.getAttribute('data-k'); drawList(); drawDoc(); preview(); }; });
+  }
+  function drawDoc() {
+    var box = S.root.querySelector('#epk_de'), d = docDef(S.sel); if (!d) { box.innerHTML = ''; return; }
+    var sv = S.ed.docs[S.sel] || {}, sh = sv.show || {}, fl = d.fields || FIELDS.map(function (f) { return f[0]; });
+    var tri = function (k, t) {
+      var v = sh[k] == null ? '' : (sh[k] ? '1' : '0');
+      return '<label class="f" style="flex-direction:row;align-items:center;gap:6px;color:inherit"><select data-epk-dsh="' + k + '" style="padding:3px 4px;font-size:12.5px">' + opts([['', 'افتراضي'], ['1', 'يظهر'], ['0', 'مخفي']], v) + '</select>' + esc(t) + '</label>';
+    };
+    box.innerHTML = '<div class="epk-g2">' + '<label class="f">عنوان المستند في الطباعة<input id="epk_dt" value="' + esc(sv.title || '') + '" placeholder="' + esc(d.t) + '" data-epk></label>' +
+      '<label class="f">المقاس<select id="epk_dfm" data-epk>' + opts([['', 'افتراضي']].concat(FMTS), sv.fmt || '') + '</select></label>' +
+      '<label class="f">حجم الخط<input type="number" id="epk_dfo" min="0" max="22" value="' + (sv.font || '') + '" placeholder="افتراضي" data-epk></label>' +
+      '<label class="f">عدد النسخ<select id="epk_dco" data-epk>' + opts([['', 'افتراضي'], [1, 1], [2, 2], [3, 3], [4, 4], [5, 5]], sv.copies || '') + '</select></label>' +
+      '<label class="f">التوقيعات (بفاصلة)<input id="epk_dsg" value="' + esc(Array.isArray(sv.sig) ? sv.sig.join('، ') : (sv.sig || '')) + '" placeholder="' + esc((d.sig || []).join('، ')) + '" data-epk></label>' +
+      '<label class="f">ملاحظة أسفل المستند ده<input id="epk_dnt" value="' + esc(sv.note || '') + '" placeholder="' + esc(d.note || 'زي الافتراضي') + '" data-epk></label></div>' +
+      '<div class="epk-cks">' + FIELDS.filter(function (f) { return fl.indexOf(f[0]) > -1 || ['logo', 'co', 'slogan', 'addr', 'tax', 'sig', 'printedBy', 'elg'].indexOf(f[0]) > -1; }).map(function (f) { return tri(f[0], f[1]); }).join('') + '</div>' +
+      '<div class="epk-row"><button class="epk-btn alt" id="epk_dclr" type="button">رجّع المستند ده للافتراضي</button></div>';
+    box.querySelector('#epk_dclr').onclick = function () { delete S.ed.docs[S.sel]; S.dirty = true; dirtyMark(); drawList(); drawDoc(); preview(); };
+  }
+  function val(id) { var e = S.root.querySelector('#' + id); return e ? e.value : ''; }
+  function readForm() {
+    if (!S.root || !S.root.querySelector('#epk_name')) return S.ed;
+    var c = S.ed; c.co = { name: val('epk_name'), nameEn: val('epk_en'), slogan: val('epk_slg'), address: val('epk_adr'), phones: val('epk_ph'), wa: val('epk_wa'), email: val('epk_em'), tax: val('epk_tax'), cr: val('epk_cr'), footer: val('epk_ft') };
+    var sh = {}; Array.prototype.forEach.call(S.root.querySelectorAll('[data-epk-sh]'), function (e) { sh[e.getAttribute('data-epk-sh')] = e.checked ? 1 : 0; });
+    c.def = { fmt: val('epk_fmt'), font: Number(val('epk_font')) || 13, copies: Number(val('epk_cp')) || 1, head: val('epk_head'), logo: val('epk_lgs') || 'm', color: val('epk_col'), note: val('epk_note'), show: sh };
+    if (S.sel && S.root.querySelector('#epk_dt')) {
+      var ds = {}; Array.prototype.forEach.call(S.root.querySelectorAll('[data-epk-dsh]'), function (e) { if (e.value !== '') ds[e.getAttribute('data-epk-dsh')] = Number(e.value); });
+      var o = { title: val('epk_dt').trim(), fmt: val('epk_dfm'), font: Number(val('epk_dfo')) || 0, copies: Number(val('epk_dco')) || 0, sig: val('epk_dsg').trim(), note: val('epk_dnt'), show: ds }, keep = {};
+      Object.keys(o).forEach(function (k) { var v = o[k]; if (k === 'show' ? Object.keys(v).length : (v !== '' && v !== 0)) keep[k] = v; });
+      if (keep.sig) keep.sig = keep.sig.split(/[,،]/).map(function (x) { return x.trim(); }).filter(Boolean);
+      if (Object.keys(keep).length) c.docs[S.sel] = keep; else delete c.docs[S.sel];
+    }
+    return c;
+  }
+  var tmr = null;
+  function dirtyMark() { if (!S.root) return; var m = S.root.querySelector('#epk_msg'), b = S.root.querySelector('.epk-bar'); if (b) b.classList.toggle('dirty', !!S.dirty); if (m && S.dirty) m.textContent = '⚠️ فيه تعديلات لسه ما اتحفظتش — اضغط «حفظ الإعدادات» علشان الطباعة تستخدمها.'; }
+  function onInput(e) { if (!e.target || (!e.target.hasAttribute('data-epk') && !e.target.hasAttribute('data-epk-sh') && !e.target.hasAttribute('data-epk-dsh'))) return; S.dirty = true; dirtyMark(); clearTimeout(tmr); tmr = setTimeout(function () { readForm(); if (e.target.id === 'epk_dt' || e.target.id === 'epk_dfm') drawList(); preview(); }, 120); }
+  function sampleBody(k) {
+    var d = docDef(k) || {}, r = fnv(function () { return O.sample ? O.sample(k, d) : null; }, null);
+    if (typeof r === 'string') return { body: r };
+    if (r && r.body) return r;
+    return { body: genericSample(d) };
+  }
+  function genericSample(d) {
+    var party = d.party || 'العميل', money = !d.noPrice;
+    return '<div class="epk-meta meta"><div><b>رقم:</b> ' + esc((d.prefix || 'DOC') + '-1001') + '</div><div><b>التاريخ:</b> ' + new Date().toISOString().slice(0, 10) + '</div>' +
+      '<div class="pf-status"><b>الحالة:</b> معتمد</div><div class="pf-party"><b>' + esc(party) + ':</b> شركة النور للتجارة</div><div class="pf-branch"><b>الفرع:</b> الفرع الرئيسي</div><div class="pf-user"><b>المستخدم:</b> أحمد</div></div>' +
+      '<table><thead><tr><th>#</th><th>البيان</th><th class="pf-unit">الوحدة</th><th class="n">الكمية</th>' + (money ? '<th class="n pf-price">السعر</th><th class="n pf-price">القيمة</th>' : '') + '</tr></thead><tbody>' +
+      [['صنف تجريبي 1', 'كرتونة', 2, 150], ['صنف تجريبي 2', 'قطعة', 5, 40], ['صنف تجريبي 3', 'كيلو', 1.5, 60]].map(function (x, i) { return '<tr><td>' + (i + 1) + '</td><td>' + x[0] + '</td><td class="pf-unit">' + x[1] + '</td><td class="n">' + x[2] + '</td>' + (money ? '<td class="n pf-price">' + x[3].toFixed(2) + '</td><td class="n pf-price">' + (x[2] * x[3]).toFixed(2) + '</td>' : '') + '</tr>'; }).join('') +
+      '</tbody></table>' + (money ? '<table class="pf-price" style="width:auto;margin-inline-start:auto;margin-top:8px"><tr><td>الإجمالي</td><td class="n">590.00</td></tr><tr class="pf-disc"><td>الخصم</td><td class="n">10.00</td></tr><tr><td><b>الصافي</b></td><td class="n"><b>580.00</b></td></tr><tr class="pf-pays"><td>المدفوع</td><td class="n">500.00</td></tr><tr class="pf-pays"><td>المتبقي</td><td class="n">80.00</td></tr></table>' : '') +
+      '<div class="pf-notes" style="margin-top:8px">ملاحظات: مثال للملاحظات على المستند.</div>';
+  }
+  function preview() {
+    if (!S.root) return; var k = S.sel, b = sampleBody(k), d = doc(k, S.ed), pv = S.root.querySelector('#epk_pv');
+    S.root.querySelector('#epk_pvt').textContent = docTitle(k);
+    var base = isRc(d.fmt) ? '' : '.epk-pvb table{width:100%;border-collapse:collapse;margin-top:8px}.epk-pvb th,.epk-pvb td{border:1px solid #999;padding:4px 6px;text-align:start}.epk-pvb th{background:#eee}.epk-pvb .n{text-align:end}.epk-pvb .meta,.epk-pvb .epk-meta{display:grid;grid-template-columns:repeat(2,1fr);gap:3px 12px;margin:8px 0}';
+    var sc = css(k, { d: d }).replace(/@page\{[^}]*\}/g, '').replace(/(^|\})\s*([^{}@]+)\{/g, function (m, a, sel) { return a + sel.split(',').map(function (s) { return '.epk-pvb ' + s.trim(); }).join(',') + '{'; });
+    pv.innerHTML = '<style>' + base + sc + '</style>' + wrapBody(k, docTitle(k), b.body, { cfg: S.ed, d: d, copies: 1, noSig: b.noSig, sig: b.sig });
+  }
+  function doSave() {
+    var c = readForm(), out = clone(c), msg = S.root.querySelector('#epk_msg'), btn = S.root.querySelector('#epk_save') || {}, b2 = S.root.querySelector('#epk_save2') || {};
+    if (!O.save) return;
+    btn.disabled = b2.disabled = true; msg.textContent = 'جاري الحفظ…';
+    Promise.resolve().then(function () { return O.save(out); }).then(function () { saved(out); S.dirty = false; dirtyMark(); btn.disabled = b2.disabled = false; msg.textContent = '✔ اتحفظت — كل الطباعة من دلوقتي بالإعدادات دي على كل الأجهزة.'; toastMsg('✔ اتحفظت إعدادات الطباعة'); if (O.onSaved) fnv(function () { O.onSaved(out); }); })
+      .catch(function (e) { btn.disabled = b2.disabled = false; msg.textContent = 'ما اتحفظتش: ' + ((e && e.message) || e); });
+  }
+
+  function toastMsg(t) { try { var d = document.createElement('div'); d.textContent = t; d.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#16a34a;color:#fff;padding:10px 22px;border-radius:10px;z-index:99999;font:inherit;font-size:15px;box-shadow:0 6px 20px rgba(0,0,0,.2)'; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 2600); } catch (e) { } }
+  function init(o) { Object.keys(o || {}).forEach(function (k) { O[k] = o[k]; }); S.cfg = null; return api; }
+  function saved(c) { O._stale = sig0(fnv(O.get, null)); O._saved = c ? clone(c) : null; S.cfg = null; }
+  var api = {
+    ver: 1, init: init, saved: saved, cfg: cfg, reset: reset, doc: doc, title: title, head: head, foot: foot, sig: sig, css: css, wrap: wrapBody, page: page, print: print, screen: screen,
+    esc: esc, FIELDS: FIELDS, FMTS: FMTS, isReceipt: function (k) { return isRc(doc(k).fmt); }, docs: function () { return O.docs; }
+  };
+  W.EPK = api;
+})(typeof window !== 'undefined' ? window : this);
+
+</script>
+
+<script>
+/* =====================================================================
+   V61 — الهدى: مستندات «نموذج تنسيق الطباعة الموحّد» (EPK — ElgPrint.html)
+   مشترك بين البرنامج (Index) والكاشير (Pos) وشاشة أرقام الانتظار (Queue).
+   - DOCS: كل مستند بيتطبع وليه تنسيقه (مفتاح k).
+   - prep(): بياخد جسم المستند زي ما البرنامج بيبنيه (div.head + meta + جدول + totals + sign)
+     ويشيل الرأس والتوقيعات القديمة (EPK بيحطهم) ويعلّم الحقول الاختيارية بكلاس pf-<field>.
+   - الإعدادات محفوظة في Settings ← PRINT_CFG_EPK وبتوصل مع getBrandingV32 (printCfg).
+   ===================================================================== */
+var HODA_EPK = (function () {
+  'use strict';
+  var A = 'elhoda';
+  var DOCS = [
+    { k: 'SALINV', t: 'فاتورة بيع', g: 'المبيعات', fields: ['party', 'branch', 'price', 'disc', 'pays', 'notes'], sig: ['البائع', 'العميل', 'المخزن'], party: 'العميل', prefix: 'SAL' },
+    { k: 'SO', t: 'أمر بيع', g: 'المبيعات', fields: ['party', 'branch', 'status', 'user', 'price', 'disc', 'pays', 'notes'], sig: ['إعداد المبيعات', 'اعتماد', 'استلام المخزن'], party: 'العميل', prefix: 'SO' },
+    { k: 'SONP', t: 'أمر بيع - نسخة صرف بدون أسعار', g: 'المبيعات', fields: ['party', 'branch', 'status', 'notes'], sig: ['إعداد المبيعات', 'أمين المخزن', 'المستلم'], party: 'العميل', noPrice: true, prefix: 'SO' },
+    { k: 'BOOK', t: 'إيصال حجز', g: 'المبيعات', fields: ['party', 'branch', 'status', 'price', 'pays', 'notes'], sig: ['المستلم منه', 'الكاشير'], party: 'العميل', prefix: 'BK' },
+    { k: 'ISS', t: 'أمر صرف مخزني', g: 'المخازن', fields: ['party', 'branch', 'status', 'notes'], sig: ['أمين المخزن', 'مراجع', 'المستلم'], party: 'العميل', noPrice: true, prefix: 'ISS' },
+    { k: 'PURINV', t: 'فاتورة شراء', g: 'المشتريات', fields: ['party', 'branch', 'price', 'disc', 'pays', 'notes'], sig: ['المشتريات', 'المورد', 'أمين المخزن'], party: 'المورد', prefix: 'PUR' },
+    { k: 'PO', t: 'أمر شراء / استلام', g: 'المشتريات', fields: ['party', 'branch', 'status', 'price', 'disc', 'pays'], sig: ['المشتريات', 'المورد', 'أمين المخزن'], party: 'المورد', prefix: 'PUR' },
+    { k: 'COL', t: 'إيصال استلام نقدية من عميل', g: 'الخزينة والتحصيل', fields: ['party', 'pays', 'notes'], sig: ['المستلم', 'المراجع', 'العميل'], party: 'العميل', prefix: 'COL' },
+    { k: 'SPAY', t: 'إيصال صرف نقدية / سداد مورد', g: 'الخزينة والتحصيل', fields: ['party', 'notes'], sig: ['أمين الخزينة', 'المراجع', 'المورد'], party: 'المورد', prefix: 'PAY' },
+    { k: 'CVR', t: 'استلام نقدية', g: 'الخزينة والتحصيل', fields: ['notes'], sig: ['أمين الخزينة', 'المراجع', 'المستلم / المستفيد'], prefix: 'CV' },
+    { k: 'CVP', t: 'صرف نقدية', g: 'الخزينة والتحصيل', fields: ['notes'], sig: ['أمين الخزينة', 'المراجع', 'المستلم / المستفيد'], prefix: 'CV' },
+    { k: 'CASHCNT', t: 'محضر جرد خزينة', g: 'الخزينة والتحصيل', fields: ['branch', 'user', 'notes'], sig: ['أمين الخزينة', 'المراجع', 'المدير'] },
+    { k: 'JV', t: 'قيد محاسبي', g: 'الحسابات', fields: ['notes'], sig: ['إعداد', 'مراجعة', 'اعتماد'], prefix: 'JV' },
+    { k: 'STMT', t: 'كشف حساب', g: 'الحسابات', fields: [], sig: [] },
+    { k: 'PSTMT', t: 'كشف حساب تفصيلي', g: 'الحسابات', fields: [], sig: [] },
+    { k: 'BS', t: 'قائمة المركز المالي', g: 'القوائم المالية', fields: [], sig: [] },
+    { k: 'IS', t: 'قائمة الدخل', g: 'القوائم المالية', fields: [], sig: [] },
+    { k: 'CF', t: 'قائمة التدفقات النقدية', g: 'القوائم المالية', fields: [], sig: [] },
+    { k: 'report', t: 'تقرير', g: 'التقارير', fields: [], sig: [], note: '' },
+    { k: 'DAILY', t: 'الملخص اليومي', g: 'التقارير', fields: [], sig: ['المحاسب', 'المدير المالي', 'المدير العام'] },
+    { k: 'CATRPT', t: 'المبيعات والتحصيل حسب الأقسام', g: 'التقارير', fields: [], sig: [] },
+    { k: 'RESV', t: 'كشف حجوزات العملاء', g: 'التقارير', fields: [], sig: [] },
+    { k: 'BOOKLIST', t: 'كشف الحجز المسبق', g: 'التقارير', fields: [], sig: [] },
+    { k: 'POS', t: 'إيصال بيع', g: 'الكاشير وأرقام الانتظار', pos: 1, fmt: 'r80', font: 14, fields: ['party', 'user', 'disc', 'pays'], sig: [], party: 'العميل' },
+    { k: 'POSRET', t: 'إيصال مرتجع', g: 'الكاشير وأرقام الانتظار', pos: 1, fmt: 'r80', font: 14, fields: [], sig: [] },
+    { k: 'POSSHIFT', t: 'ملخص الوردية', g: 'الكاشير وأرقام الانتظار', pos: 1, fmt: 'r80', font: 14, fields: [], sig: [] },
+    { k: 'POSCNT', t: 'محضر جرد خزينة (الكاشير)', m: 'محضر جرد خزينة', g: 'الكاشير وأرقام الانتظار', pos: 1, fmt: 'r80', font: 14, fields: [], sig: [] },
+    { k: 'QTKT', t: 'رقم الانتظار', g: 'الكاشير وأرقام الانتظار', pos: 1, fmt: 'r80', font: 14, fields: [], sig: [], show: { addr: 0, tax: 0, slogan: 0, printedBy: 0, sig: 0 } }
+  ];
+  /* عناوين قديمة مالهاش مستند بنفس الاسم */
+  var ALIAS = { 'طباعة تجريبية': 'SALINV', 'تقرير مراجعة النظام': 'report' };
+  var BY = {}; DOCS.forEach(function (d) { BY[d.k] = d; });
+  function def(k) { return BY[k] || BY.report; }
+  function match(d) { return d.m || d.t; }
+  function txt(e) { return String((e && e.textContent) || '').replace(/\s+/g, ' ').trim(); }
+
+  /* مفتاح المستند من عنوانه (h2) — أطول بداية مطابقة تكسب */
+  function keyOf(h2, pos) {
+    h2 = String(h2 || '').trim(); if (!h2) return 'report';
+    for (var a in ALIAS) if (h2.indexOf(a) === 0) return ALIAS[a];
+    var best = null, bl = -1;
+    DOCS.forEach(function (d) {
+      if (!!d.pos !== !!pos || d.k === 'report') return;
+      var m = match(d); if (h2.indexOf(m) === 0 && m.length > bl) { best = d.k; bl = m.length; }
+    });
+    return best || 'report';
+  }
+  /* الجزء الزيادة في العنوان (تاريخ / رقم) بيفضل لما المدير يغيّر اسم المستند */
+  function suffixOf(k, h2) {
+    var d = def(k), m = k === 'report' ? '' : match(d); h2 = String(h2 || '').trim();
+    var s = m && h2.indexOf(m) === 0 ? h2.slice(m.length) : h2;
+    return s.replace(/^[\s—–\-:]+/, '').trim();
+  }
+  function has(d, f) { return !d.fields || d.fields.indexOf(f) > -1; }
+  function tag(el, cls) { cls.split(' ').forEach(function (c) { if (c) el.classList.add('pf-' + c); }); }
+  var META = [[/^(العميل|المورد)$/, 'party'], [/^(المخزن|الخزينة)$/, 'branch'], [/^الحالة$/, 'status'], [/^(المستخدم|بواسطة)$/, 'user'], [/^(البيان|ملاحظات)$/, 'notes']];
+  var COLS = [[/^(السعر|القيمة)$/, 'price'], [/^الخصم$/, 'disc price'], [/^الوحدة$/, 'unit']];
+  var TOTS = [[/خصم/, 'disc price'], [/^(التحصيل|المدفوع|المتبقي|العربون المدفوع|المتبقي على العميل بعد التحصيل)$/, 'pays price'], [/^(الإجمالي|القيمة التقريبية)$/, 'price']];
+  function pick(list, label, d) {
+    for (var i = 0; i < list.length; i++) if (list[i][0].test(label)) {
+      var f = list[i][1].split(' ').filter(function (x) { return has(d, x); });
+      return f.length === list[i][1].split(' ').length ? list[i][1] : (f.length ? f.join(' ') : '');
+    }
+    return '';
+  }
+
+  /* جسم مستند البرنامج ← {body, h2, sig} */
+  function prep(html, k) {
+    var box = document.createElement('div'); box.innerHTML = String(html || '');
+    var h2 = '', hd = box.querySelector('.head');
+    if (hd) { h2 = txt(hd.querySelector('h2')); hd.parentNode.removeChild(hd); }
+    if (!k) k = keyOf(h2);
+    var d = def(k), sig = null, sg = box.querySelector('.sign');
+    if (sg) { sig = Array.prototype.map.call(sg.children, txt).filter(Boolean); sg.parentNode.removeChild(sg); }
+    Array.prototype.forEach.call(box.querySelectorAll('.meta > div'), function (m) {
+      var c = pick(META, txt(m.querySelector('b')).replace(/:$/, ''), d); if (c) tag(m, c);
+    });
+    Array.prototype.forEach.call(box.querySelectorAll('b'), function (b) {
+      if (/^ملاحظات:?$/.test(txt(b)) && b.parentNode && !b.parentNode.closest('.meta') && has(d, 'notes')) b.parentNode.classList.add('pf-notes');
+    });
+    Array.prototype.forEach.call(box.querySelectorAll('table'), function (t) {
+      var hr = t.querySelector('thead tr:last-child'); if (!hr) return;
+      var cls = Array.prototype.map.call(hr.children, function (th) { return pick(COLS, txt(th), d); });
+      if (!cls.some(Boolean)) return;
+      var n = hr.children.length;
+      Array.prototype.forEach.call(hr.children, function (th, i) { if (cls[i]) tag(th, cls[i]); });
+      Array.prototype.forEach.call(t.querySelectorAll('tbody tr'), function (tr) {
+        if (tr.children.length !== n) return;
+        Array.prototype.forEach.call(tr.children, function (td, i) { if (cls[i]) tag(td, cls[i]); });
+      });
+    });
+    Array.prototype.forEach.call(box.querySelectorAll('.totals > div'), function (r) {
+      var c = pick(TOTS, txt(r.querySelector('b')), d); if (c) tag(r, c);
+    });
+    return { body: box.innerHTML, h2: h2, sig: sig, k: k };
+  }
+
+  /* جسم إيصالات الكاشير (رأس في النص + خطوط) ← {body, h2} */
+  function prepPos(html, k, brand) {
+    var box = document.createElement('div'); box.innerHTML = String(html || ''); brand = brand || {};
+    var h2 = '', first = box.firstElementChild, d = def(k);
+    if (first && first.tagName === 'DIV' && /text-align:\s*center/.test(first.getAttribute('style') || '')) {
+      Array.prototype.slice.call(first.children).forEach(function (c) {
+        if (c.tagName === 'IMG' || c.tagName === 'H3') first.removeChild(c);
+        else if (!h2 && c.tagName === 'B') { h2 = txt(c); first.removeChild(c); }
+      });
+      /* سطر العنوان والتليفون القديم في الإيصال (EPK بيحطهم في الرأس) */
+      Array.prototype.slice.call(first.children).forEach(function (c) {
+        var t = txt(c); if (c.tagName === 'DIV' && t && ((brand.address && t === String(brand.address).trim()) || (brand.phone && t === ('📞 ' + String(brand.phone).trim())))) first.removeChild(c);
+      });
+      if (!first.children.length && !txt(first)) {
+        var nx = first.nextElementSibling; first.parentNode.removeChild(first);
+        if (nx && nx.tagName === 'HR') nx.parentNode.removeChild(nx);
+      }
+    }
+    if (brand.footer) {
+      var last = box.lastElementChild;
+      if (last && last.tagName === 'DIV' && txt(last) === String(brand.footer).replace(/\s+/g, ' ').trim()) {
+        var pv = last.previousElementSibling; box.removeChild(last); if (pv && pv.tagName === 'HR') box.removeChild(pv);
+      }
+    }
+    Array.prototype.forEach.call(box.querySelectorAll('div'), function (e) {
+      var t = txt(e), sp = e.querySelector('span'), st = sp ? txt(sp) : '';
+      if (/^العميل:/.test(t) && has(d, 'party')) e.classList.add('pf-party');
+      else if (/^الكاشير:/.test(t) && has(d, 'user')) e.classList.add('pf-user');
+      else if (sp && e.children.length === 2 && /^خصم/.test(st) && has(d, 'disc')) e.classList.add('pf-disc');
+      else if (sp && e.children.length === 2 && /^(المدفوع|مدفوع |المستلم|الباقي|آجل)/.test(st) && has(d, 'pays')) e.classList.add('pf-pays');
+    });
+    return { body: box.innerHTML, h2: h2, k: k };
+  }
+
+  /* CSS جسم المستند — نفس شكل الطباعة القديم (A4) والإيصال 80 مم (V48) */
+  var CSS_A4 = '.epk-doc .meta{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.epk-doc .meta>div{border:1px solid #ddd;padding:8px}.epk-doc .meta b{display:inline-block;min-width:90px}' +
+    '.epk-doc table{margin-top:15px}.epk-doc th,.epk-doc td{padding:8px;text-align:start}.epk-doc .totals{margin-top:15px;width:320px;max-width:100%;margin-inline-start:auto}' +
+    '.epk-doc .totals>div{display:flex;justify-content:space-between;border-bottom:1px solid #ddd;padding:7px}.epk-doc .card{border:1px solid #ddd;padding:10px;margin-top:10px}.epk-doc .notice{padding:10px;background:#f5f7fa}';
+  var CSS_RC = '.epk-doc{font-weight:600;line-height:1.45}.epk-doc *{color:#000!important;box-shadow:none!important}.epk-doc .meta{display:block!important;margin:4px 0!important}' +
+    '.epk-doc .meta>div{border:0!important;border-bottom:1px dashed #000!important;padding:3px 0!important;display:flex;justify-content:space-between;gap:6px}.epk-doc .meta b{min-width:0!important;font-weight:800}' +
+    '.epk-doc table{width:100%!important;margin-top:6px!important;border-collapse:collapse}.epk-doc th{font-weight:800;border:0!important;border-bottom:1.5px solid #000!important;padding:3px 2px!important;background:none!important}' +
+    '.epk-doc td{border:0!important;border-bottom:1px dashed #000!important;padding:4px 2px!important;font-weight:700;font-variant-numeric:tabular-nums}' +
+    '.epk-doc .totals{width:100%!important;max-width:100%!important;margin:6px 0 0!important}.epk-doc .totals>div{display:flex!important;justify-content:space-between!important;border:0!important;border-bottom:1px dashed #000!important;padding:4px 0!important;font-size:1.08em;font-weight:800}' +
+    '.epk-doc .totals>div:last-child{border-bottom:2px solid #000!important}.epk-doc .notice{border:1px solid #000!important;background:none!important;padding:4px!important;font-size:.92em}.epk-doc .card{border:1px solid #000;padding:4px;margin-top:4px}';
+  var CSS_POS = '.epk-doc hr{border:0;border-top:1px dashed #555}.epk-doc td,.epk-doc th{border:0!important;padding:3px 0!important;vertical-align:top}.epk-doc table{border-collapse:collapse;width:100%}';
+  var CSS_SUB = '.epk-sub{text-align:center;font-weight:700;margin:-4px 0 10px}';
+  function isRcFmt(f) { return f === 'r80' || f === 'r58'; }
+  function css(k, fmt) {
+    var d = def(k), rc = isRcFmt(fmt);
+    return CSS_SUB + (d.pos ? CSS_POS : (rc ? CSS_RC : CSS_A4));
+  }
+  /* في الإيصال التوقيعات كانت مستخبية (V48) — بتظهر لو المدير فعّلها للمستند ده بالذات */
+  function rcSigCss(k, fmt) {
+    if (!isRcFmt(fmt) || !window.EPK) return '';
+    var sv = ((EPK.cfg().docs || {})[k] || {}).show || {};
+    return sv.sig == 1 ? '' : '.epk-sig{display:none!important}';
+  }
+  /* الترتيب: العنوان المحفوظ للمستند ← وإلا العنوان اللي البرنامج كاتبه */
+  function titleFor(k, h2) {
+    var sv = window.EPK ? ((EPK.cfg().docs || {})[k] || {}) : {};
+    if (!sv.title) return { ttl: h2 || def(k).t, sub: '' };
+    return { ttl: sv.title, sub: suffixOf(k, h2) };
+  }
+  function devKey() { return 'epk:' + A + ':dev'; }
+  function devGet() { try { return JSON.parse(localStorage.getItem(devKey()) || 'null') || {}; } catch (e) { return {}; } }
+  function devSet(o) { try { localStorage.setItem(devKey(), JSON.stringify(o || {})); } catch (e) { } }
+  /* إعداد الجهاز القديم (V48/V49: erp_print80) ← اختيار الجهاز في EPK — مرة واحدة */
+  function migrate() {
+    try {
+      if (localStorage.getItem(devKey()) !== null) return;
+      if (localStorage.getItem('erp_print80') === '1') devSet({ fmt: 'r80', from: 'erp_print80' });
+    } catch (e) { }
+  }
+  function parseCfg(b) { var s = b && b.printCfg; if (!s) return null; try { return typeof s === 'string' ? JSON.parse(s) : s; } catch (e) { return null; } }
+  function coOf(b, nameFallback) {
+    b = b || {};
+    return { name: b.name || nameFallback || '', phones: b.phone || '', address: b.address || '', tax: b.taxNo || '', footer: b.footer || '' };
+  }
+
+  /* عينات المعاينة — نفس شكل جسم المستندات الحقيقية */
+  function sb(h2, meta, cols, rows, tots, notes, sign) {
+    return '<div class="head"><h1>ERP - ELG</h1><h2>' + h2 + '</h2></div>' +
+      (meta && meta.length ? '<div class="meta">' + meta.map(function (m) { return '<div><b>' + m[0] + ':</b>' + m[1] + '</div>'; }).join('') + '</div>' : '') +
+      (cols ? '<table><thead><tr>' + cols.map(function (c) { return '<th>' + c + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>' : '') +
+      (tots && tots.length ? '<div class="totals">' + tots.map(function (t) { return '<div><b>' + t[0] + '</b><b>' + t[1] + '</b></div>'; }).join('') + '</div>' : '') +
+      (notes ? '<div style="border:1px dashed #777;border-radius:8px;padding:8px 10px;margin:10px 0;white-space:pre-line"><b>ملاحظات:</b> ' + notes + '</div>' : '') +
+      (sign ? '<div class="sign">' + sign.map(function (s) { return '<div>' + s + '</div>'; }).join('') + '</div>' : '');
+  }
+  var DT = '2026-12-27', CU = 'شركة النور للتجارة', WH = 'المخزن الرئيسي';
+  var L3 = [['1', 'I-001', 'كتاكيت بلدي', '100', '12.00', '0.00', '1,200.00'], ['2', 'I-002', 'علف بادي 25 كجم', '4', '450.00', '20.00', '1,780.00'], ['3', 'I-003', 'فيتامينات', '2', '85.00', '0.00', '170.00']];
+  function sample(k) {
+    var d = def(k), s = d.sig;
+    switch (k) {
+      case 'SALINV': case 'PURINV':
+        return sb(d.t, [[k === 'SALINV' ? 'رقم الفاتورة' : 'رقم الشراء', 'SAL-1001'], ['التاريخ', DT], [d.party, k === 'SALINV' ? CU + ' — 📞 01000000000' : 'مزرعة الأمل'], ['المخزن', WH]],
+          ['#', 'الصنف', 'الكمية', 'السعر', 'القيمة'], L3.map(function (r) { return [r[0], r[2], r[3], r[4], r[6]]; }),
+          [['خصم الفاتورة', '20.00'], ['الإجمالي', '3,130.00'], ['المدفوع', '3,000.00'], ['المتبقي', '130.00']], 'التسليم بكرة الصبح', s);
+      case 'SO': case 'PO':
+        return sb(d.t, [['رقم الأمر', 'SO-1001'], ['التاريخ', DT], [d.party, CU], ['المخزن', WH], ['الحالة', 'معتمد'], ['المستخدم', 'أحمد']],
+          ['#', 'الكود', 'الصنف', 'الكمية', 'السعر', 'الخصم', 'القيمة'], L3, [['الإجمالي', '3,150.00'], [k === 'SO' ? 'التحصيل' : 'المدفوع', '3,000.00'], ['المتبقي', '150.00']], k === 'SO' ? 'العميل هيستلم من الفرع' : '', s);
+      case 'SONP': case 'ISS':
+        return sb(d.t, [['رقم الأمر', 'SO-1001'], ['التاريخ', DT], ['العميل', CU], ['المخزن', WH], ['الحالة', 'معتمد']],
+          ['#', 'الكود', 'الصنف', 'الكمية'], L3.map(function (r) { return r.slice(0, 4); }), [['إجمالي الكميات', '106.00']], 'تسليم على عربية العميل', s);
+      case 'BOOK':
+        return sb(d.t, [['رقم الحجز', 'BK-1001'], ['تاريخ الحجز', DT], ['العميل', CU], ['الاستلام المتوقع', '2027-01-03'], ['المخزن', WH], ['الحالة', 'محجوز']],
+          ['#', 'الصنف', 'الكمية', 'السعر', 'القيمة'], [['1', 'بط مسكوفي', '50', '35.00', '1,750.00']], [['إجمالي الكميات', '50.00'], ['القيمة التقريبية', '1,750.00'], ['العربون المدفوع', '500.00']], '', s);
+      case 'COL': case 'SPAY':
+        return sb(d.t, [['رقم الإيصال', 'COL-1001'], ['التاريخ', DT], [d.party, CU], [k === 'COL' ? 'أمر البيع' : 'فاتورة الشراء', 'SO-1001'], ['طريقة الدفع', 'نقدي'], ['البيان', 'دفعة من الحساب']], null, null,
+          [['المبلغ', '1,000.00']].concat(k === 'COL' ? [['المتبقي على العميل بعد التحصيل', '150.00']] : []), '', s);
+      case 'CVR': case 'CVP':
+        return sb(d.t, [['رقم المستند', 'CV-1001'], ['التاريخ', DT], ['حساب النقدية', 'A1110 — الخزينة الرئيسية'], ['البيان', 'مصروفات نثرية']],
+          ['#', 'الكود', 'الحساب', 'البيان', 'المبلغ'], [['1', 'A6100', 'مصروفات عمومية', 'كهرباء', '350.00']], [['الإجمالي', '350.00']], '', s);
+      case 'CASHCNT':
+        return sb(d.t + ' CC-1001', [['الخزينة', 'الخزينة الرئيسية'], ['التاريخ', DT], ['بواسطة', 'أحمد'], ['ملاحظات', '']],
+          ['الفئة', 'العدد', 'القيمة'], [['200.00', '10', '2,000.00'], ['100.00', '5', '500.00']], [['المعدود', '2,500.00'], ['الرصيد الدفتري', '2,520.00'], ['الفرق', '-20.00']], '', s);
+      case 'JV':
+        return sb(d.t, [['رقم القيد', 'JV-1001'], ['التاريخ', DT], ['النوع', 'قيد يومية'], ['المرجع', '']], ['#', 'الكود', 'الحساب', 'البيان', 'مدين', 'دائن'],
+          [['1', 'A1110', 'الخزينة', 'إيداع', '1,000.00', '0.00'], ['2', 'A1200', 'العملاء', 'إيداع', '0.00', '1,000.00']], null, '', s);
+      case 'DAILY':
+        return sb(d.t + ' — ' + DT, [['صافي المبيعات', '12,500.00 (14 فاتورة)'], ['المصروفات', '350.00'], ['التحصيل', '9,000.00'], ['السداد', '2,000.00']], null, null,
+          [['رصيد الخزائن أول الفترة', '5,000.00'], ['الوارد للخزائن', '9,000.00'], ['المنصرف من الخزائن', '2,350.00'], ['رصيد الخزائن آخر الفترة', '11,650.00']], '', s);
+    }
+    if (d.pos) return posSample(k);
+    return sb(d.t + (k === 'report' ? ' — مثال' : ''), [['الفترة', DT]], ['البيان', 'العدد', 'القيمة'], [['بند 1', '3', '1,200.00'], ['بند 2', '1', '300.00']], [['الإجمالي', '1,500.00']], '', s && s.length ? s : null);
+  }
+  function posSample(k) {
+    var row = function (a, b, big) { return '<div style="display:flex;justify-content:space-between' + (big ? ';font-size:17px;font-weight:700' : '') + '"><span>' + a + '</span><span>' + b + '</span></div>'; };
+    if (k === 'QTKT') return '<div style="text-align:center"><div style="font-size:64px;font-weight:900;margin:6px 0">17</div><div>' + 'الأحد 27-12-2026' + '</div><div>أمامك 3 عميل</div><div style="font-size:12px;margin-top:6px">برجاء الانتظار حتى يُنادى رقمك</div></div>';
+    if (k === 'POS') return '<div>فاتورة: <b>SAL-1001</b></div><div>' + DT + ' 10:30</div><div class="pf-party">العميل: عميل نقدي</div><div class="pf-user">الكاشير: أحمد</div><hr>' +
+      '<table style="width:100%;border-collapse:collapse"><tr><td>كتاكيت بلدي<br><small>10 × 12.00</small></td><td style="text-align:left">120.00</td></tr><tr><td>فيتامينات<br><small>1 × 85.00</small></td><td style="text-align:left">85.00</td></tr></table><hr>' +
+      '<div class="pf-disc">' + row('الإجمالي', '205.00') + row('خصم', '5.00') + '</div>' + row('الصافي', '200.00', 1) + '<div class="pf-pays">' + row('المدفوع (نقدي)', '200.00') + '</div>';
+    return '<div style="text-align:center"><div>' + DT + ' — أحمد</div></div><hr>' + row('عدد الفواتير', '14') + row('إجمالي المبيعات', '12,500.00') + row('صافي النقدية', '9,000.00') + '<hr><div>توقيع الكاشير: ............</div>';
+  }
+
+  return { app: A, docs: DOCS, def: def, keyOf: keyOf, suffixOf: suffixOf, prep: prep, prepPos: prepPos, css: css, rcSigCss: rcSigCss, titleFor: titleFor,
+    isRcFmt: isRcFmt, devGet: devGet, devSet: devSet, devKey: devKey, migrate: migrate, parseCfg: parseCfg, coOf: coOf, sample: sample };
+})();
+</script>
+
+<script>
+/* ===================== V61: بيانات الشركة وتنسيق الطباعة (نموذج ELG MAX الموحّد — EPK) =====================
+   كل مستند بيتطبع بيعدّي على printWindowDocument ← EPK: رأس الشركة + العنوان + المقاس + الخط + النسخ +
+   الحقول اللي تظهر + التوقيعات + الملاحظة. جسم المستند (الجداول والإجماليات) زي ما البرنامج بيبنيه.
+   الإعدادات: Settings ← PRINT_CFG_EPK (الحفظ للـ Admin) وبتوصل مع بيانات الشركة (getBrandingV32 ← printCfg).
+   اختيار الجهاز (مقاس/نسخ) في localStorage «epk:elhoda:dev» — بياخد إعداد V48 القديم erp_print80 أول مرة. */
+HODA_EPK.migrate();
+function epkColorV61(){try{var c=getComputedStyle(document.body).getPropertyValue("--acc").trim()||getComputedStyle(document.documentElement).getPropertyValue("--acc").trim();return /^#[0-9a-f]{3,8}$/i.test(c)?c:"#29A8E0";}catch(e){return "#29A8E0";}}
+function epkFmtGuessV61(k){
+  var dv=HODA_EPK.devGet(),f=(dv.docs&&dv.docs[k])||dv.fmt;if(f)return f;
+  var e=document.getElementById("epk_dfm");if(e&&e.value)return e.value;
+  var d=HODA_EPK.def(k);if(d.fmt)return d.fmt;
+  var g=document.getElementById("epk_fmt");if(g&&g.value)return g.value;
+  return EPK.doc(k).fmt;
+}
+EPK.init({
+  app:HODA_EPK.app,docs:HODA_EPK.docs,
+  get:function(){return HODA_EPK.parseCfg(BRAND_V32);},
+  save:function(cfg){return new Promise(function(ok,bad){
+    api_("savePrintCfgEPK",JSON.stringify(cfg),function(r){try{if(r&&r.branding)applyBrandV32(r.branding);}catch(e){}ok(r);},function(e){bad(e&&e.message?e.message:e);});});},
+  logo:function(){return (BRAND_V32||{}).logo||"";},
+  coDefault:function(){return HODA_EPK.coOf(BRAND_V32,brandNameV32());},
+  color:epkColorV61,
+  user:function(){try{return (USER_CTX.user||{}).name||"";}catch(e){return "";}},
+  canEdit:function(){try{return String(USER_CTX.user.role)==="Admin";}catch(e){return false;}},
+  sample:function(k){
+    var d=HODA_EPK.def(k),st="<style>"+HODA_EPK.css(k,epkFmtGuessV61(k))+"</style>";
+    if(d.pos)return {body:st+HODA_EPK.sample(k)};
+    var P=HODA_EPK.prep(HODA_EPK.sample(k),k);return {body:st+P.body,sig:P.sig||d.sig};
+  }
+});
+/* بيانات الشركة اتغيرت (من أي شاشة) ← الطباعة تاخد الجديد */
+var _applyBrandV61=applyBrandV32;
+applyBrandV32=function(b){var r=_applyBrandV61.apply(this,arguments);try{EPK.reset();}catch(e){}return r;};
+
+/* ---------- الطباعة ---------- */
+var _printWindowDocumentV61=printWindowDocument,EPK_LAST_V61=null;
+var EPK_BAR_CSS_V61=".printbar{position:fixed;top:8px;left:8px;z-index:9;display:flex;gap:6px}.printbar button{padding:8px 16px;border:0;background:#1d4ed8;color:#fff!important;border-radius:6px;cursor:pointer;font:inherit;font-size:13px}@media print{.printbar{display:none!important}}";
+var EPK_FONTS_V61='<link href="https:\/\/fonts.googleapis.com/css2?family=Tajawal:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Almarai:wght@400;700&family=Noto+Kufi+Arabic:wght@400;700&display=swap" rel="stylesheet">';
+function epkHtmlV61(title,bodyHtml,key,manual){
+  var P=HODA_EPK.prep(bodyHtml,key),k=P.k,T=HODA_EPK.titleFor(k,P.h2||title),d=EPK.doc(k),rc=HODA_EPK.isRcFmt(d.fmt);
+  var auto=!manual&&lsGet("erp_print_auto")==="1",cl=lsGet("erp_print_close")!=="0",font=lsGet("erp_font")||"'IBM Plex Sans Arabic'";
+  var css="body{font-family:"+font+",Cairo,Tahoma,Arial,sans-serif}"+HODA_EPK.css(k,d.fmt)+HODA_EPK.rcSigCss(k,d.fmt)+EPK_BAR_CSS_V61;
+  var body=(T.sub?'<div class="epk-sub">'+esc(T.sub)+'</div>':'')+P.body;
+  var html=EPK.page(k,T.ttl,body,{css:css,sig:P.sig||undefined,noAuto:!auto});
+  var bar='<div class="printbar"><button onclick="try{opener.epkToggleRcV61(window);}catch(e){alert(\'اقفل النافذة دي واطبع تاني من البرنامج.\');}">'+(rc?"📄 ورق A4":"🧾 إيصال 80 مم")+'</button><button onclick="window.print()">🖨️ طباعة / حفظ PDF</button></div>'+
+    (auto&&cl?'<script>window.onafterprint=function(){setTimeout(function(){window.close();},300);};<\/script>':'');
+  html=html.replace(/<title>[\s\S]*?<\/title>/,function(){return "<title>"+esc(title)+"</title>";})
+    .replace("</head>",function(){return EPK_FONTS_V61+"</head>";});
+  var i=html.lastIndexOf("</body>");html=html.slice(0,i)+bar+html.slice(i);
+  return {html:html,k:k};
+}
+function epkWriteV61(w,html){w.document.open();w.document.write(html);w.document.close();try{translateDocV31(w.document);}catch(e){}try{w.focus();}catch(e){}}
+printWindowDocument=function(title,bodyHtml,key){
+  if(!window.EPK||!window.HODA_EPK)return _printWindowDocumentV61(title,bodyHtml);
+  var r;try{r=epkHtmlV61(title,String(bodyHtml==null?"":bodyHtml),key,false);}catch(e){try{console.error(e);}catch(x){}return _printWindowDocumentV61(title,bodyHtml);}
+  var w=window.open("","_blank","width=900,height=700");
+  if(!w){alert("المتصفح منع نافذة الطباعة. اسمح بالنوافذ المنبثقة لهذا الرابط ثم أعد المحاولة.");return;}
+  epkWriteV61(w,r.html);EPK_LAST_V61={title:title,body:String(bodyHtml),key:r.k,win:w};
+  return w;
+};
+/* زرار «إيصال 80 مم / ورق A4» في نافذة الطباعة (زي V48): بيغيّر مقاس الجهاز ده ويعيد الرسم */
+window.epkToggleRcV61=function(win){
+  var L=EPK_LAST_V61;if(!L)return;
+  var dv=HODA_EPK.devGet();
+  if(EPK.isReceipt(L.key)){dv.fmt="";HODA_EPK.devSet(dv);if(EPK.isReceipt(L.key)){dv.fmt="a4";HODA_EPK.devSet(dv);}}
+  else{dv.fmt="r80";HODA_EPK.devSet(dv);}
+  try{localStorage.setItem("erp_print80",EPK.isReceipt(L.key)?"1":"0");}catch(e){}
+  epkWriteV61(win||L.win,epkHtmlV61(L.title,L.body,L.key,true).html);
+};
+/* القوائم المالية: كانت بتتطبع من غير رأس الشركة (والتدفقات النقدية ما كانتش بتتطبع خالص) */
+var FIN_V61={balanceSheet:["balanceSheetPrint","BS"],incomeStatement:["incomeStatementPrint","IS"],cashFlowStatement:["cashFlowPrint","CF"]};
+printFinancialPage=function(id){
+  var m=FIN_V61[id]||[id+"Print","report"],el=$(m[0]);if(!el)return;
+  var c=el.cloneNode(true),h=c.querySelector("h2"),t=h?h.textContent.trim():"";if(h)h.parentNode.removeChild(h);
+  printWindowDocument(t||"طباعة",'<div class="head"><h1>ERP - ELG</h1><h2>'+esc(t)+'</h2></div>'+c.innerHTML,m[1]);
+};
+/* كشف حساب تفصيلي (عميل / مورد) — كان بيطبع الشاشة نفسها */
+function printPartyStatementV61(){
+  var sec=$("partyStatement"),b=$("partyStatementBody");
+  if(!sec||!b||!b.children.length){alert("اعرض الكشف أولًا.");return;}
+  var sel=$("stmtParty"),nm=sel&&sel.selectedOptions&&sel.selectedOptions[0]?sel.selectedOptions[0].textContent.trim():"",hd=$("partyStatementHead");
+  var body='<div class="head"><h1>ERP - ELG</h1><h2>كشف حساب تفصيلي'+(nm?" — "+esc(nm):"")+'</h2></div>'+(hd&&hd.innerHTML.trim()?'<div class="notice">'+hd.innerHTML+'</div>':'')+
+    Array.prototype.map.call(sec.querySelectorAll(".table-wrap table"),function(t){return t.outerHTML;}).join("");
+  printWindowDocument("كشف حساب تفصيلي "+nm,body,"PSTMT");
+}
+/* الطباعة التجريبية (V49) */
+printTestV49=function(){
+  var b=(typeof BRAND_V32!=="undefined"&&BRAND_V32)||{},now=new Date(),f=EPK.doc("SALINV").fmt,fl=(EPK.FMTS.filter(function(x){return x[0]===f;})[0]||["",f])[1];
+  printWindowDocument("طباعة تجريبية",'<div class="head"><h1>'+esc((b&&b.name)||"ERP - ELG")+'</h1><h2>طباعة تجريبية</h2></div>'+
+    '<div class="meta"><div><b>التاريخ:</b>'+esc(now.toLocaleString("ar-EG-u-nu-latn"))+'</div><div><b>المقاس:</b>'+esc(fl)+'</div></div>'+
+    '<table><thead><tr><th>الصنف</th><th>الكمية</th><th>القيمة</th></tr></thead><tbody><tr><td>صنف تجريبي ١</td><td>2</td><td>100.00</td></tr><tr><td>صنف تجريبي ٢</td><td>1</td><td>47.50</td></tr></tbody></table>'+
+    '<div class="totals"><div><b>الإجمالي</b><b>147.50</b></div></div><p style="text-align:center">لو الورقة دي طلعت مظبوطة، الطابعة جاهزة ✓</p>',"SALINV");
+};
+/* كارت «إعدادات الطباعة على الجهاز ده» (V49): المقاس بقى نفس اختيار الجهاز في تنسيق الطباعة */
+printSetLoadV49=function(){
+  var s=$("psSize");if(!s)return;
+  if(!s.getAttribute("data-epk")){s.setAttribute("data-epk","1");
+    s.innerHTML=[["","زي «تنسيق الطباعة» (ورق A4)"],["r80","إيصال 80 مم (طابعة حرارية زي BIXOLON)"],["r58","إيصال 58 مم"],["a4","ورق A4"],["a5","ورق A5"]].map(function(o){return '<option value="'+o[0]+'">'+o[1]+'</option>';}).join("");
+    var lb=s.parentNode&&s.parentNode.querySelector("label");if(lb)lb.textContent="مقاس الطباعة على الجهاز ده (لكل المستندات)";}
+  s.value=HODA_EPK.devGet().fmt||"";
+  if($("psAuto"))$("psAuto").value=lsGet("erp_print_auto")==="1"?"1":"0";
+  if($("psClose"))$("psClose").value=lsGet("erp_print_close")==="0"?"0":"1";
+};
+printSetSaveV49=function(){
+  var dv=HODA_EPK.devGet();dv.fmt=$("psSize").value;HODA_EPK.devSet(dv);
+  try{localStorage.setItem("erp_print80",dv.fmt==="r80"?"1":"0");localStorage.setItem("erp_print_auto",$("psAuto").value);localStorage.setItem("erp_print_close",$("psClose").value);}catch(e){}
+  try{toastV31("اتحفظت إعدادات الطباعة على الجهاز ده");}catch(e){}
+};
+
+/* ---------- الشاشة: بيانات الشركة وتنسيق الطباعة (بتتبني لما تتفتح بس) ---------- */
+var _canV61=can;
+can=function(page,action){if(page==="printSettings")return _canV61("companySettings",action||"view");return _canV61.apply(this,arguments);};
+var _loadPageDataV61=loadPageData;
+loadPageData=function(id,force){if(id==="printSettings"){epkScreenV61();return;}return _loadPageDataV61(id,force);};
+function epkScreenV61(){
+  var el=$("epkHostV61");if(!el)return;
+  try{EPK.reset();EPK.screen(el,{title:false,logoHint:"اللوجو بيتغيّر من «بيانات الشركة والإعدادات» ← الشعار. اسم الشركة والتليفون والعنوان والرقم الضريبي ورسالة آخر المستند هنا هي نفس اللي هناك."});}
+  catch(e){el.innerHTML='<div class="notice">تعذر فتح الشاشة: '+esc(e&&e.message||e)+'</div>';}
+}
+if(typeof PG47!=="undefined")PG47.printSettings="file";
 </script>
 </body>
 </html>
