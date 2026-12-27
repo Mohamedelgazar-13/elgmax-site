@@ -192,7 +192,7 @@ body.mini #menu .elg-sb .elg-sb-c img{max-width:48px}body.mini #menu .elg-sb .el
 .rc{width:64mm;margin:0 auto;font:12px/1.5 'Cairo',Tahoma,Arial,sans-serif;color:#000;direction:rtl}.rc.w58{width:44mm;font-size:11px}
 .rc .c{text-align:center}.rc hr{border:0;border-top:1px dashed #000;margin:6px 0}.rc .ln{display:flex;justify-content:space-between;gap:6px}.rc .it{font-weight:700;margin-top:3px}.rc .sm{font-size:10.5px}.rc .big{font-size:15px;font-weight:700}.rc img{max-height:38px;max-width:60%;filter:grayscale(1) contrast(1.5)}.rc h2{margin:2px 0;font-size:15px}.rc .n{direction:ltr;unicode-bidi:isolate;white-space:nowrap}.rc .tot{border:2px solid #000;border-radius:4px;padding:4px 6px;margin-top:6px;font-weight:700;font-size:13px}.rc .tot .net{font-size:18px;border-top:1px dashed #000;margin-top:4px;padding-top:4px}.rc.w58 .tot{font-size:12px}.rc.w58 .tot .net{font-size:16px}
 @media print{body.pr-rcpt #printArea{padding:2mm 0}}
-</style></head><body>
+.txof .txoi{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.txof .txoi span{background:#f1f5f9;border-radius:8px;padding:2px 8px;font-size:13px}.txof .txoi s{color:#b91c1c}.txst{border-radius:12px;padding:2px 10px;font-size:13px;font-weight:700}.txst.ok{background:#dcfce7;color:#166534}.txst.pn{background:#fef3c7;color:#92400e}.txst.dr{background:#e2e8f0;color:#334155}.txst.rj{background:#fee2e2;color:#991b1b}.txst.off{background:#f1f5f9;color:#64748b}.txw{color:#b91c1c;font-size:12px}</style></head><body>
 <div id="busy"><i></i></div><div id="toast"></div>
 <div id="mdl"><div><div class="mh"><b id="mt"></b><button class="btn sm alt" onclick="closeModal()">إغلاق ✕</button></div><div id="mb"></div></div></div>
 <div id="printArea"></div>
@@ -1460,10 +1460,10 @@ function biFlow(r) {
 var CPT = 'up', CP = { rows: [{ name: '', price: '' }], img: null };
 function pgComp(tab) {
   CUR = 'comp'; if (tab) CPT = tab;
-  var TT = [['sug', 'مقارنة الأصناف واقتراح العروض'], ['cmp', 'المقارنة بأسعار المنافسين'], ['up', 'رفع أسعار المنافسين'], ['hist', 'السجل']];
+  var TT = [['sug', 'مقارنة الأصناف واقتراح العروض'], ['off', 'العروض والاعتماد'], ['mag', 'مجلة العروض'], ['cmp', 'المقارنة بأسعار المنافسين'], ['up', 'رفع أسعار المنافسين'], ['hist', 'السجل']];
   $('main').innerHTML = '<h2>المنافسين والعروض</h2><div class="tabs noprint">' + TT.map(function (t) { return '<button class="tab' + (t[0] === CPT ? ' on' : '') + '" onclick="pgComp(\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('') + '</div><div id="cp_box"></div>' +
     '<datalist id="dl_items">' + M.items.filter(function (x) { return x['متاح'] !== 'لا'; }).map(function (i) { return '<option value="' + esc(i['الاسم']) + '">' + esc(i['كود'] + ' • ' + i['الوحدة']) + '</option>'; }).join('') + '</datalist>';
-  if (CPT === 'sug') txSug(); else if (CPT === 'up') cpUp(); else if (CPT === 'cmp') cpCmp(); else cpHist();
+  if (CPT === 'sug') txSug(); else if (CPT === 'off') txOff(); else if (CPT === 'mag') txMag(); else if (CPT === 'up') cpUp(); else if (CPT === 'cmp') cpCmp(); else cpHist();
 }
 function cpUp() {
   $('cp_box').innerHTML = '<div class="card"><div class="grid3"><label>اسم المنافس<input id="cp_c" list="dl_comp" placeholder="مثال: كارفور / سوق العبور"></label><label>تاريخ الأسعار<input type="date" id="cp_d" value="' + td() + '"></label>' +
@@ -2214,7 +2214,7 @@ ICONS.chart = '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>';
 var XOK = [['a', '\u0625\u0636\u0627\u0641\u0627\u062a', 'plus'], ['o', '\u0639\u0645\u0644\u064a\u0627\u062a', 'file'], ['r', '\u062a\u0642\u0627\u0631\u064a\u0631', 'chart']];
 var XOD = [
   { id: 'sales', t: '\u0627\u0644\u0645\u0628\u064a\u0639\u0627\u062a', i: 'sale',
-    a: [['\u0627\u0644\u0639\u0645\u0644\u0627\u0621', 'cs', "pgMaster('Customers')", 'master'], ['\u062a\u0635\u0646\u064a\u0641\u0627\u062a \u0627\u0644\u0639\u0645\u0644\u0627\u0621', 'master', "pgMaster('CustClasses')", 'master'], ['\u0642\u0648\u0627\u0626\u0645 \u0627\u0644\u0623\u0633\u0639\u0627\u0631', 'online', "pgOnline('prices')", 'online'], ['\u0627\u0644\u0639\u0631\u0648\u0636', 'marketing', "pgOnline('Offers')", 'online']],
+    a: [['\u0627\u0644\u0639\u0645\u0644\u0627\u0621', 'cs', "pgMaster('Customers')", 'master'], ['\u062a\u0635\u0646\u064a\u0641\u0627\u062a \u0627\u0644\u0639\u0645\u0644\u0627\u0621', 'master', "pgMaster('CustClasses')", 'master'], ['\u0642\u0648\u0627\u0626\u0645 \u0627\u0644\u0623\u0633\u0639\u0627\u0631', 'online', "pgOnline('prices')", 'online'], ['\u0627\u0644\u0639\u0631\u0648\u0636', 'marketing', "pgComp('off')", 'online']],
     o: [['\u0627\u0644\u0643\u0627\u0634\u064a\u0631', 'cashier', "go('cashier')", 'sales'], ['\u0641\u0648\u0627\u062a\u064a\u0631 \u0627\u0644\u0628\u064a\u0639', 'sale', "go('sale')", 'sales'], ['\u0637\u0644\u0628\u0627\u062a \u0627\u0644\u0623\u0648\u0646\u0644\u0627\u064a\u0646', 'online', "pgOnline('orders')", 'online'], ['\u0637\u0644\u0628 \u062c\u062f\u064a\u062f', 'online', "pgOnline('neworder')", 'online'], ['\u062a\u062d\u0635\u064a\u0644 \u0627\u0644\u0623\u0648\u0646\u0644\u0627\u064a\u0646', 'voucher', "pgOnline('cash')", 'online'], ['\u0627\u0644\u0634\u0643\u0627\u0648\u0649', 'cs', "pgOnline('complaints')", 'online']],
     r: [['\u062a\u062d\u0644\u064a\u0644 \u0627\u0644\u0645\u0628\u064a\u0639\u0627\u062a', 'reports', "pgReports('sa')", 'reports'], ['\u0643\u0634\u0641 \u0639\u0645\u064a\u0644/\u0645\u0648\u0631\u062f', 'reports', "pgReports('pst')", 'reports'], ['\u0623\u0631\u0635\u062f\u0629 \u0627\u0644\u0639\u0645\u0644\u0627\u0621 \u0648\u0627\u0644\u0645\u0648\u0631\u062f\u064a\u0646', 'reports', "pgReports('par')", 'reports']] },
   { id: 'pur', t: '\u0627\u0644\u0645\u0634\u062a\u0631\u064a\u0627\u062a', i: 'purchase',
@@ -2299,7 +2299,7 @@ var X3RE=/\p{Extended_Pictographic}/u;
 function x3Scan(rules){rules.forEach(function(r){document.querySelectorAll(r[0]).forEach(function(el){if(el.getAttribute('data-x3'))return;var t=el.textContent.trim();if(!t||el.children.length||!X3RE.test(t)||t.length>12)return;el.setAttribute('data-x3','1');el.innerHTML=X3(t,r[1]);});});}
 function x3Watch(rules){var pend=false,run=function(){pend=false;try{x3Scan(rules);}catch(e){}};var mo=new MutationObserver(function(){if(!pend){pend=true;(window.requestAnimationFrame||setTimeout)(run);}});mo.observe(document.documentElement,{childList:true,subtree:true});run();}
 
-var XE_ACT={"pgMaster('Customers')":'\ud83d\udc65',"pgMaster('CustClasses')":'\ud83c\udff7\ufe0f',"pgOnline('prices')":'\ud83d\udcb2',"pgOnline('Offers')":'\ud83c\udf81',"go('cashier')":'\ud83e\uddfe',"go('sale')":'\ud83d\uded2',"pgOnline('orders')":'\ud83d\udecd\ufe0f',"pgOnline('neworder')":'\ud83d\udcdd',"pgOnline('cash')":'\ud83d\udcb5',"pgOnline('complaints')":'\ud83c\udfa7',"pgReports('sa')":'\ud83d\udcca',"pgReports('pst')":'\ud83d\udcc4',"pgReports('par')":'\ud83d\udcd1',
+var XE_ACT={"pgMaster('Customers')":'\ud83d\udc65',"pgMaster('CustClasses')":'\ud83c\udff7\ufe0f',"pgOnline('prices')":'\ud83d\udcb2',"pgComp('off')":'\ud83c\udf81',"go('cashier')":'\ud83e\uddfe',"go('sale')":'\ud83d\uded2',"pgOnline('orders')":'\ud83d\udecd\ufe0f',"pgOnline('neworder')":'\ud83d\udcdd',"pgOnline('cash')":'\ud83d\udcb5',"pgOnline('complaints')":'\ud83c\udfa7',"pgReports('sa')":'\ud83d\udcca',"pgReports('pst')":'\ud83d\udcc4',"pgReports('par')":'\ud83d\udcd1',
  "pgMaster('Vendors')":'\ud83d\ude9a',"pgMaster('VendClasses')":'\ud83c\udff7\ufe0f',"go('purchase')":'\ud83d\udce6',"pgReports('pa')":'\ud83e\uddee',"pgMaster('Items')":'\ud83d\udc55',"pgMaster('ItemGroups')":'\ud83d\uddc2\ufe0f',"pgMaster('Warehouses')":'\ud83c\udfec',"pgOnline('Products')":'\ud83d\uddbc\ufe0f',"pgStock('trf')":'\ud83d\udd01',"pgStock('waste')":'\ud83d\uddd1\ufe0f',"pgStock('count')":'\ud83d\udccb',"pgStock('open')":'\ud83e\uddee',"pgStock('bal')":'\ud83c\udfec',"pgStock('card')":'\ud83d\uddc2\ufe0f',
  "pgMaster('Accounts')":'\ud83c\udf33',"pgMaster('Treasuries')":'\ud83c\udfe6',"pgMaster('CostCenters')":'\ud83c\udfaf',"pgMaster('Branches')":'\ud83c\udfe2',"pgMaster('Departments')":'\ud83e\udde9',"go('voucher')":'\ud83d\udcb8',"go('drawer')":'\ud83e\uddee',"go('journal')":'\ud83d\udcd2',"pgReports('tb')":'\u2696\ufe0f',"pgReports('led')":'\ud83d\udcc4',"pgReports('is')":'\ud83d\udcc8',"pgReports('bs')":'\ud83c\udfdb\ufe0f',"pgReports('ratio')":'\u2797',"go('reports')":'\ud83d\udcda',
  "pgHR('emp')":'\ud83e\uddd1\u200d\ud83d\udcbc',"pgHR('att')":'\ud83d\udd90\ufe0f',"pgHR('adv')":'\ud83d\udcb0',"pgHR('pay')":'\ud83d\udc5b',"go('cs')":'\ud83c\udfa7',"go('marketing')":'\ud83d\udce3',"pgOnline('bcast')":'\ud83d\udcac'};
@@ -2685,6 +2685,95 @@ function txCfgSave() {
 
 /* ===== مقارنة الأصناف واقتراح العروض: المخزون + سرعة البيع + الهامش + أسعار المنافسين ===== */
 var TXS = { days: 30, mm: 10, tg: 7, f: '', rows: [], st: '' };
+// ===== العروض ودورة الاعتماد + مجلة العروض =====
+var OFS = { d: null, f: '', ed: null };
+var OST = { 'نعم': ['معتمد', 'ok'], 'لا': ['موقوف', 'off'], 'مسودة': ['مسودة', 'dr'], 'بانتظار الاعتماد': ['بانتظار الاعتماد', 'pn'], 'مرفوض': ['مرفوض', 'rj'] };
+function txOffSt(o) { if (o.st === 'نعم' && o.ended) return ['منتهي', 'off']; if (o.st === 'نعم' && !o.live) return ['معتمد (لسه مبدأش)', 'ok']; return OST[o.st] || [o.st, 'off']; }
+function txOffLoad(fn) { return api('txOffList').then(function (d) { OFS.d = d; if (fn) fn(); return d; }).catch(err); }
+function txOff() {
+  $('cp_box').innerHTML = '<div class="card"><p class="muted">جاري التحميل…</p></div>';
+  txOffLoad(txOffDraw);
+}
+function txOffDraw() {
+  var d = OFS.d, P = {}; d.products.forEach(function (p) { P[p.id] = p; });
+  var cnt = {}; d.offers.forEach(function (o) { var s = txOffSt(o)[0]; cnt[s] = (cnt[s] || 0) + 1; });
+  var F = [['', 'الكل'], ['بانتظار الاعتماد', 'بانتظار الاعتماد'], ['معتمد', 'معتمد'], ['مسودة', 'مسودة'], ['مرفوض', 'مرفوض'], ['موقوف', 'موقوف'], ['منتهي', 'منتهي']];
+  var list = d.offers.filter(function (o) { var s = txOffSt(o)[0]; return !OFS.f || s === OFS.f || (OFS.f === 'معتمد' && s.indexOf('معتمد') === 0); }).sort(function (a, b) { var r = function (o) { return o.st === 'بانتظار الاعتماد' ? 0 : o.live ? 1 : o.ended ? 3 : 2; }; return r(a) - r(b) || (b.from > a.from ? 1 : -1); });
+  $('cp_box').innerHTML = '<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><div class="row">' + F.map(function (f) { var n = f[0] ? (f[0] === 'معتمد' ? Object.keys(cnt).filter(function (k) { return k.indexOf('معتمد') === 0; }).reduce(function (s, k) { return s + cnt[k]; }, 0) : cnt[f[0]] || 0) : d.offers.length; return '<button class="btn sm' + (OFS.f === f[0] ? '' : ' alt') + '" onclick="OFS.f=\'' + f[0] + '\';txOffDraw()">' + f[1] + ' (' + n + ')</button>'; }).join('') + '</div>' +
+    '<button class="btn" onclick="txOffEd()">+ عرض جديد</button></div>' + (d.canOk ? '' : '<p class="muted">العروض اللي بتعملها بتروح للاعتماد قبل ما تظهر في المتجر والمجلة.</p>') + '</div>' +
+    (list.length ? list.map(function (o) {
+      var s = txOffSt(o), q = esc(o.title).replace(/'/g, '&#39;'), t = "'" + q.replace(/\\/g, '\\\\') + "'", b = [];
+      b.push('<button class="btn sm alt" onclick="txOffEd(' + t + ')">تعديل</button>');
+      if (o.st === 'مسودة' || o.st === 'مرفوض') b.push('<button class="btn sm alt" onclick="txOffAct(' + t + ',\'submit\')">إرسال للاعتماد</button>');
+      if (d.canOk && o.st !== 'نعم' && !o.ended) b.push('<button class="btn sm" onclick="txOffAct(' + t + ',\'approve\')">اعتماد</button>');
+      if (d.canOk && o.st === 'بانتظار الاعتماد') b.push('<button class="btn sm alt" onclick="txOffAct(' + t + ',\'reject\')">رفض</button>');
+      if (d.canOk && o.st === 'نعم' && !o.ended) b.push('<button class="btn sm alt" onclick="txOffAct(' + t + ',\'stop\')">إيقاف</button>');
+      if (d.canOk || o.st !== 'نعم') b.push('<button class="btn sm danger" onclick="txOffDel(' + t + ')">حذف</button>');
+      var its = o.items.filter(function (i) { return P[i.pid]; });
+      return '<div class="card txof"><div class="row" style="justify-content:space-between;flex-wrap:wrap"><b>' + esc(o.title) + '</b><span class="txst ' + s[1] + '">' + s[0] + '</span></div>' +
+        '<div class="muted">من ' + esc(o.from) + ' لـ ' + esc(o.to) + ' • ' + its.length + ' صنف</div><div class="txoi">' +
+        its.slice(0, 12).map(function (i) { var p = P[i.pid]; return '<span>' + esc(p.name) + ' <b>' + fm(i.price) + '</b>' + (p.price > i.price ? ' <s>' + fm(p.price) + '</s>' : '') + '</span>'; }).join('') + (its.length > 12 ? '<span>+' + (its.length - 12) + '</span>' : '') +
+        '</div><div class="row">' + b.join('') + '</div></div>';
+    }).join('') : '<div class="card"><p class="muted">مفيش عروض هنا.</p></div>');
+}
+function txOffAct(title, act) {
+  var L = { approve: 'اعتماد', reject: 'رفض', stop: 'إيقاف', submit: 'إرسال للاعتماد' };
+  api('txOffStatus', title, act).then(function (r) { toast(L[act] + ': ' + r.title); txOffLoad(txOffDraw); }).catch(err);
+}
+function txOffDel(title) { if (!confirm('حذف العرض «' + title + '»؟')) return; api('txOffDel', title).then(function () { toast('اتحذف'); txOffLoad(txOffDraw); }).catch(err); }
+function txOffEd(title) {
+  var d = OFS.d, o = title ? d.offers.filter(function (x) { return x.title === title; })[0] : null, t0 = td();
+  OFS.ed = { orig: o ? o.title : '', items: o ? o.items.map(function (i) { return { pid: i.pid, price: i.price }; }) : [] };
+  var cats = {}; d.cats.forEach(function (c) { cats[c.id] = c.name; });
+  modal(o ? 'تعديل عرض' : 'عرض جديد', '<div class="grid3"><label>عنوان العرض<input id="oe_t" value="' + esc(o ? o.title : '') + '" placeholder="مثال: عروض الخميس"></label><label>من<input type="date" id="oe_f" value="' + esc(o ? o.from : t0) + '"></label><label>إلى<input type="date" id="oe_to" value="' + esc(o ? o.to : t0) + '"></label></div>' +
+    '<div class="grid3"><label>إضافة صنف<input id="oe_q" list="dl_oprod" placeholder="اكتب اسم الصنف" onchange="txOeAdd()"></label><label>خصم جاهز على المختار %<input type="number" id="oe_p" min="1" max="90" placeholder="10"></label><label>&nbsp;<button class="btn alt" onclick="txOePct()">طبّق الخصم</button></label></div>' +
+    '<datalist id="dl_oprod">' + d.products.filter(function (p) { return p.on && p.price > 0; }).map(function (p) { return '<option value="' + esc(p.name) + '">' + esc((cats[p.cat] || '') + ' • ' + fm(p.price)) + '</option>'; }).join('') + '</datalist>' +
+    '<div id="oe_l"></div><div class="row" style="margin-top:10px"><button class="btn alt" onclick="txOeSave(0)">حفظ مسودة</button><button class="btn' + (d.canOk ? ' alt' : '') + '" onclick="txOeSave(1)">إرسال للاعتماد</button>' + (d.canOk ? '<button class="btn" onclick="txOeSave(2)">اعتماد ونشر</button>' : '') + '</div>', true);
+  txOeDraw();
+}
+function txOeAdd() {
+  var q = val('oe_q').trim(); if (!q) return; var p = OFS.d.products.filter(function (x) { return x.name === q; })[0]; if (!p) { toast('الصنف مش في المتجر', true); return; }
+  if (!OFS.ed.items.some(function (i) { return i.pid === p.id; })) OFS.ed.items.push({ pid: p.id, price: p.price });
+  $('oe_q').value = ''; txOeDraw();
+}
+function txOePct() { var v = Number(val('oe_p')); if (!(v > 0 && v < 91)) { toast('اكتب نسبة من 1 لـ 90', true); return; } var P = {}; OFS.d.products.forEach(function (p) { P[p.id] = p; }); OFS.ed.items.forEach(function (i) { var p = P[i.pid]; if (p) i.price = Math.round(p.price * (1 - v / 100) * 4) / 4; }); txOeDraw(); }
+function txOeDraw() {
+  var P = {}; OFS.d.products.forEach(function (p) { P[p.id] = p; });
+  var its = OFS.ed.items.filter(function (i) { return P[i.pid]; });
+  $('oe_l').innerHTML = its.length ? '<table class="tbl"><tr><th>الصنف</th><th>السعر العادي</th><th>سعر العرض</th><th>الخصم</th><th></th></tr>' + its.map(function (i, k) {
+    var p = P[i.pid], pr = Number(i.price) || 0, dc = p.price > 0 ? Math.round((1 - pr / p.price) * 100) : 0, w = '';
+    if (pr >= p.price) w = '<span class="txw">مش أقل من السعر العادي</span>'; else if (p.cost > 0 && pr < p.cost) w = '<span class="txw">أقل من التكلفة (' + fm(p.cost) + ')</span>';
+    return '<tr><td>' + esc(p.name) + (p.img ? '' : ' <small class="muted">(من غير صورة)</small>') + '</td><td>' + fm(p.price) + '</td><td><input type="number" step="0.25" min="0" style="width:90px" value="' + pr + '" oninput="OFS.ed.items[' + OFS.ed.items.indexOf(i) + '].price=Number(this.value);"  onchange="txOeDraw()"></td><td>' + (dc > 0 ? dc + '%' : '') + ' ' + w + '</td><td><button class="btn sm alt" onclick="OFS.ed.items.splice(' + OFS.ed.items.indexOf(i) + ',1);txOeDraw()">✕</button></td></tr>';
+  }).join('') + '</table>' : '<p class="muted">ضيف أصناف العرض من خانة «إضافة صنف».</p>';
+}
+function txOeSave(k) {
+  var o = { orig: OFS.ed.orig, title: val('oe_t'), from: val('oe_f'), to: val('oe_to'), items: OFS.ed.items, submit: k > 0, approve: k === 2 };
+  api('txOffSave', o).then(function (r) { closeModal(); toast(r.st === 'نعم' ? 'العرض اتعتمد واتنشر' : r.st === 'مسودة' ? 'اتحفظ مسودة' : 'اتبعت للاعتماد'); txOffLoad(txOffDraw); }).catch(err);
+}
+// ----- المجلة -----
+function txMag() {
+  $('cp_box').innerHTML = '<div class="card"><p class="muted">جاري التحميل…</p></div>';
+  txOffLoad(function () {
+    if (/(^|\.)elgmax\.com$/.test(location.hostname)) OFS.d.magUrl = location.origin + '/retail/mag/';   // رابط ثابت على موقعنا
+    var d = OFS.d, m = d.mag, dis = d.canOk ? '' : ' disabled', want = String(m.cats || '').split(/[,،]/).map(function (s) { return s.trim(); }).filter(String);
+    var live = d.offers.filter(function (o) { return o.live; }).length, pend = d.offers.filter(function (o) { return o.st === 'بانتظار الاعتماد'; }).length;
+    $('cp_box').innerHTML = '<div class="card"><h3>رابط المجلة للعملاء</h3><p class="muted">الرابط ثابت وبيتحدث لوحده: أي عرض يتعتمد بيظهر فيه على طول، والعرض اللي يخلص تاريخه بيختفي. فيه دلوقتي ' + live + ' عرض شغال' + (pend ? ' و' + pend + ' مستني الاعتماد' : '') + '.</p>' +
+      (d.magUrl ? '<div class="row"><input id="mg_u" readonly value="' + esc(d.magUrl) + '" style="flex:1;min-width:220px;direction:ltr"><button class="btn alt" onclick="txMagCopy()">نسخ الرابط</button><button class="btn alt" onclick="window.open(val(\'mg_u\'),\'_blank\')">فتح</button></div>' : '<p class="muted">الرابط بيظهر بعد ما البرنامج يتنشر على جوجل.</p>') + '</div>' +
+      '<div class="card"><h3>شكل المجلة</h3><div class="grid3"><label>العنوان<input id="mg_t" value="' + esc(m.title) + '"' + dis + '></label><label>سطر تحت العنوان<input id="mg_s" value="' + esc(m.sub) + '"' + dis + '></label><label>أصناف في الصفحة<select id="mg_p"' + dis + '>' + opts([[4, '4 كبيرة'], [6, '6'], [9, '9 صغيرة']], m.per) + '</select></label>' +
+      '<label>صفحات الأسعار حسب القسم<select id="mg_pr"' + dis + '>' + opts([['نعم', 'تظهر'], ['لا', 'مش ظاهرة']], m.prices) + '</select></label><label style="grid-column:span 2">ملاحظة في الصفحة الأخيرة<input id="mg_n" value="' + esc(m.note) + '"' + dis + '></label></div>' +
+      '<p class="muted">أقسام صفحات الأسعار (لو مفيش اختيار تظهر كل الأقسام):</p><div class="perms">' + d.cats.filter(function (c) { return c.on; }).map(function (c) { return '<label class="chk"><input type="checkbox" class="mg_c" value="' + esc(c.id) + '"' + (want.indexOf(c.id) > -1 || want.indexOf(c.name) > -1 ? ' checked' : '') + dis + '> ' + esc(c.name) + '</label>'; }).join('') + '</div>' +
+      (d.canOk ? '<div class="row"><button class="btn" onclick="txMagSv()">حفظ الشكل</button></div>' : '<p class="muted">تغيير الشكل للي عنده صلاحية «اعتماد العروض والمجلة».</p>') + '</div>' +
+      '<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap"><h3 style="margin:0">معاينة</h3><div class="row"><label class="chk"><input type="checkbox" id="mg_d" onchange="txMagPv()"> ضيف العروض اللي لسه مستنية الاعتماد</label><button class="btn alt" onclick="txMagPrint()">طباعة / PDF</button></div></div><iframe id="mg_f" title="معاينة المجلة" style="width:100%;height:76vh;border:1px solid #e5e7eb;border-radius:12px;margin-top:8px;background:#e9efe9"></iframe></div>';
+    txMagPv();
+  });
+}
+function txMagCopy() { var u = val('mg_u'); try { navigator.clipboard.writeText(u); toast('اتنسخ'); } catch (e) { $('mg_u').select(); } }
+function txMagPv() { var f = $('mg_f'); if (!f) return; apiBg('txMagPrev', !!($('mg_d') && $('mg_d').checked)).then(function (h) { f.srcdoc = h; }).catch(err); }
+function txMagPrint() { var f = $('mg_f'); try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { toast('افتح المجلة واطبعها من المتصفح', true); } }
+function txMagSv() {
+  var cats = Array.prototype.map.call(document.querySelectorAll('.mg_c:checked'), function (x) { return x.value; }).join(',');
+  api('txMagSave', { title: val('mg_t'), sub: val('mg_s'), per: val('mg_p'), prices: val('mg_pr'), note: val('mg_n'), cats: cats }).then(function (m) { OFS.d.mag = m; toast('اتحفظ'); txMagPv(); }).catch(err);
+}
 function txSug() {
   $('cp_box').innerHTML = '<div class="card noprint"><div class="grid3"><label>فترة المبيعات (يوم)<input type="number" id="ts_d" min="7" value="' + TXS.days + '"></label><label>أدنى هامش ربح %<input type="number" id="ts_m" min="0" value="' + TXS.mm + '"></label><label>المخزون المستهدف (يوم)<input type="number" id="ts_t" min="1" value="' + TXS.tg + '"></label>' +
     '<label>القسم<select id="ts_g">' + opts(pairs(M.groups), TXS.g || '', 'كل الأقسام') + '</select></label><label>الاقتراح<select id="ts_s" onchange="TXS.st=this.value;txSugDraw()"><option value="">الكل</option>' + ['تصريف عاجل', 'بسعر المنافس', 'سلة جذب', 'خصم زيادة مخزون', 'فرصة رفع سعر', 'صنف جذب للمجلة', 'عادي'].map(function (x) { return '<option' + (TXS.st === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label></div>' +
