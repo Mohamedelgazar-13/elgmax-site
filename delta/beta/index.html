@@ -3070,7 +3070,7 @@ function lbPrint(){const I={};ST.B.lk.Items.forEach(i=>I[i.code]=i);const sz=LBS
   var DEF = {
     v: 1,
     co: { name: '', nameEn: '', slogan: '', address: '', phones: '', wa: '', email: '', tax: '', cr: '', footer: '' },
-    def: { fmt: 'a4', font: 13, copies: 1, head: 'side', color: '', note: '', logo: 'm', show: { logo: 1, co: 1, slogan: 1, addr: 1, tax: 1, branch: 1, party: 1, user: 1, status: 1, unit: 1, price: 1, disc: 1, pays: 1, notes: 1, sig: 1, printedBy: 1, elg: 1 } },
+    def: { fmt: 'a4', font: 13, copies: 1, head: 'side', color: '', note: '', logo: 'm', lgw: 60, bot: 3, show: { logo: 1, co: 1, slogan: 1, addr: 1, tax: 1, branch: 1, party: 1, user: 1, status: 1, unit: 1, price: 1, disc: 1, pays: 1, notes: 1, sig: 1, printedBy: 1, elg: 1 } },
     docs: {}
   };
   var O = { app: 'app', docs: [], get: null, save: null, logo: null, coDefault: null, color: null, canEdit: null, sample: null, user: null, groups: null };
@@ -3109,7 +3109,7 @@ function lbPrint(){const I={};ST.B.lk.Items.forEach(i=>I[i.code]=i);const sz=LBS
       k: k, title: sv.title || d.t || '', fmt: sv.fmt || d.fmt || base.fmt || 'a4', font: Number(sv.font || d.font || base.font) || 13,
       copies: Math.max(1, Math.min(5, Number(sv.copies || d.copies || base.copies) || 1)), head: sv.head || d.head || base.head || 'side',
       note: sv.note != null && sv.note !== '' ? sv.note : (d.note || base.note || ''), sig: sv.sig != null ? sv.sig : (d.sig || []), show: show,
-      color: base.color || fnv(O.color, '') || '#1f6feb', logo: base.logo || 'm', fields: d.fields || null
+      color: base.color || fnv(O.color, '') || '#1f6feb', logo: base.logo || 'm', lgw: Math.max(15, Math.min(100, Number(base.lgw) || ({ s: 28, m: 42, l: 60, xl: 80 }[base.logo] || 60))), bot: base.bot == null || base.bot === '' ? 3 : Math.max(0, Math.min(30, Number(base.bot) || 0)), fields: d.fields || null
     };
     if (typeof r.sig === 'string') r.sig = r.sig.split(/[,،]/).map(function (x) { return x.trim(); }).filter(Boolean);
     var df = (dv.docs && dv.docs[k]) || dv.fmt; if (df) r.fmt = df;
@@ -3118,7 +3118,28 @@ function lbPrint(){const I={};ST.B.lk.Items.forEach(i=>I[i.code]=i);const sz=LBS
     return r;
   }
   function title(k, fallback) { var d = doc(k), sv = (cfg().docs || {})[k] || {}; return sv.title || fallback || d.title || ''; }
-  function logoUrl() { return fnv(O.logo, '') || ''; }
+  /* اللوجو من غير الفراغ الأبيض/الشفاف اللي حواليه — بيتعمل مرة ويتحفظ */
+  var LGT = {};
+  function trimLogo(src) {
+    if (!src || /^data:image\/svg/i.test(src)) return src; if (LGT[src]) return LGT[src] === 1 ? src : LGT[src]; LGT[src] = 1;
+    try {
+      var im = new Image(); if (!/^data:/i.test(src)) im.crossOrigin = 'anonymous';
+      im.onload = function () {
+        try {
+          var Wd = im.naturalWidth, Ht = im.naturalHeight; if (!Wd || !Ht) return; var c = document.createElement('canvas'); c.width = Wd; c.height = Ht; var x = c.getContext('2d'); x.drawImage(im, 0, 0);
+          var d = x.getImageData(0, 0, Wd, Ht).data, t = Ht, b = -1, l = Wd, r = -1;
+          for (var yy = 0; yy < Ht; yy++) for (var xx = 0; xx < Wd; xx++) { var k = (yy * Wd + xx) * 4; if (d[k + 3] > 20 && (d[k] < 235 || d[k + 1] < 235 || d[k + 2] < 235)) { if (yy < t) t = yy; if (yy > b) b = yy; if (xx < l) l = xx; if (xx > r) r = xx; } }
+          if (b < 0 || ((r - l + 1) * (b - t + 1)) > Wd * Ht * 0.92) return;
+          var pd = Math.round(Math.max(r - l, b - t) * 0.03), L = Math.max(0, l - pd), T = Math.max(0, t - pd), w = Math.min(Wd, r + pd + 1) - L, h = Math.min(Ht, b + pd + 1) - T;
+          var c2 = document.createElement('canvas'); c2.width = w; c2.height = h; c2.getContext('2d').drawImage(c, L, T, w, h, 0, 0, w, h); LGT[src] = c2.toDataURL('image/png');
+          if (S.root && S.root.isConnected !== false) try { preview(); } catch (e) { }
+        } catch (e) { }
+      };
+      im.src = src;
+    } catch (e) { }
+    return src;
+  }
+  function logoUrl() { return trimLogo(fnv(O.logo, '') || ''); }
   function isRc(f) { return f === 'r80' || f === 'r58'; }
 
   /* رأس المستند */
@@ -3166,12 +3187,12 @@ function lbPrint(){const I={};ST.B.lk.Items.forEach(i=>I[i.code]=i);const sz=LBS
     var s = page + '.epk-doc{font-size:' + (rc ? Math.round(fs * (f === 'r58' ? 0.85 : 0.92)) : fs) + 'px;color:#111}' +
       '.epk-hd{margin-bottom:8px}.epk-s{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:3px solid ' + col + ';padding-bottom:8px}' +
       '.epk-c{text-align:center;border-bottom:1px dashed #333;padding-bottom:6px}.epk-c .epk-lg{display:block;margin:0 auto 4px}' +
-      '.epk-lg{max-height:' + ({ s: rc ? 36 : 48, m: rc ? 56 : 72, l: rc ? 80 : 100, xl: rc ? 110 : 130 }[d.logo] || 72) + 'px;max-width:' + (rc ? '85%' : '240px') + ';object-fit:contain}' +
+      '.epk-lg{width:' + (rc ? d.lgw : Math.round(d.lgw * 0.4)) + '%;height:auto;max-height:' + (rc ? 60 : 40) + 'mm;object-fit:contain}' + (rc ? '.epk-lg{filter:grayscale(1) contrast(1.3)}' : '') + '.epk-s .epk-lg{width:auto;max-width:' + Math.round(d.lgw * 0.5) + '%;max-height:' + Math.round(14 + d.lgw * 0.35) + 'mm}' +
       '.epk-co{font-size:1.45em;font-weight:700;color:' + (rc ? '#000' : col) + ';line-height:1.3}.epk-en{font-size:.95em;color:#444}.epk-sl{font-size:.95em;color:#333}.epk-in{font-size:.85em;color:#333;margin-top:2px}' +
       '.epk-tt{text-align:center;font-weight:700;font-size:1.25em;margin:8px 0 10px}' +
       '.epk-sig{display:flex;justify-content:space-between;gap:12px;margin-top:' + (rc ? 24 : 54) + 'px}.epk-sig div{flex:1;text-align:center;border-top:1px solid #333;padding-top:5px;font-size:.9em}' +
       '.epk-nt{margin-top:12px;font-size:.9em;border-top:1px solid #ccc;padding-top:6px}.epk-ft{margin-top:8px;text-align:center;font-size:.95em}.epk-mt{margin-top:10px;text-align:center;font-size:.75em;color:#666}' +
-      (rc ? '.epk-doc{width:' + w + 'mm;margin:0 auto;padding:2mm 0}.epk-doc table{width:100%;border-collapse:collapse;font-size:.92em}.epk-doc th,.epk-doc td{padding:2px 3px!important;border:0!important;border-bottom:1px dotted #999!important}' +
+      (rc ? '.epk-doc{width:' + w + 'mm;margin:0 auto;padding:1mm 0 ' + d.bot + 'mm}.epk-c{padding-bottom:4px}.epk-tt{margin:4px 0 6px}.epk-mt{margin-top:6px}.epk-doc table{width:100%;border-collapse:collapse;font-size:.92em}.epk-doc th,.epk-doc td{padding:2px 3px!important;border:0!important;border-bottom:1px dotted #999!important}' +
         '.epk-doc .meta,.epk-doc .epk-meta{display:block!important}.epk-doc .meta>div,.epk-doc .epk-meta>div{display:flex;justify-content:space-between}' : '') +
       (hide.length ? hide.join(',') + '{display:none!important}' : '');
     return s;
@@ -3213,9 +3234,13 @@ function lbPrint(){const I={};ST.B.lk.Items.forEach(i=>I[i.code]=i);const sz=LBS
     '.epk-dl button{all:unset;cursor:pointer;padding:6px 10px;border-radius:8px;display:flex;justify-content:space-between;gap:8px;font-size:14px}.epk-dl button:hover{background:rgba(0,0,0,.05)}.epk-dl button.on{background:var(--acc,#1f6feb);color:#fff}.epk-dl small{opacity:.75}' +
     '.epk-pv{position:sticky;top:8px}.epk-pvb{border:1px dashed #bbb;border-radius:8px;background:#fff;color:#111;padding:10px;max-height:72vh;overflow:auto;direction:rtl}.epk-pvb .epk-doc{margin:0 auto}' +
     '.epk-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}.epk-btn{cursor:pointer;border:0;border-radius:8px;padding:8px 16px;font:inherit;font-size:14px;background:var(--acc,#1f6feb);color:#fff}.epk-btn.alt{background:transparent;color:var(--acc,#1f6feb);border:1px solid var(--acc,#1f6feb)}' +
-    '.epk-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 12px}.epk-bar{position:sticky;bottom:0;z-index:5;display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--card,#fff);border:1px solid var(--line,#e3e8ef);border-radius:12px;padding:10px 14px;box-shadow:0 -4px 14px rgba(0,0,0,.08)}.epk-bar.dirty{border-color:#f59e0b;background:#fffbeb}.epk-bar.dirty .epk-mu{color:#b45309;font-weight:700}.epk-bar .epk-btn{font-size:15px;padding:10px 22px}' +
+    '.epk-rg b{color:var(--acc,#1f6feb);font-weight:700}.epk-rg input[type=range]{height:28px;accent-color:var(--acc,#1f6feb);border:0!important}.epk-bar{position:sticky;top:8px;z-index:20;display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 12px;background:var(--card,#fff);border:1px solid var(--line,#e3e8ef);border-radius:12px;padding:10px 14px;box-shadow:0 2px 10px rgba(0,0,0,.08)}.epk-bar.dirty{border-color:#f59e0b;background:#fffbeb}.epk-bar.dirty .epk-mu{color:#b45309;font-weight:700}.epk-bar .epk-btn{font-size:15px;padding:10px 22px}' +
     '.epk-dd{display:grid;grid-template-columns:200px minmax(0,1fr);gap:12px}@media(max-width:1000px){.epk-w{grid-template-columns:1fr}.epk-pv{position:static}.epk-dd{grid-template-columns:1fr}.epk-g3{grid-template-columns:repeat(2,minmax(0,1fr))}}';
 
+  function rng(id, t, v, mn, mx, st, u) {
+    return '<label class="f epk-rg">' + esc(t) + ' <b id="' + id + '_v">' + v + esc(u || '') + '</b><span style="display:flex;gap:6px;align-items:center"><input type="range" id="' + id + '_r" min="' + mn + '" max="' + mx + '" step="' + st + '" value="' + v + '" data-epk data-rg="' + id + '" data-u="' + esc(u || '') + '" style="flex:1;padding:0">' +
+      '<input type="number" id="' + id + '" min="' + mn + '" max="' + mx + '" step="' + st + '" value="' + v + '" data-epk data-rg="' + id + '" data-u="' + esc(u || '') + '" style="width:74px"></span></label>';
+  }
   function inp(id, t, v, ph) { return '<label class="f">' + esc(t) + '<input id="' + id + '" value="' + esc(v || '') + '" placeholder="' + esc(ph || '') + '" data-epk></label>'; }
   function groupsOf() { var g = [], m = {}; O.docs.forEach(function (d) { var k = d.g || 'المستندات'; if (!m[k]) { m[k] = []; g.push([k, m[k]]); } m[k].push(d); }); return g; }
 
@@ -3224,7 +3249,7 @@ function lbPrint(){const I={};ST.B.lk.Items.forEach(i=>I[i.code]=i);const sz=LBS
     S.root = el; S.ed = clone(cfg()); S.ed.docs = S.ed.docs || {}; if (!S.sel || !docDef(S.sel)) S.sel = O.docs.length ? O.docs[0].k : '';
     var c = S.ed, co = c.co, p = c.def, dv = dev(), ro = !canEdit();
     var ck = function (k, t, on) { return '<label><input type="checkbox" data-epk-sh="' + k + '"' + (on ? ' checked' : '') + '> ' + esc(t) + '</label>'; };
-    el.innerHTML = '<style>' + CSS + '</style>' + '<div class="epk-top">' + (opt.title === false ? '<span></span>' : '<h2 style="margin:0">' + esc(opt.title || 'بيانات الشركة وتنسيق الطباعة') + '</h2>') + (ro ? '' : '<button class="epk-btn" id="epk_save2">💾 حفظ الإعدادات</button>') + '</div>' +
+    el.innerHTML = '<style>' + CSS + '</style>' + (opt.title === false ? '' : '<h2 style="margin:0 0 10px">' + esc(opt.title || 'بيانات الشركة وتنسيق الطباعة') + '</h2>') + (ro ? '<p class="epk-mu">الحفظ للمدير بس.</p>' : '<div class="epk-bar"><span id="epk_msg" class="epk-mu">أي تعديل بيظهر في المعاينة على طول، وبيتطبق على الطباعة بعد «حفظ الإعدادات».</span><button class="epk-btn" id="epk_save">💾 حفظ الإعدادات</button></div>') +
       '<div class="epk-w"><div>' +
       '<div class="epk-card"><h3>بيانات الشركة (بتظهر في كل المستندات)</h3><div class="epk-g2">' +
       inp('epk_name', 'اسم الشركة', co.name) + inp('epk_en', 'الاسم بالإنجليزي (اختياري)', co.nameEn) + inp('epk_slg', 'سطر تحت الاسم (النشاط / الشعار)', co.slogan) + inp('epk_adr', 'العنوان', co.address) +
@@ -3233,10 +3258,10 @@ function lbPrint(){const I={};ST.B.lk.Items.forEach(i=>I[i.code]=i);const sz=LBS
       '<p class="epk-mu">' + esc(opt.logoHint || 'اللوجو بيتاخد من إعدادات الشكل واللوجو في البرنامج.') + '</p></div>' +
       '<div class="epk-card"><h3>التنسيق الافتراضي لكل المستندات</h3><div class="epk-g3">' +
       '<label class="f">المقاس<select id="epk_fmt" data-epk>' + opts(FMTS, p.fmt) + '</select></label>' +
-      '<label class="f">حجم الخط<input type="number" id="epk_font" min="9" max="22" value="' + (p.font || 13) + '" data-epk></label>' +
+      rng('epk_font', 'حجم الخط (تكبير وتصغير الكلام)', p.font || 13, 9, 22, 0.5, '') +
       '<label class="f">عدد النسخ<select id="epk_cp" data-epk>' + opts([[1, 1], [2, 2], [3, 3], [4, 4], [5, 5]], p.copies || 1) + '</select></label>' +
       '<label class="f">شكل الرأس<select id="epk_head" data-epk>' + opts([['side', 'الاسم يمين واللوجو شمال'], ['center', 'في النص']], p.head) + '</select></label>' +
-      '<label class="f">حجم اللوجو<select id="epk_lgs" data-epk>' + opts([['s', 'صغير'], ['m', 'متوسط'], ['l', 'كبير'], ['xl', 'كبير جداً']], p.logo || 'm') + '</select></label>' +
+      rng('epk_lgw', 'عرض اللوجو (% من عرض الإيصال)', Number(p.lgw) || ({ s: 28, m: 42, l: 60, xl: 80 }[p.logo] || 60), 15, 100, 1, '%') + rng('epk_bot', 'مسافة بعد آخر الإيصال (مم)', p.bot == null || p.bot === '' ? 3 : p.bot, 0, 30, 1, ' مم') +
       '<label class="f">لون الخط تحت الرأس<input type="color" id="epk_col" value="' + esc(p.color || fnv(O.color, '') || '#1f6feb') + '" data-epk></label></div>' +
       '<div class="epk-cks" id="epk_dsh">' + FIELDS.map(function (f) { return ck(f[0], f[1], p.show[f[0]]); }).join('') + '</div>' +
       '<label class="f">ملاحظة أسفل المستندات (شروط / استرجاع)<input id="epk_note" value="' + esc(p.note || '') + '" data-epk></label></div>' +
@@ -3246,7 +3271,7 @@ function lbPrint(){const I={};ST.B.lk.Items.forEach(i=>I[i.code]=i);const sz=LBS
       '<label class="f">مقاس الطباعة على الجهاز ده<select id="epk_dfmt">' + opts([['', 'زي إعدادات البرنامج']].concat(FMTS), dv.fmt || '') + '</select></label>' +
       '<label class="f">عدد النسخ على الجهاز ده<select id="epk_dcp">' + opts([['', 'زي إعدادات البرنامج'], [1, 1], [2, 2], [3, 3]], dv.copies || '') + '</select></label></div>' +
       '<p class="epk-mu">مفيد لجهاز الكاشير اللي عليه طابعة إيصالات، والأجهزة التانية تفضل A4. بيتحفظ على الجهاز فوراً.</p></div>' +
-      (ro ? '<p class="epk-mu">الحفظ للمدير بس.</p>' : '<div class="epk-bar"><button class="epk-btn" id="epk_save">💾 حفظ الإعدادات</button><span id="epk_msg" class="epk-mu">أي تعديل بيظهر في المعاينة على طول، وبيتطبق على الطباعة بعد «حفظ الإعدادات».</span></div>') +
+      
       '</div><div class="epk-card epk-pv"><h3>معاينة: <span id="epk_pvt"></span></h3><div class="epk-pvb" id="epk_pv"></div>' +
       '<div class="epk-row"><button class="epk-btn alt" id="epk_test">طباعة تجربة</button></div></div></div>';
     drawList(); drawDoc();
@@ -3290,7 +3315,7 @@ function lbPrint(){const I={};ST.B.lk.Items.forEach(i=>I[i.code]=i);const sz=LBS
     if (!S.root || !S.root.querySelector('#epk_name')) return S.ed;
     var c = S.ed; c.co = { name: val('epk_name'), nameEn: val('epk_en'), slogan: val('epk_slg'), address: val('epk_adr'), phones: val('epk_ph'), wa: val('epk_wa'), email: val('epk_em'), tax: val('epk_tax'), cr: val('epk_cr'), footer: val('epk_ft') };
     var sh = {}; Array.prototype.forEach.call(S.root.querySelectorAll('[data-epk-sh]'), function (e) { sh[e.getAttribute('data-epk-sh')] = e.checked ? 1 : 0; });
-    c.def = { fmt: val('epk_fmt'), font: Number(val('epk_font')) || 13, copies: Number(val('epk_cp')) || 1, head: val('epk_head'), logo: val('epk_lgs') || 'm', color: val('epk_col'), note: val('epk_note'), show: sh };
+    c.def = { fmt: val('epk_fmt'), font: Number(val('epk_font')) || 13, copies: Number(val('epk_cp')) || 1, head: val('epk_head'), lgw: Math.max(15, Math.min(100, Number(val('epk_lgw')) || 60)), bot: Math.max(0, Math.min(30, Number(val('epk_bot')) || 0)), color: val('epk_col'), note: val('epk_note'), show: sh };
     if (S.sel && S.root.querySelector('#epk_dt')) {
       var ds = {}; Array.prototype.forEach.call(S.root.querySelectorAll('[data-epk-dsh]'), function (e) { if (e.value !== '') ds[e.getAttribute('data-epk-dsh')] = Number(e.value); });
       var o = { title: val('epk_dt').trim(), fmt: val('epk_dfm'), font: Number(val('epk_dfo')) || 0, copies: Number(val('epk_dco')) || 0, sig: val('epk_dsg').trim(), note: val('epk_dnt'), show: ds }, keep = {};
@@ -3301,8 +3326,9 @@ function lbPrint(){const I={};ST.B.lk.Items.forEach(i=>I[i.code]=i);const sz=LBS
     return c;
   }
   var tmr = null;
-  function dirtyMark() { if (!S.root) return; var m = S.root.querySelector('#epk_msg'), b = S.root.querySelector('.epk-bar'); if (b) b.classList.toggle('dirty', !!S.dirty); if (m && S.dirty) m.textContent = '⚠️ فيه تعديلات لسه ما اتحفظتش — اضغط «حفظ الإعدادات» علشان الطباعة تستخدمها.'; }
-  function onInput(e) { if (!e.target || (!e.target.hasAttribute('data-epk') && !e.target.hasAttribute('data-epk-sh') && !e.target.hasAttribute('data-epk-dsh'))) return; S.dirty = true; dirtyMark(); clearTimeout(tmr); tmr = setTimeout(function () { readForm(); if (e.target.id === 'epk_dt' || e.target.id === 'epk_dfm') drawList(); preview(); }, 120); }
+  function dirtyMark() { if (!S.root) return; var m = S.root.querySelector('#epk_msg'), b = S.root.querySelector('.epk-bar'); if (b) b.classList.toggle('dirty', !!S.dirty); if (m && S.dirty) m.textContent = '⚠️ فيه تغييرات لسه ما اتحفظتش — اضغط «حفظ الإعدادات» علشان الطباعة تمشي عليها'; }
+  function onInput(e) { if (!e.target || (!e.target.hasAttribute('data-epk') && !e.target.hasAttribute('data-epk-sh') && !e.target.hasAttribute('data-epk-dsh'))) return; var rg = e.target.getAttribute('data-rg'); if (rg) { var a = S.root.querySelector('#' + rg), b = S.root.querySelector('#' + rg + '_r'), lb = S.root.querySelector('#' + rg + '_v'); if (a && e.target !== a) a.value = e.target.value; if (b && e.target !== b) b.value = e.target.value; if (lb) lb.textContent = e.target.value + (e.target.getAttribute('data-u') || ''); }
+    S.dirty = true; dirtyMark(); clearTimeout(tmr); tmr = setTimeout(function () { readForm(); if (e.target.id === 'epk_dt' || e.target.id === 'epk_dfm') drawList(); preview(); }, 120); }
   function sampleBody(k) {
     var d = docDef(k) || {}, r = fnv(function () { return O.sample ? O.sample(k, d) : null; }, null);
     if (typeof r === 'string') return { body: r };
@@ -3334,7 +3360,7 @@ function lbPrint(){const I={};ST.B.lk.Items.forEach(i=>I[i.code]=i);const sz=LBS
   }
 
   function toastMsg(t) { try { var d = document.createElement('div'); d.textContent = t; d.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#16a34a;color:#fff;padding:10px 22px;border-radius:10px;z-index:99999;font:inherit;font-size:15px;box-shadow:0 6px 20px rgba(0,0,0,.2)'; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 2600); } catch (e) { } }
-  function init(o) { Object.keys(o || {}).forEach(function (k) { O[k] = o[k]; }); S.cfg = null; return api; }
+  function init(o) { Object.keys(o || {}).forEach(function (k) { O[k] = o[k]; }); S.cfg = null; try { setTimeout(logoUrl, 0); } catch (e) { } return api; }
   function saved(c) { O._stale = sig0(fnv(O.get, null)); O._saved = c ? clone(c) : null; S.cfg = null; }
   var api = {
     ver: 1, init: init, saved: saved, cfg: cfg, reset: reset, doc: doc, title: title, head: head, foot: foot, sig: sig, css: css, wrap: wrapBody, page: page, print: print, screen: screen,
