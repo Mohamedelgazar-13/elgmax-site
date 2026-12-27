@@ -167,8 +167,8 @@ body.mini #menu .elg-sb{padding:6px 0}body.mini #menu .elg-sb-n,body.mini #menu 
 body.mini #menu .elg-sb .elg-sb-c img{max-width:48px}body.mini #menu .elg-sb .elg-co img{height:24px!important;max-width:48px!important}
 
 /* ===== طباعة الإيصال (80mm / 58mm) ===== */
-.rc{width:72mm;margin:0 auto;font:12px/1.5 'Cairo',Tahoma,Arial,sans-serif;color:#000;direction:rtl}.rc.w58{width:50mm;font-size:11px}
-.rc .c{text-align:center}.rc hr{border:0;border-top:1px dashed #000;margin:6px 0}.rc .ln{display:flex;justify-content:space-between;gap:6px}.rc .it{font-weight:700;margin-top:3px}.rc .sm{font-size:10.5px}.rc .big{font-size:15px;font-weight:700}.rc img{max-height:38px;max-width:60%;filter:grayscale(1) contrast(1.5)}.rc h2{margin:2px 0;font-size:15px}.rc .n{direction:ltr;unicode-bidi:isolate}
+.rc{width:64mm;margin:0 auto;font:12px/1.5 'Cairo',Tahoma,Arial,sans-serif;color:#000;direction:rtl}.rc.w58{width:44mm;font-size:11px}
+.rc .c{text-align:center}.rc hr{border:0;border-top:1px dashed #000;margin:6px 0}.rc .ln{display:flex;justify-content:space-between;gap:6px}.rc .it{font-weight:700;margin-top:3px}.rc .sm{font-size:10.5px}.rc .big{font-size:15px;font-weight:700}.rc img{max-height:38px;max-width:60%;filter:grayscale(1) contrast(1.5)}.rc h2{margin:2px 0;font-size:15px}.rc .n{direction:ltr;unicode-bidi:isolate;white-space:nowrap}.rc .tot{border:2px solid #000;border-radius:4px;padding:4px 6px;margin-top:6px;font-weight:700;font-size:13px}.rc .tot .net{font-size:18px;border-top:1px dashed #000;margin-top:4px;padding-top:4px}.rc.w58 .tot{font-size:12px}.rc.w58 .tot .net{font-size:16px}
 @media print{body.pr-rcpt #printArea{padding:2mm 0}}
 </style></head><body>
 <div id="busy"><i></i></div><div id="toast"></div>
@@ -266,10 +266,12 @@ function can(p) { return ME && ME.perms.indexOf(p) > -1; }
 var byCode = function (list, code, key) { key = key || '\u0643\u0648\u062f'; for (var i = 0; i < list.length; i++) if (String(list[i][key]) === String(code)) return list[i]; return null; };
 var nameOf = function (list, code) { var x = byCode(list, code); return x ? x['\u0627\u0644\u0627\u0633\u0645'] : (code || ''); };
 function loadMaster(bg) {
-  return (bg ? apiBg : api)('getMaster').then(function (m) { M = m; lsSet('erp_m', m); return m; }, function (e) {
+  return (bg ? apiBg : api)('getMaster').then(function (m) { M = m; mStore(m); return m; }, function (e) {
     if (e.net) { var c = lsGet('erp_m', null); if (c) { M = c; return c; } } throw e;
   });
 }
+function mKey() { return (window.ELG_NS || 'gas') + ':erp_m'; }
+function mStore(m) { try { localStorage.setItem('erp_m', JSON.stringify(m)); } catch (e) { try { localStorage.removeItem('erp_m'); } catch (x) {} } try { leIdbSet(mKey(), m); } catch (e) {} }
 function branchOpts() { return M.branches.filter(function (b) { return b['\u0645\u062a\u0627\u062d'] === '\u0646\u0639\u0645' && (!ME.limited || !ME.branch || String(b['\u0643\u0648\u062f']) === ME.branch); }).map(function (b) { return [b['\u0643\u0648\u062f'], b['\u0627\u0644\u0627\u0633\u0645']]; }); }
 function activeOf(list) { return list.filter(function (x) { return x['\u0645\u062a\u0627\u062d'] !== '\u0644\u0627'; }); }
 function pairs(list) { return activeOf(list).map(function (x) { return [x['\u0643\u0648\u062f'], x['\u0627\u0644\u0627\u0633\u0645']]; }); }
@@ -341,23 +343,37 @@ function exportRows(title, head, rows) {
 function exportLast() { exportRows(LAST.title, LAST.head, LAST.rows); }
 function printHtml(html, fmt) {
   var st = $('pgstyle'); if (!st) { st = document.createElement('style'); st.id = 'pgstyle'; document.head.appendChild(st); }
-  var rc = fmt === 'r80' || fmt === 'r58';
-  st.textContent = fmt === 'r58' ? '@page{size:58mm auto;margin:0}' : fmt === 'r80' ? '@page{size:80mm auto;margin:0}' : '@page{size:A4;margin:12mm}';
-  document.body.classList.toggle('pr-rcpt', rc);
-  $('printArea').innerHTML = html; setTimeout(function () { window.print(); }, 50);
+  var rc = fmt === 'r80' || fmt === 'r58', pa = $('printArea');
+  document.body.classList.toggle('pr-rcpt', rc); pa.innerHTML = html;
+  var imgs = Array.prototype.slice.call(pa.querySelectorAll('img')).filter(function (i) { return !i.complete; });
+  var wait = imgs.length ? Promise.race([Promise.all(imgs.map(function (i) { return new Promise(function (r) { i.onload = i.onerror = r; }); })), new Promise(function (r) { setTimeout(r, 1500); })]) : Promise.resolve();
+  wait.then(function () {
+    var css = '@page{size:A4;margin:12mm}';
+    if (rc) { // \u0637\u0648\u0644 \u0627\u0644\u0625\u064a\u0635\u0627\u0644 \u0628\u0627\u0644\u0638\u0628\u0637: \u0627\u0644\u0637\u0627\u0628\u0639\u0629 \u0645\u0627\u062a\u0642\u0637\u0639\u0647\u0648\u0634 \u0648\u0645\u0627\u062a\u0633\u062d\u0628\u0634 \u0648\u0631\u0642 \u0641\u0627\u0636\u064a
+      var w = fmt === 'r58' ? 58 : 80; pa.style.cssText = 'display:block;position:absolute;left:-10000px;top:0;width:' + w + 'mm;padding:2mm 0';
+      var hmm = Math.ceil(pa.scrollHeight * 25.4 / 96) + 6; pa.style.cssText = '';
+      css = '@page{size:' + w + 'mm ' + Math.max(hmm, 50) + 'mm;margin:0}';
+    }
+    st.textContent = css; setTimeout(function () { window.print(); }, 30);
+  });
 }
 /* تنسيق الطباعة للفواتير: إيصال 80mm (الافتراضي) أو 58mm أو A4 — محفوظ على الجهاز */
 function getPF() { var v = lsGet('erp_pfmt', 'r80'); return v === 'r58' || v === 'a4' ? v : 'r80'; }
 function setPF(v) { lsSet('erp_pfmt', v); }
 function pfSel() { var f = getPF(); return '<select onchange="setPF(this.value)" style="width:auto" title="شكل الطباعة"><option value="r80"' + (f === 'r80' ? ' selected' : '') + '>إيصال 80mm</option><option value="r58"' + (f === 'r58' ? ' selected' : '') + '>إيصال 58mm</option><option value="a4"' + (f === 'a4' ? ' selected' : '') + '>ورقة A4</option></select>'; }
 function rcptHtml(kind, r, w) {
-  var S = kind === 'sale', h = r.hdr, tot = r.lines.reduce(function (a, l) { return a + Number(l.total); }, 0), now = new Date(), hm = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2);
-  var rem = Number(h['الصافي']) - Number(h['المدفوع']), ln = function (a, b, c) { return '<div class="ln' + (c ? ' ' + c : '') + '"><span>' + a + '</span><span class="n">' + b + '</span></div>'; };
-  return '<div class="rc w' + w + '"><div class="c">' + ((window.TH && TH.logo) ? '<img src="' + TH.logo + '"><br>' : '') + '<h2>' + esc(r.company) + '</h2><div>' + (S ? 'فاتورة مبيعات' : 'فاتورة مشتريات') + (h['النوع'] === 'مرتجع' ? ' (مرتجع)' : '') + '</div></div><hr>' +
-    ln('رقم', esc(h['رقم'])) + ln('التاريخ', esc(String(h['التاريخ']).slice(0, 10)) + ' ' + hm) + ln('الفرع', esc(nameOf(M.branches, h['الفرع']))) + ln(S ? 'العميل' : 'المورد', esc(r.partyName || 'نقدي')) + ln(S ? 'الكاشير' : 'المستخدم', esc(h['المستخدم'])) + '<hr>' +
-    r.lines.map(function (l) { return '<div class="it">' + esc(l.name) + '</div>' + ln('<span class="n">' + fm(l.qty, 3) + ' × ' + fm(l.price) + '</span>', fm(l.total)); }).join('') + '<hr>' +
-    ln('الإجمالي', fm(tot)) + (Number(h['الخصم']) ? ln('الخصم', fm(h['الخصم'])) : '') + ln('الصافي (' + esc(r.currency) + ')', fm(h['الصافي']), 'big') + ln('المدفوع', fm(h['المدفوع'])) + (rem > 0.004 ? ln('المتبقي (آجل)', fm(rem)) : '') +
-    (h['ملاحظات'] ? '<hr><div class="sm">ملاحظات: ' + esc(h['ملاحظات']) + '</div>' : '') + '<hr><div class="c">شكراً لزيارتكم</div><div class="c sm">تطوير وتشغيل ELG MAX</div><div style="height:14mm"></div></div>';
+  var S = kind === 'sale', h = r.hdr, tot = r.lines.reduce(function (a, l) { return a + Number(l.total); }, 0), qty = r.lines.reduce(function (a, l) { return a + (Number(l.qty) || 0); }, 0), now = new Date(), hm = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2);
+  var net = Number(h['\u0627\u0644\u0635\u0627\u0641\u064a']), paid = Number(h['\u0627\u0644\u0645\u062f\u0641\u0648\u0639']), disc = Number(h['\u0627\u0644\u062e\u0635\u0645']) || 0, rem = net - paid, ln = function (a, b, c) { return '<div class="ln' + (c ? ' ' + c : '') + '"><span>' + a + '</span><span class="n">' + b + '</span></div>'; };
+  return '<div class="rc w' + w + '"><div class="c">' + ((window.TH && TH.logo) ? '<img src="' + TH.logo + '"><br>' : '') + '<h2>' + esc(r.company) + '</h2><div>' + (S ? '\u0641\u0627\u062a\u0648\u0631\u0629 \u0645\u0628\u064a\u0639\u0627\u062a' : '\u0641\u0627\u062a\u0648\u0631\u0629 \u0645\u0634\u062a\u0631\u064a\u0627\u062a') + (h['\u0627\u0644\u0646\u0648\u0639'] === '\u0645\u0631\u062a\u062c\u0639' ? ' (\u0645\u0631\u062a\u062c\u0639)' : '') + '</div></div><hr>' +
+    ln('\u0631\u0642\u0645', esc(h['\u0631\u0642\u0645'])) + ln('\u0627\u0644\u062a\u0627\u0631\u064a\u062e', esc(String(h['\u0627\u0644\u062a\u0627\u0631\u064a\u062e']).slice(0, 10)) + ' ' + hm) + ln('\u0627\u0644\u0641\u0631\u0639', esc(nameOf(M.branches, h['\u0627\u0644\u0641\u0631\u0639']))) + ln(S ? '\u0627\u0644\u0639\u0645\u064a\u0644' : '\u0627\u0644\u0645\u0648\u0631\u062f', esc(r.partyName || '\u0646\u0642\u062f\u064a')) + ln(S ? '\u0627\u0644\u0643\u0627\u0634\u064a\u0631' : '\u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645', esc(h['\u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645'])) + '<hr>' +
+    r.lines.map(function (l) { return '<div class="it">' + esc(l.name) + '</div>' + ln('<span class="n">' + fm(l.qty, 3) + ' \u00d7 ' + fm(l.price) + '</span>', fm(l.total)); }).join('') +
+    '<div class="tot">' + ln('\u0639\u062f\u062f \u0627\u0644\u0623\u0635\u0646\u0627\u0641', r.lines.length + ' (' + fm(qty, 3) + ')') + ln('\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a', fm(tot)) + (disc ? ln('\u0627\u0644\u062e\u0635\u0645', '- ' + fm(disc)) : '') + ln('\u0627\u0644\u0635\u0627\u0641\u064a' + (r.currency ? ' (' + esc(r.currency) + ')' : ''), fm(net), 'net') + ln('\u0627\u0644\u0645\u062f\u0641\u0648\u0639', fm(paid)) + (rem > 0.004 ? ln('\u0627\u0644\u0645\u062a\u0628\u0642\u064a (\u0622\u062c\u0644)', fm(rem)) : '') + '</div>' +
+    (h['\u0645\u0644\u0627\u062d\u0638\u0627\u062a'] ? '<hr><div class="sm">\u0645\u0644\u0627\u062d\u0638\u0627\u062a: ' + esc(h['\u0645\u0644\u0627\u062d\u0638\u0627\u062a']) + '</div>' : '') + '<hr><div class="c">\u0634\u0643\u0631\u0627\u064b \u0644\u0632\u064a\u0627\u0631\u062a\u0643\u0645</div><div class="c sm">\u062a\u0637\u0648\u064a\u0631 \u0648\u062a\u0634\u063a\u064a\u0644 ELG MAX</div><div style="height:10mm"></div></div>';
+}
+// \u0627\u0644\u0625\u064a\u0635\u0627\u0644 \u0645\u0646 \u0628\u064a\u0627\u0646\u0627\u062a \u0627\u0644\u0641\u0627\u062a\u0648\u0631\u0629 \u0627\u0644\u0644\u064a \u0639\u0644\u0649 \u0627\u0644\u0634\u0627\u0634\u0629: \u0627\u0644\u0637\u0628\u0627\u0639\u0629 \u0645\u0627\u0628\u062a\u0633\u062a\u0646\u0627\u0634 \u0627\u0644\u0633\u064a\u0631\u0641\u0631 \u0648\u0628\u062a\u0634\u062a\u063a\u0644 \u0623\u0648\u0641\u0644\u0627\u064a\u0646
+function docRcpt(S, p, t, party) {
+  var lines = p.lines.map(function (l) { var it = byCode(M.items, l.item) || {}; return { item: l.item, name: it['\u0627\u0644\u0627\u0633\u0645'] || l.item, qty: l.qty, price: l.price, total: Math.round(l.qty * l.price * 100) / 100, unit: l.unit }; });
+  return { hdr: { '\u0631\u0642\u0645': '', '\u0627\u0644\u062a\u0627\u0631\u064a\u062e': p.date || td(), '\u0627\u0644\u0646\u0648\u0639': p.type, '\u0627\u0644\u0641\u0631\u0639': p.branch, '\u0627\u0644\u062e\u0635\u0645': t.d, '\u0627\u0644\u0635\u0627\u0641\u064a': t.net, '\u0627\u0644\u0645\u062f\u0641\u0648\u0639': p.paid, '\u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645': ME && ME.name, '\u0645\u0644\u0627\u062d\u0638\u0627\u062a': p.notes }, lines: lines, partyName: party ? party['\u0627\u0644\u0627\u0633\u0645'] : '', company: M.company, currency: M.currency };
 }
 function invPrintHtml(kind, r) { var f = getPF(); return f === 'a4' ? invHtml(kind, r) : rcptHtml(kind, r, f === 'r58' ? '58' : '80'); }
 var LASTINV = null;
@@ -635,11 +651,12 @@ function saveDoc(print) {
   if (t.rem > 0.005 && !party) return toast('\u0627\u0644\u0622\u062c\u0644 \u0645\u062d\u062a\u0627\u062c ' + (S ? '\u0639\u0645\u064a\u0644' : '\u0645\u0648\u0631\u062f') + ' \u0645\u0633\u062c\u0644', true);
   var pays = DOC.pays.filter(function (x) { return Number(x.a) > 0; }); for (var pi = 0; pi < pays.length; pi++) if (!pays[pi].t) return toast('\u0627\u062e\u062a\u0627\u0631 \u062e\u0632\u064a\u0646\u0629 \u0644\u0637\u0631\u064a\u0642\u0629 \u0627\u0644\u062f\u0641\u0639: ' + pays[pi].m, true); for (var qi = 0; qi < pays.length; qi++) if (/Paymob/.test(pays[qi].m) && !pays[qi].paid) return toast('دفعة الفيزا (Paymob) لسه ما اتأكدتش — اضغط 💳 ادفع', true); if (t.paid > t.net + 0.005) return toast('\u0627\u0644\u0645\u062f\u0641\u0648\u0639 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0627\u0641\u064a \u0627\u0644\u0641\u0627\u062a\u0648\u0631\u0629', true);
   var p = { uid: DOC.uid, date: val('d_date'), type: val('d_type'), branch: val('d_br'), warehouse: val('d_wh'), party: party ? party['\u0643\u0648\u062f'] : '', cc: val('d_cc'), discount: t.d, paid: Math.min(t.paid, t.net), pays: pays.map(function (x) { return { treasury: x.t, method: x.m, amount: Number(x.a), ref: x.ref || '' }; }), notes: val('d_notes'), lines: lines }; if (S && $('d_rep')) { p.rep = val('d_rep'); if (p.rep) lsSet('erp_rep', p.rep); }
+  var rcp = print ? docRcpt(S, p, t, party) : null;
   submitDoc(S ? 'saveSale' : 'savePurchase', p, (S ? '\u0641\u0627\u062a\u0648\u0631\u0629 \u0645\u0628\u064a\u0639\u0627\u062a ' : '\u0641\u0627\u062a\u0648\u0631\u0629 \u0645\u0634\u062a\u0631\u064a\u0627\u062a ') + fm(t.net) + (party ? ' - ' + party['\u0627\u0644\u0627\u0633\u0645'] : '')).then(function (r) {
     var k = DOC.kind; DOC = null;
-    if (r.queued) { toast('\u0627\u062a\u062d\u0641\u0638\u062a \u0623\u0648\u0641\u0644\u0627\u064a\u0646 \u0648\u0647\u062a\u062a\u0632\u0627\u0645\u0646 \u0623\u0648\u0644 \u0645\u0627 \u0627\u0644\u0646\u062a \u064a\u0631\u062c\u0639'); pgDoc(k); return; }
-    toast('\u0627\u062a\u0633\u062c\u0644\u062a: ' + r.no + (r.dup ? ' (\u0643\u0627\u0646\u062a \u0645\u062a\u0633\u062c\u0644\u0629)' : '')); loadMaster().catch(function () {});
-    if (print) viewInvoice(k, r.no, true); pgDoc(k);
+    if (r.queued) { toast('\u0627\u062a\u062d\u0641\u0638\u062a \u0623\u0648\u0641\u0644\u0627\u064a\u0646 \u0648\u0647\u062a\u062a\u0632\u0627\u0645\u0646 \u0623\u0648\u0644 \u0645\u0627 \u0627\u0644\u0646\u062a \u064a\u0631\u062c\u0639'); if (rcp) { rcp.hdr['\u0631\u0642\u0645'] = '\u0623\u0648\u0641\u0644\u0627\u064a\u0646'; LASTINV = { kind: k, r: rcp }; printHtml(invPrintHtml(k, rcp), getPF()); } pgDoc(k); return; }
+    toast('\u0627\u062a\u0633\u062c\u0644\u062a: ' + r.no + (r.dup ? ' (\u0643\u0627\u0646\u062a \u0645\u062a\u0633\u062c\u0644\u0629)' : '')); loadMaster(true).catch(function () {});
+    if (rcp) { rcp.hdr['\u0631\u0642\u0645'] = r.no; LASTINV = { kind: k, r: rcp }; printHtml(invPrintHtml(k, rcp), getPF()); } pgDoc(k);
   }).catch(err);
 }
 function docTab(n) { $('dnew').style.display = n === 1 ? '' : 'none'; $('dlist').style.display = n === 2 ? '' : 'none'; $('dtab1').className = 'tab' + (n === 1 ? ' on' : ''); $('dtab2').className = 'tab' + (n === 2 ? ' on' : ''); if (n === 2) docList(); }
@@ -1968,7 +1985,7 @@ function pgScale() {
     '<p id="scport" class="muted"></p><div id="scerr"></div>' +
     (sup ? '' : '<p class="bad">\u0627\u0644\u0645\u062a\u0635\u0641\u062d \u062f\u0647 \u0645\u0634 \u0628\u064a\u062f\u0639\u0645 \u0627\u0644\u0627\u062a\u0635\u0627\u0644 \u0628\u0627\u0644\u0645\u064a\u0632\u0627\u0646 (Web Serial). \u0627\u0633\u062a\u062e\u062f\u0645 Chrome \u0623\u0648 Edge \u0639\u0644\u0649 \u0643\u0645\u0628\u064a\u0648\u062a\u0631\u060c \u0648\u0644\u0627\u0632\u0645 \u0627\u0644\u0635\u0641\u062d\u0629 \u062a\u062a\u0641\u062a\u062d \u0645\u0646 \u0631\u0627\u0628\u0637 HTTPS \u0645\u0633\u062a\u0642\u0644 (\u0645\u0634 \u0645\u0646 \u062f\u0627\u062e\u0644 \u0635\u0641\u062d\u0629 Google Apps Script).</p>') +
     '<div class="grid3"><label>\u0633\u0631\u0639\u0629 \u0627\u0644\u0627\u062a\u0635\u0627\u0644 (Baud)<select id="sc_baud">' + opts([1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200], SC.baud) + '</select></label><label class="chk"><input type="checkbox" id="sc_rev"' + (SC.rev ? ' checked' : '') + ' onchange="SC.rev=this.checked;lsSet(\'sc_rev\',SC.rev)"> \u0639\u0643\u0633 \u062a\u0631\u062a\u064a\u0628 \u0627\u0644\u0623\u0631\u0642\u0627\u0645 (\u0644\u0628\u0639\u0636 \u0645\u0648\u062f\u064a\u0644\u0627\u062a Yaohua)</label><label class="chk"><input type="checkbox" id="sc_sp"' + (SC.speak ? ' checked' : '') + ' onchange="SC.speak=this.checked;lsSet(\'sc_speak\',SC.speak);if(SC.speak)scSay(SC.w||0)"> \u0646\u0637\u0642 \u0627\u0644\u0648\u0632\u0646 \u0628\u0635\u0648\u062a \u0639\u0627\u0644\u064a \u0639\u0646\u062f \u0627\u0644\u0627\u0633\u062a\u0642\u0631\u0627\u0631</label><label class="chk"><input type="checkbox" id="sc_au"' + (SC.auto ? ' checked' : '') + ' onchange="SC.auto=this.checked;lsSet(\'sc_auto\',SC.auto)"> \u062a\u0639\u0628\u0626\u0629 \u0627\u0644\u0643\u0645\u064a\u0629 \u062a\u0644\u0642\u0627\u0626\u064a\u064b\u0627 \u0639\u0646\u062f \u0627\u062e\u062a\u064a\u0627\u0631 \u0635\u0646\u0641 \u0645\u0648\u0632\u0648\u0646</label></div>' +
-    '<div class="row"><button class="btn" onclick="scConnect()">' + (SC.connected && !SC.sim ? '\u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u0627\u062a\u0635\u0627\u0644' : '\u0627\u062a\u0635\u0644 \u0628\u0627\u0644\u0645\u064a\u0632\u0627\u0646') + '</button><button class="btn alt" onclick="scDisconnect().then(function(){toast(\'\u0627\u062a\u0641\u0635\u0644 \u0627\u0644\u0645\u064a\u0632\u0627\u0646\')})">\u0641\u0635\u0644</button><button class="btn alt" onclick="scTest()">\u062a\u062c\u0631\u0628\u0629 \u0628\u062f\u0648\u0646 \u0645\u064a\u0632\u0627\u0646</button></div>' +
+    '<div class="row"><button class="btn" onclick="scConnect()">' + (SC.connected && !SC.sim ? '\u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u0627\u062a\u0635\u0627\u0644' : '\u0627\u062a\u0635\u0644 \u0628\u0627\u0644\u0645\u064a\u0632\u0627\u0646') + '</button><button class="btn alt" onclick="lsSet(\'sc_autoc\',false);scDisconnect().then(function(){toast(\'\u0627\u062a\u0641\u0635\u0644 \u0627\u0644\u0645\u064a\u0632\u0627\u0646\')})">\u0641\u0635\u0644</button><button class="btn alt" onclick="scTest()">\u062a\u062c\u0631\u0628\u0629 \u0628\u062f\u0648\u0646 \u0645\u064a\u0632\u0627\u0646</button></div>' +
     '<h3>\u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a \u0627\u0644\u062e\u0627\u0645 (\u0644\u0644\u062a\u0634\u062e\u064a\u0635)</h3><pre id="scraw" class="raw"></pre><p class="muted">\u0641\u064a \u0646\u0627\u0641\u0630\u0629 \u0627\u062e\u062a\u064a\u0627\u0631 \u0627\u0644\u0645\u0646\u0641\u0630 \u0627\u062e\u062a\u0627\u0631 \u0627\u0644\u0645\u0646\u0641\u0630 \u0627\u0644\u0644\u064a \u0627\u0633\u0645\u0647 \u0641\u064a\u0647 USB-Serial \u0623\u0648 Prolific \u0623\u0648 CH340 (\u0645\u0634 \u00abBluetooth\u00bb). \u0644\u0648 \u0627\u0644\u0631\u0642\u0645 \u0645\u0634 \u0637\u0627\u0644\u0639 \u0635\u062d: \u063a\u064a\u0651\u0631 \u0627\u0644\u0633\u0631\u0639\u0629 (\u062c\u0631\u0651\u0628 9600 \u062b\u0645 4800 \u062b\u0645 19200)\u060c \u0648\u0641\u0639\u0651\u0644 \u00ab\u0639\u0643\u0633 \u0627\u0644\u0623\u0631\u0642\u0627\u0645\u00bb \u0644\u0648 \u0627\u0644\u0631\u0642\u0645 \u0645\u0639\u0643\u0648\u0633. \u0639\u0644\u0649 \u0627\u0644\u0645\u064a\u0632\u0627\u0646 \u0644\u0627\u0632\u0645 \u064a\u0643\u0648\u0646 \u0648\u0636\u0639 \u0627\u0644\u0625\u0631\u0633\u0627\u0644 \u0627\u0644\u0645\u0633\u062a\u0645\u0631 (Continuous / Stream) \u0634\u063a\u0627\u0644 \u0645\u0646 \u0642\u0627\u064a\u0645\u0629 \u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a. \u0648\u0635\u0651\u0644 \u0643\u0627\u0628\u0644 RS232 \u2192 USB-Serial. \u0627\u0644\u0645\u064a\u0632\u0627\u0646 \u064a\u062a\u0648\u0635\u0644 \u0641\u064a \u062a\u0627\u0628 \u0648\u0627\u062d\u062f \u0628\u0633 \u0641\u064a \u0646\u0641\u0633 \u0627\u0644\u0648\u0642\u062a.</p></div>';
   scUi();
 }
@@ -2026,6 +2043,7 @@ function scConnect() {
   // \u0646\u0627\u0641\u0630\u0629 \u0627\u062e\u062a\u064a\u0627\u0631 \u0627\u0644\u0645\u0646\u0641\u0630 \u0627\u0644\u0623\u0648\u0644\u060c \u0648\u0647\u064a \u0644\u0633\u0647 \u0645\u0631\u062a\u0628\u0637\u0629 \u0628\u0627\u0644\u0636\u063a\u0637\u0629\u060c \u0648\u0628\u0639\u062f\u064a\u0646 \u0646\u0642\u0641\u0644 \u0627\u0644\u0642\u062f\u064a\u0645
   navigator.serial.requestPort().then(function (p) { picked = p; return scDisconnect(); }).then(scAskOthers).then(function () { return scOpen(picked); }).then(function () {
     SC.port = picked; SC.connected = true; SC.sim = false; SC.buf = ''; SC.raw = [];
+    var inf = (picked.getInfo && picked.getInfo()) || {}; lsSet('sc_last', { v: inf.usbVendorId, p: inf.usbProductId }); lsSet('sc_autoc', true);
     toast('\u0627\u062a\u0635\u0644\u062a \u0628\u0627\u0644\u0645\u064a\u0632\u0627\u0646 \u2714'); scUi(); scLoop();
   }).catch(function (e) {
     if (e && e.name === 'NotFoundError') return toast('\u0645\u0627 \u0627\u062a\u062e\u062a\u0627\u0631\u0634 \u0645\u0646\u0641\u0630');
@@ -2061,7 +2079,18 @@ function scDisconnect() {
   // \u0646\u0633\u062a\u0646\u0649 \u0627\u0644\u0642\u0631\u0627\u064a\u0629 \u062a\u0641\u0643 \u0642\u0641\u0644\u0647\u0627 \u0627\u0644\u0623\u0648\u0644\u060c \u0648\u0625\u0644\u0627 \u0627\u0644\u0642\u0641\u0644 \u0628\u064a\u0641\u0634\u0644 \u0648\u0627\u0644\u0645\u0646\u0641\u0630 \u064a\u0641\u0636\u0644 \u0645\u0641\u062a\u0648\u062d \u0648\u0645\u062d\u062f\u0634 \u064a\u0639\u0631\u0641 \u064a\u0641\u062a\u062d\u0647 \u062a\u0627\u0646\u064a
   return s1.then(function () { return Promise.race([done, scWait(1500)]); }).then(function () { try { if (r) r.releaseLock(); } catch (z) {} return p ? p.close().catch(function () {}) : null; }).then(function () { scUi(); });
 }
+// \u0628\u0639\u062f \u0641\u062a\u062d \u0627\u0644\u0628\u0631\u0646\u0627\u0645\u062c \u0623\u0648 \u0631\u062c\u0648\u0639 \u0627\u0644\u0643\u0627\u0628\u0644: \u064a\u062a\u0648\u0635\u0644 \u0644\u0648\u062d\u062f\u0647 \u0628\u0622\u062e\u0631 \u0645\u064a\u0632\u0627\u0646 \u0627\u062a\u0648\u0635\u0644 (\u0645\u0646 \u063a\u064a\u0631 \u0646\u0627\u0641\u0630\u0629 \u0627\u062e\u062a\u064a\u0627\u0631)
+function scAuto() {
+  if (!('serial' in navigator) || SC.port || SC.busy || SC.sim || !lsGet('sc_autoc', false)) return;
+  var last = lsGet('sc_last', null) || {};
+  navigator.serial.getPorts().then(function (ps) {
+    var p = ps.filter(function (x) { var i = (x.getInfo && x.getInfo()) || {}; return i.usbVendorId === last.v && i.usbProductId === last.p; })[0] || (ps.length === 1 ? ps[0] : null);
+    if (!p || SC.port || SC.busy) return; SC.busy = true; SC.baud = Number(lsGet('sc_baud', 9600)) || 9600;
+    return scOpen(p).then(function () { SC.port = p; SC.connected = true; SC.sim = false; SC.buf = ''; SC.raw = []; scBc(); scUi(); scLoop(); toast('\u0627\u0644\u0645\u064a\u0632\u0627\u0646 \u0627\u062a\u0648\u0635\u0644 \u062a\u0644\u0642\u0627\u0626\u064a\u064b\u0627 \u2714'); }).catch(function () {}).then(function () { SC.busy = false; });
+  }).catch(function () {});
+}
 if ('serial' in navigator) {
+  navigator.serial.addEventListener('connect', function () { setTimeout(scAuto, 700); });
   navigator.serial.addEventListener('disconnect', function (e) { if (SC.port && e.target === SC.port) { scDisconnect(); toast('\u0643\u0627\u0628\u0644 \u0627\u0644\u0645\u064a\u0632\u0627\u0646 \u0627\u062a\u0634\u0627\u0644', true); } });
   window.addEventListener('pagehide', function () { var p = SC.port, r = SC.reader; SC.gen++; SC.port = null; SC.reader = null; SC.connected = false; try { if (r) r.cancel(); } catch (e) {} try { if (p) p.close(); } catch (e) {} });
 }
@@ -2277,17 +2306,21 @@ function showLogin(msg) {
 }
 function doLogin() {
   if ($('lurlw').style.display !== 'none') { SERVER = val('lurl').trim(); lsSet('erp_url', SERVER); if (!SERVER) return ($('lmsg').textContent = '\u0627\u0643\u062a\u0628 \u0631\u0627\u0628\u0637 \u0627\u0644\u0633\u064a\u0631\u0641\u0631'); }
-  busy(1); tmark('ضغط دخول'); rawCall('login', [null, val('lu').trim(), val('lp')]).then(function (r) { busy(-1); tmark('رد تسجيل الدخول'); TK = r.token; lsSet('erp_tk', TK); var mp = r.master ? (M = r.master, lsSet('erp_m', M), Promise.resolve(M)) : loadMaster(); return mp.then(function () { tmark('البيانات الأساسية وصلت'); ME = M.me; lsSet('erp_me', ME); buildApp(); }); }).catch(function (e) { busy(-1); $('lmsg').textContent = e.message; });
+  busy(1); tmark('ضغط دخول'); rawCall('login', [null, val('lu').trim(), val('lp')]).then(function (r) { busy(-1); tmark('رد تسجيل الدخول'); TK = r.token; lsSet('erp_tk', TK); var mp = r.master ? (M = r.master, mStore(M), Promise.resolve(M)) : loadMaster(); return mp.then(function () { tmark('البيانات الأساسية وصلت'); ME = M.me; lsSet('erp_me', ME); buildApp(); }); }).catch(function (e) { busy(-1); $('lmsg').textContent = e.message; });
 }
 function logout() { api('logout').catch(function () {}); TK = ''; lsSet('erp_tk', ''); showLogin(''); }
 function boot() {
   loadTheme();
   window.addEventListener('online', function () { setNet(); syncQ(); }); window.addEventListener('offline', setNet); setInterval(function () { syncQ(); }, 30000);
-  try { if ('serviceWorker' in navigator && /^https?:/.test(location.protocol) && location.hostname.indexOf('googleusercontent') < 0) navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {}
+  try { if ('serviceWorker' in navigator && /^https?:/.test(location.protocol) && location.hostname.indexOf('googleusercontent') < 0) navigator.serviceWorker.register(window.ELG_WEB && window.ELG_NS ? '/' + window.ELG_NS + '/sw.js' : 'sw.js', window.ELG_WEB && window.ELG_NS ? { scope: '/' + window.ELG_NS + '/' } : undefined).catch(function () {}); } catch (e) {}
   if (!TK) return showLogin('');
-  var cM = lsGet('erp_m', null), cMe = lsGet('erp_me', null);
-  if (cM && cMe && navigator.onLine !== false && !window.__noInstant) { M = cM; ME = cMe; buildApp(); loadMaster(true).then(function (m) { ME = m.me; lsSet('erp_me', ME); }).catch(function () {}); return; }
-  loadMaster().then(function () { ME = M.me; lsSet('erp_me', ME); buildApp(); }).catch(function (e) { if (e.net && lsGet('erp_m', null) && lsGet('erp_me', null)) { M = lsGet('erp_m', null); ME = lsGet('erp_me', null); buildApp(); toast('\u0634\u063a\u0651\u0627\u0644 \u0623\u0648\u0641\u0644\u0627\u064a\u0646 \u2014 \u0627\u0644\u0639\u0645\u0644\u064a\u0627\u062a \u0627\u0644\u0645\u0633\u0645\u0648\u062d\u0629: \u0645\u0628\u064a\u0639\u0627\u062a / \u0645\u0634\u062a\u0631\u064a\u0627\u062a / \u0633\u0646\u062f\u0627\u062a'); } else if (!e.auth) showLogin(e.message); });
+  var cMe = lsGet('erp_me', null);
+  var start = function (cM) {
+    if (cM && cMe && navigator.onLine !== false && !window.__noInstant) { M = cM; ME = cMe; buildApp(); loadMaster(true).then(function (m) { ME = m.me; lsSet('erp_me', ME); }).catch(function () {}); return; }
+    loadMaster().then(function () { ME = M.me; lsSet('erp_me', ME); buildApp(); }).catch(function (e) { if (e.net && cM && cMe) { M = cM; ME = cMe; buildApp(); toast('\u0634\u063a\u0651\u0627\u0644 \u0623\u0648\u0641\u0644\u0627\u064a\u0646 \u2014 \u0627\u0644\u0639\u0645\u0644\u064a\u0627\u062a \u0627\u0644\u0645\u0633\u0645\u0648\u062d\u0629: \u0645\u0628\u064a\u0639\u0627\u062a / \u0645\u0634\u062a\u0631\u064a\u0627\u062a / \u0633\u0646\u062f\u0627\u062a'); } else if (!e.auth) showLogin(e.message); });
+  };
+  var lm = lsGet('erp_m', null); if (lm) return start(lm);
+  leIdbGet(mKey()).then(function (m) { start(m || null); }, function () { start(null); });
 }
 
 
@@ -2297,16 +2330,16 @@ function boot() {
    إيقافها على جهاز: localStorage.erp_direct='off' — ومقارنة محلي/سيرفر: localStorage.erp_le_verify='1' */
 var TM = { t0: (window.performance ? performance.now() : 0), m: [], sh: [] };
 function tmark(n) { try { TM.m.push([n, Math.round(performance.now() - TM.t0)]); } catch (e) {} }
-var LE = { ready: false, loading: false, cfg: null, code: null, data: {}, vers: {}, maxAt: '', win: null, frame: null, timer: null, stats: { local: 0, fallback: 0 } };
+var LE = { ready: false, loading: false, cfg: null, code: null, data: {}, meta: {}, vers: {}, maxAt: '', win: null, frame: null, timer: null, stats: { local: 0, fallback: 0 } };
 var LE_READ = { whoami: 1, getMaster: 1, mList: 1, repsReport: 1, getSettings: 1, getInvoice: 1, listInvoices: 1, listVouchers: 1, listJournal: 1, getJournal: 1, stockBalance: 1, stockCard: 1, stockCountPrepare: 1, drawerPrepare: 1, listDrawers: 1, attList: 1, attendanceDay: 1, advanceList: 1, payrollPrepare: 1, ticketList: 1, customer360: 1, campList: 1, campReport: 1, audience: 1, bcOptions: 1, bcSource: 1, bcAudience: 1, bcList: 1, trialBalance: 1, ledger: 1, incomeStatement: 1, balanceSheet: 1, ratios: 1, partyStatement: 1, partiesReport: 1, salesAnalysis: 1, purchaseAnalysis: 1, treasuryBalances: 1, dashboard: 1 };
 function leFlag(k) { try { var v = localStorage.getItem(k); return v === null ? '' : String(v).replace(/^"|"$/g, ''); } catch (e) { return ''; } }
 function leHdr() { return { apikey: LE.cfg.key, Authorization: 'Bearer ' + LE.cfg.token }; }
 function leGet(path, xh, cnt) { var h = leHdr(); if (xh) Object.keys(xh).forEach(function (k) { h[k] = xh[k]; }); return fetch(LE.cfg.url + '/rest/v1/' + path, { headers: h }).then(function (r) { if (!r.ok) throw new Error('SB ' + r.status); if (cnt) { var m = /\/(\d+)$/.exec(r.headers.get('content-range') || ''); return m ? Number(m[1]) : 0; } return r.json(); }); }
 function leSheet(name) {
-  var t1 = performance.now(); return leSheet0(name).then(function (d) { TM.sh.push([name, d ? d.length - 1 : 0, Math.round(performance.now() - t1)]); return d; });
+  var t1 = performance.now(); return leSheet0(name).then(function (o) { if (TM.sh.length < 300) TM.sh.push([name, o ? o.d.length - 1 : 0, Math.round(performance.now() - t1)]); return o; });
 }
 function leSheet0(name) {
-  var c = LE.cfg.company, base = 'elg_rows?select=row_key,row_no,data&company_id=eq.' + c + '&sheet=eq.' + encodeURIComponent(name) + '&order=row_no&limit=1000';
+  var c = LE.cfg.company, base = 'elg_rows?select=row_key,row_no,data,updated_at&company_id=eq.' + c + '&sheet=eq.' + encodeURIComponent(name) + '&order=row_no&limit=1000';
   function page(off) { return leGet(base + '&offset=' + off); }
   // أول صفحة بنعرف منها لو فيه كمان، وباقي الصفحات بتتحمّل بالتوازي
   return page(0).then(function (first) {
@@ -2315,25 +2348,54 @@ function leSheet0(name) {
       var tot = n || 0, ps = []; if (tot <= 1000) { var all0 = first, t0 = function (off) { return page(off).then(function (a) { all0 = all0.concat(a); return a.length === 1000 ? t0(off + 1000) : all0; }); }; return t0(1000); } for (var o = 1000; o < tot; o += 1000) ps.push(page(o));
       return Promise.all(ps).then(function (rest) { var all = first; rest.forEach(function (r) { all = all.concat(r); }); if (rest.length && rest[rest.length - 1].length === 1000) { var tail = function (off) { return page(off).then(function (a) { all = all.concat(a); return a.length === 1000 ? tail(off + 1000) : all; }); }; return tail(1000 * (rest.length + 1)); } return all; });
     });
-  }).then(function (rows) {
-    var head = null, body = []; rows.forEach(function (r) { if (r.row_key === '__head__') head = r.data && r.data.h; else body.push(r); });
-    if (!head) return null;
-    return [head.slice()].concat(body.map(function (r) { var d = r.data || {}; return head.map(function (h) { var v = d[String(h).trim()]; return v === undefined ? '' : v; }); }));
-  });
+  }).then(leRowsToSheet);
 }
 var LE_DB = null;
 function leDb() { if (LE_DB) return LE_DB; LE_DB = new Promise(function (res) { try { var r = indexedDB.open('elg_le', 1); r.onupgradeneeded = function () { r.result.createObjectStore('kv'); }; r.onsuccess = function () { res(r.result); }; r.onerror = function () { res(null); }; } catch (e) { res(null); } }); return LE_DB; }
 function leIdbGet(k) { return leDb().then(function (db) { return new Promise(function (res) { if (!db) return res(null); try { var q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = function () { res(q.result || null); }; q.onerror = function () { res(null); }; } catch (e) { res(null); } }); }); }
 function leIdbSet(k, v) { return leDb().then(function (db) { return new Promise(function (res) { if (!db) return res(); try { var t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = function () { res(); }; t.onerror = function () { res(); }; } catch (e) { res(); } }); }); }
 function leIdx(sh, ver) { LE.idx = LE.idx || {}; LE.idx[sh] = ver; leIdbSet(LE.cfg.company + ':__idx', LE.idx); }
+function leRowArr(head, d) { d = d || {}; return head.map(function (h) { var v = d[String(h).trim()]; return v === undefined ? '' : v; }); }
+function leRowsToSheet(rows) {
+  var head = null, body = [], at = ''; rows.forEach(function (r) { if (r.updated_at && r.updated_at > at) at = r.updated_at; if (r.row_key === '__head__') head = r.data && r.data.h; else body.push(r); });
+  if (!head) return null;
+  return { d: [head.slice()].concat(body.map(function (r) { return leRowArr(head, r.data); })), k: body.map(function (r) { return r.row_key; }), n: body.map(function (r) { return r.row_no; }), at: at };
+}
+function leKeep(sh, ver, o) { LE.data[sh] = o.d; LE.meta[sh] = { k: o.k, n: o.n, at: o.at }; LE.vers[sh] = ver; leIdbSet(LE.cfg.company + ':' + sh, { ver: ver, d: o.d, k: o.k, n: o.n, at: o.at }); leIdx(sh, ver); }
+function leFull(x) { return leSheet(x.sheet).then(function (o) { if (o) leKeep(x.sheet, x.ver, o); else LE.vers[x.sheet] = x.ver; }); }
+// \u0628\u0639\u062f \u0623\u064a \u062d\u0641\u0638: \u0628\u0646\u0646\u0632\u0651\u0644 \u0627\u0644\u0635\u0641\u0648\u0641 \u0627\u0644\u0644\u064a \u0627\u062a\u063a\u064a\u0631\u062a \u0628\u0633 (\u0645\u0634 \u0627\u0644\u0648\u0631\u0642\u0629 \u0643\u0644\u0647\u0627 \u0628\u0627\u0644\u0635\u0648\u0631)\u060c \u0648\u0644\u0648 \u0627\u0644\u0639\u062f\u062f \u0645\u0634 \u0645\u0638\u0628\u0648\u0637 \u0628\u0646\u0631\u062c\u0639 \u0644\u0644\u062a\u062d\u0645\u064a\u0644 \u0627\u0644\u0643\u0627\u0645\u0644
+function leDelta(x) {
+  var sh = x.sheet, m = LE.meta[sh], d = LE.data[sh];
+  if (!m || !m.at || !d || !m.k || m.k.length !== d.length - 1) return leFull(x);
+  var c = LE.cfg.company, en = encodeURIComponent, t1 = performance.now(), since = new Date(new Date(m.at).getTime() - 120000).toISOString();
+  var q = 'elg_rows?select=row_key,row_no,data,updated_at&company_id=eq.' + c + '&sheet=eq.' + en(sh) + '&updated_at=gte.' + en(since) + '&order=row_no&limit=1000';
+  var cq = 'elg_rows?select=row_key&company_id=eq.' + c + '&sheet=eq.' + en(sh) + '&limit=1&offset=0';
+  return Promise.all([leGet(q), leGet(cq, { Prefer: 'count=exact', Range: '0-0' }, true).catch(function () { return 0; })]).then(function (r) {
+    var rows = r[0], cnt = r[1], head = d[0], body = d.slice(1), keys = m.k.slice(), nos = m.n.slice(), at = m.at, idx = {}, bad = false;
+    if (rows.length >= 1000 || !cnt) return leFull(x);
+    keys.forEach(function (k, i) { idx[k] = i; });
+    rows.forEach(function (row) {
+      if (row.updated_at && row.updated_at > at) at = row.updated_at;
+      if (row.row_key === '__head__') { if (JSON.stringify((row.data && row.data.h) || []) !== JSON.stringify(head)) bad = true; return; }
+      var arr = leRowArr(head, row.data), i = idx[row.row_key];
+      if (i === undefined) { idx[row.row_key] = body.length; body.push(arr); keys.push(row.row_key); nos.push(row.row_no); } else { body[i] = arr; nos[i] = row.row_no; }
+    });
+    if (bad || cnt !== body.length + 1) return leFull(x);
+    var ord = nos.map(function (n, i) { return i; }); ord.sort(function (a, b) { return (nos[a] - nos[b]) || (a - b); });
+    if (TM.sh.length < 300) TM.sh.push([sh + ' (\u062a\u062d\u062f\u064a\u062b)', rows.length, Math.round(performance.now() - t1)]);
+    leKeep(sh, x.ver, { d: [head].concat(ord.map(function (i) { return body[i]; })), k: ord.map(function (i) { return keys[i]; }), n: ord.map(function (i) { return nos[i]; }), at: at });
+  });
+}
+function leRefresh(x) { var m = LE.meta[x.sheet]; return (m && m.at ? leDelta(x) : leFull(x)).catch(function () { return leFull(x); }); }
 function leLoadSheet(x) {
   var key = LE.cfg.company + ':' + x.sheet;
   return leIdbGet(key).then(function (c) {
-    if (c && c.ver === x.ver && c.d) { LE.data[x.sheet] = c.d; LE.vers[x.sheet] = x.ver; leIdx(x.sheet, x.ver); return; }
-    return leSheet(x.sheet).then(function (d) { if (d) { LE.data[x.sheet] = d; leIdbSet(key, { ver: x.ver, d: d }); leIdx(x.sheet, x.ver); } LE.vers[x.sheet] = x.ver; });
+    if (c && c.ver === x.ver && c.d) { LE.data[x.sheet] = c.d; LE.vers[x.sheet] = x.ver; if (c.k) LE.meta[x.sheet] = { k: c.k, n: c.n, at: c.at }; leIdx(x.sheet, x.ver); return; }
+    if (c && c.d && c.k && !LE.data[x.sheet]) { LE.data[x.sheet] = c.d; LE.meta[x.sheet] = { k: c.k, n: c.n, at: c.at }; }
+    return leRefresh(x);
   });
 }
-function leInstall() { if (LE.win) { LE.win.__leSetData(JSON.stringify(LE.data)); LE.win.__leClearCache(); } }
+function leInstall(names) { if (!LE.win) return; if (names && names.length && LE.win.__leSetSheets) { var o = {}; names.forEach(function (n) { if (LE.data[n]) o[n] = LE.data[n]; }); LE.win.__leSetSheets(o); } else LE.win.__leSetData(LE.data); LE.win.__leClearCache(); }
 function leBuild() {
   var f = document.createElement('iframe'); f.style.display = 'none'; f.setAttribute('aria-hidden', 'true'); document.body.appendChild(f);
   var w = f.contentWindow, stubs = LE.stubs || [], err = null;
@@ -2354,18 +2416,20 @@ function leBuild() {
   if (err) { f.remove(); throw err; }
   LE.stubs = stubs; if (stubs.length) tmark('\u062f\u0648\u0627\u0644 \u0645\u0634 \u0641\u064a \u0646\u0633\u062e\u0629 \u0627\u0644\u0645\u062a\u0635\u0641\u062d: ' + stubs.join('\u060c '));
   w.__LE_USER = JSON.parse(JSON.stringify(LE.cfg.user));
-  w.__leSetData(JSON.stringify(LE.data));
+  w.__leSetData(LE.data); // من غير JSON: أسرع بكتير مع صور الأصناف
   if (LE.frame) LE.frame.remove();
   LE.frame = f; LE.win = w;
 }
 function lePoll(force) {
   if (!LE.ready || !navigator.onLine || (document.hidden && !force)) return Promise.resolve();
-  return leGet('elg_sheet_ver?select=sheet,ver,updated_at&company_id=eq.' + LE.cfg.company + (LE.maxAt ? '&updated_at=gt.' + encodeURIComponent(LE.maxAt) : '')).then(function (v) {
+  if (LE.pollP) return force ? LE.pollP.then(function () { return lePoll(true); }) : LE.pollP;
+  var p = LE.pollP = leGet('elg_sheet_ver?select=sheet,ver,updated_at&company_id=eq.' + LE.cfg.company + (LE.maxAt ? '&updated_at=gt.' + encodeURIComponent(LE.maxAt) : '')).then(function (v) {
     var changed = v.filter(function (x) { return LE.vers[x.sheet] !== x.ver; });
     v.forEach(function (x) { if (!LE.maxAt || x.updated_at > LE.maxAt) LE.maxAt = x.updated_at; });
     if (!changed.length) return;
-    return Promise.all(changed.map(function (x) { return leSheet(x.sheet).then(function (d) { if (d) { LE.data[x.sheet] = d; leIdbSet(LE.cfg.company + ':' + x.sheet, { ver: x.ver, d: d }); leIdx(x.sheet, x.ver); } LE.vers[x.sheet] = x.ver; }); })).then(function () { leInstall(); if (typeof CUR !== 'undefined' && CUR === 'dash' && typeof pgDash === 'function') { try { pgDash(); } catch (e) {} } });
-  }).catch(function () { LE.stale = true; });
+    return Promise.all(changed.map(leRefresh)).then(function () { leInstall(changed.map(function (x) { return x.sheet; })); if (typeof CUR !== 'undefined' && CUR === 'dash' && typeof pgDash === 'function') { try { pgDash(); } catch (e) {} } });
+  }).catch(function () { LE.stale = true; }).then(function () { if (LE.pollP === p) LE.pollP = null; });
+  return p;
 }
 function leReady(cfg) {
   LE.ready = true; LE.loading = false;
@@ -2378,15 +2442,15 @@ function leSync() {
   return leGet('elg_sheet_ver?select=sheet,ver,updated_at&company_id=eq.' + LE.cfg.company).then(function (v) {
     v.forEach(function (x) { if (!LE.maxAt || x.updated_at > LE.maxAt) LE.maxAt = x.updated_at; });
     var ch = v.filter(function (x) { return LE.vers[x.sheet] !== x.ver; }); if (!ch.length) return;
-    return Promise.all(ch.map(leLoadSheet)).then(function () { leInstall(); if (typeof CUR !== 'undefined' && CUR === 'dash' && typeof pgDash === 'function') { try { pgDash(); } catch (e) {} } });
-  }).catch(function () { LE.stale = true; });
+    return Promise.all(ch.map(leLoadSheet)).then(function () { leInstall(ch.map(function (x) { return x.sheet; })); if (typeof CUR !== 'undefined' && CUR === 'dash' && typeof pgDash === 'function') { try { pgDash(); } catch (e) {} } });
+  }).catch(function () { if (navigator.onLine !== false) LE.stale = true; });
 }
 function leStart() {
   if (LE.loading || LE.ready || !TK || !window.fetch || leFlag('erp_direct') === 'off') return;
   LE.loading = true; tmark('بدء تجهيز القراءة السريعة'); LE.readyP = new Promise(function (res) { LE.done = res; });
   var cc = null; try { cc = JSON.parse(localStorage.getItem('erp_lecfg') || 'null'); } catch (e) {}
-  var fast = !!(cc && cc.tk === TK && cc.cfg && cc.cfg.enabled && cc.cfg.exp - Date.now() > 20 * 60000);
-  var cfgP = fast ? Promise.resolve(cc.cfg) : rawCall('sbAccess', [TK]).then(function (cfg) { if (cfg && cfg.enabled) { try { localStorage.setItem('erp_lecfg', JSON.stringify({ tk: TK, cfg: cfg })); } catch (e) {} } return cfg; });
+  var off = navigator.onLine === false, fast = !!(cc && cc.tk === TK && cc.cfg && cc.cfg.enabled && (off || cc.cfg.exp - Date.now() > 20 * 60000));
+  var cfgP = fast ? Promise.resolve(cc.cfg) : rawCall('sbAccess', [TK]).then(function (cfg) { if (cfg && cfg.enabled) { try { localStorage.setItem('erp_lecfg', JSON.stringify({ tk: TK, cfg: cfg })); } catch (e) {} } return cfg; }, function (e) { if (e && e.net && cc && cc.tk === TK && cc.cfg && cc.cfg.enabled) { off = true; fast = true; return cc.cfg; } throw e; });
   cfgP.then(function (cfg) {
     if (!cfg || !cfg.enabled) { LE.loading = false; if (LE.done) LE.done(); return; }
     LE.cfg = cfg; tmark(fast ? 'إعداد Supabase من الكاش' : 'إعداد Supabase (sbAccess) وصل');
@@ -2398,10 +2462,10 @@ function leStart() {
       var code = r[0], idx = r[1]; tmark(useCached ? 'كود السيرفر من الكاش' : 'كود السيرفر (srvJs) نزل'); tmark(idx ? 'كاش البيانات موجود' : 'مفيش كاش بيانات — تحميل كامل');
       if (idx && Object.keys(idx).length) {
         LE.idx = idx; var names = Object.keys(idx);
-        return Promise.all(names.map(function (n) { return leIdbGet(cfg.company + ':' + n).then(function (c) { if (c && c.d) { LE.data[n] = c.d; LE.vers[n] = c.ver; } }); })).then(function () {
+        return Promise.all(names.map(function (n) { return leIdbGet(cfg.company + ':' + n).then(function (c) { if (c && c.d) { LE.data[n] = c.d; LE.vers[n] = c.ver; if (c.k) LE.meta[n] = { k: c.k, n: c.n, at: c.at }; } }); })).then(function () {
           if (Object.keys(LE.data).length < names.length) { LE.data = {}; LE.vers = {}; LE.idx = {}; throw new Error('cache incomplete'); }
-          tmark('البيانات من الكاش'); LE.code = code; leBuild(); tmark('المحرك اتبنى'); leReady(cfg); leSync();
-          if (fast) rawCall('sbAccess', [TK]).then(function (c2) { if (c2 && c2.enabled) { LE.cfg.token = c2.token; LE.cfg.exp = c2.exp; try { localStorage.setItem('erp_lecfg', JSON.stringify({ tk: TK, cfg: c2 })); } catch (e) {} if (cached && c2.srvVer !== cached.ver) { rawCall('srvJs', [TK]).then(function (sj) { try { localStorage.setItem('erp_srvjs', JSON.stringify(sj)); } catch (e) {} LE.code = sj.code; leBuild(); }).catch(function () {}); } } }).catch(function () {});
+          tmark('البيانات من الكاش'); LE.code = code; leBuild(); tmark('\u0627\u0644\u0645\u062d\u0631\u0643 \u0627\u062a\u0628\u0646\u0649'); leReady(cfg); leSync();
+          if (fast && !off) rawCall('sbAccess', [TK]).then(function (c2) { if (c2 && c2.enabled) { LE.cfg.token = c2.token; LE.cfg.exp = c2.exp; try { localStorage.setItem('erp_lecfg', JSON.stringify({ tk: TK, cfg: c2 })); } catch (e) {} if (cached && c2.srvVer !== cached.ver) { rawCall('srvJs', [TK]).then(function (sj) { try { localStorage.setItem('erp_srvjs', JSON.stringify(sj)); } catch (e) {} LE.code = sj.code; leBuild(); }).catch(function () {}); } } }).catch(function () {});
         });
       }
       return leGet('elg_sheet_ver?select=sheet,ver,updated_at&company_id=eq.' + cfg.company).then(function (v) {
@@ -2421,7 +2485,7 @@ function tmShow() {
     (TM.sh.length ? '<h4>تحميل الأوراق من Supabase</h4><div class="tw"><table><tr><th>الورقة</th><th>الصفوف</th><th>الوقت (ث)</th></tr>' + TM.sh.map(function (x) { return '<tr><td>' + esc(x[0]) + '</td><td class="num">' + x[1] + '</td><td class="num">' + (x[2] / 1000).toFixed(1) + '</td></tr>'; }).join('') + '</table></div>' : '');
   modal('توقيت التشغيل', h, true);
 }
-function leStop() { leBadge(false); LE.ready = false; LE.loading = false; if (LE.timer) clearInterval(LE.timer); LE.timer = null; if (LE.frame) LE.frame.remove(); LE.frame = null; LE.win = null; LE.data = {}; LE.vers = {}; LE.maxAt = ''; LE.cfg = null; }
+function leStop() { leBadge(false); LE.ready = false; LE.loading = false; if (LE.timer) clearInterval(LE.timer); LE.timer = null; if (LE.frame) LE.frame.remove(); LE.frame = null; LE.win = null; LE.data = {}; LE.meta = {}; LE.vers = {}; LE.maxAt = ''; LE.cfg = null; }
 /* تنفيذ محلي: بيرجع undefined لو لازم يروح للسيرفر (خطأ / كتابة / صور وأسرار مش منقولة) */
 function leLocal(fn, args) {
   if (LE.stale) { LE.stale = false; return undefined; }
@@ -2451,10 +2515,10 @@ api = function (fn) {
     });
   }
   var p = _api.apply(null, [fn].concat(args));
-  if (LE.ready && !LE_READ[fn] && fn !== 'logout' && fn !== 'ping') return p.then(function (res) { return lePoll(true).then(function () { return res; }); });
+  if (LE.ready && !LE_READ[fn] && fn !== 'logout' && fn !== 'ping') return p.then(function (res) { return Promise.race([lePoll(true), new Promise(function (r) { setTimeout(r, 6000); })]).then(function () { return res; }); });
   return p;
 };
-var _buildApp = buildApp; buildApp = function () { try { leStart(); } catch (e) {} return _buildApp.apply(this, arguments); };
+var _buildApp = buildApp; buildApp = function () { try { leStart(); } catch (e) {} var r = _buildApp.apply(this, arguments); setTimeout(function () { try { scAuto(); } catch (e) {} }, 800); return r; };
 var _showLogin = showLogin; showLogin = function () { leStop(); return _showLogin.apply(this, arguments); };
 document.addEventListener('visibilitychange', function () { if (!document.hidden && LE.ready) lePoll(); });
 
@@ -2510,6 +2574,10 @@ boot();
     var d=typeof json==="string"?JSON.parse(json):json,n={};
     Object.keys(d).forEach(function(name){var dcs=(W.__LE_DC&&W.__LE_DC[name])||[];n[name]=new Sheet(name,d[name].map(function(r,i){return i===0?r.slice():r.map(function(v,j){return conv(v,dcs.indexOf(j+1)>-1);});}));});
     SHEETS=n;
+  };
+  W.__leSetSheets=function(json){
+    var d=typeof json==="string"?JSON.parse(json):json;
+    Object.keys(d).forEach(function(name){var dcs=(W.__LE_DC&&W.__LE_DC[name])||[];SHEETS[name]=new Sheet(name,d[name].map(function(r,i){return i===0?r.slice():r.map(function(v,j){return conv(v,dcs.indexOf(j+1)>-1);});}));});
   };
   var SS={getId:function(){return "local";},getName:function(){return "local";},getSheetByName:function(n){return SHEETS[n]||null;},getSheets:function(){return Object.keys(SHEETS).map(function(k){return SHEETS[k];});},
     insertSheet:function(){throw LEW();},deleteSheet:function(){throw LEW();},getSpreadsheetTimeZone:function(){return W.__LE_TZ;},getUrl:function(){return "";},toast:function(){}};
