@@ -4,5 +4,5 @@
   {"repo": "eltarawy-online-erp", "build": "python3 tools/build_web.py out/index.html", "out": "out/index.html", "robots": false, "to": ["tarawy/beta/index.html"]},
   {"repo": "delta-erp", "build": "python3 tools/build_web.py out/index.html", "out": "out/index.html", "robots": false, "to": ["delta/beta/index.html"]},
   {"repo": "elhoda-erp", "build": "python3 tools/build_web.py out/index.html", "out": "out/index.html", "robots": false, "to": ["elhoda/beta/index.html"]},
-  {"repo": "retail-erp", "build": "python3 tools/build_web.py out/index.html", "out": "out/index.html", "robots": false, "to": ["retail/beta/index.html"]}
+  {"repo": "retail-erp", "build": "python3 tools/build_web.py out/index.html", "out": "out/index.html", "robots": false, "to": ["retail/index.html"]}
 ]
