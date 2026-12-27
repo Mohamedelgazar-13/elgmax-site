@@ -1439,7 +1439,7 @@ function biOfDraw() {
 }
 function biOfSave() {
   var rows = BIO.filter(function (x) { return x.ok && x.d >= 5; }).map(function (x) { return { item: x.item, price: Math.round(x.price * (1 - x.d / 100) * 100) / 100 }; }); if (!rows.length) return toast('اختار أصناف', true);
-  api('biOfferSave', { title: val('of_t'), from: val('of_f'), to: val('of_to'), rows: rows }).then(function (r) { toast('اتسجل ' + r.added + ' صنف في العرض' + (r.missing.length ? ' — اتخطى ' + r.missing.length + ' (مش في المتجر)' : '')); }).catch(err);
+  api('biOfferSave', { title: val('of_t'), from: val('of_f'), to: val('of_to'), rows: rows }).then(function (r) { toast('اتسجل ' + r.added + ' صنف في العرض' + (r.st === 'نعم' ? ' ومعتمد' : ' — مستني الاعتماد') + (r.missing.length ? ' — اتخطى ' + r.missing.length + ' (مش في المتجر)' : '')); }).catch(err);
 }
 function biAreas(r) {
   var tot = r.delivery.val + r.branch.val, pc = function (v) { return tot ? fm(v / tot * 100) + '%' : '0%'; };
@@ -2684,7 +2684,7 @@ function txCfgSave() {
 }
 
 /* ===== مقارنة الأصناف واقتراح العروض: المخزون + سرعة البيع + الهامش + أسعار المنافسين ===== */
-var TXS = { days: 30, mm: 10, tg: 7, f: '', rows: [], st: '' };
+var TXS = { days: 30, mm: 10, tg: 7, wp: 10, f: '', rows: [], st: '' };
 // ===== العروض ودورة الاعتماد + مجلة العروض =====
 var OFS = { d: null, f: '', ed: null };
 var OST = { 'نعم': ['معتمد', 'ok'], 'لا': ['موقوف', 'off'], 'مسودة': ['مسودة', 'dr'], 'بانتظار الاعتماد': ['بانتظار الاعتماد', 'pn'], 'مرفوض': ['مرفوض', 'rj'] };
@@ -2775,13 +2775,13 @@ function txMagSv() {
   api('txMagSave', { title: val('mg_t'), sub: val('mg_s'), per: val('mg_p'), prices: val('mg_pr'), note: val('mg_n'), cats: cats }).then(function (m) { OFS.d.mag = m; toast('اتحفظ'); txMagPv(); }).catch(err);
 }
 function txSug() {
-  $('cp_box').innerHTML = '<div class="card noprint"><div class="grid3"><label>فترة المبيعات (يوم)<input type="number" id="ts_d" min="7" value="' + TXS.days + '"></label><label>أدنى هامش ربح %<input type="number" id="ts_m" min="0" value="' + TXS.mm + '"></label><label>المخزون المستهدف (يوم)<input type="number" id="ts_t" min="1" value="' + TXS.tg + '"></label>' +
-    '<label>القسم<select id="ts_g">' + opts(pairs(M.groups), TXS.g || '', 'كل الأقسام') + '</select></label><label>الاقتراح<select id="ts_s" onchange="TXS.st=this.value;txSugDraw()"><option value="">الكل</option>' + ['تصريف عاجل', 'بسعر المنافس', 'سلة جذب', 'خصم زيادة مخزون', 'فرصة رفع سعر', 'صنف جذب للمجلة', 'عادي'].map(function (x) { return '<option' + (TXS.st === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label></div>' +
-    '<div class="row"><button class="btn" onclick="txSugLoad()">تحليل</button></div><p class="muted">بيقارن كل صنف بسرعة بيعه ومخزونه وصلاحيته وهامشه وبأقل سعر عند المنافسين، وبيقترح العرض المناسب. الأرقام قابلة للتعديل قبل إنشاء العرض.</p></div><div id="ts_r"></div>';
+  $('cp_box').innerHTML = '<div class="card noprint"><div class="grid3"><label>فترة المبيعات (يوم)<input type="number" id="ts_d" min="7" value="' + TXS.days + '"></label><label>أدنى هامش ربح %<input type="number" id="ts_m" min="0" value="' + TXS.mm + '"></label><label>المخزون المستهدف (يوم)<input type="number" id="ts_t" min="1" value="' + TXS.tg + '"></label><label>نسبة الهالك اللي تستاهل تصريف %<input type="number" id="ts_w" min="1" value="' + (TXS.wp || 10) + '"></label>' +
+    '<label>القسم<select id="ts_g">' + opts(pairs(M.groups), TXS.g || '', 'كل الأقسام') + '</select></label><label>الاقتراح<select id="ts_s" onchange="TXS.st=this.value;txSugDraw()"><option value="">الكل</option>' + ['تصريف عاجل', 'تصريف قبل التلف', 'بسعر المنافس', 'سلة جذب', 'خصم زيادة مخزون', 'ناقص: اطلب', 'فرصة رفع سعر', 'صنف جذب للمجلة', 'عادي'].map(function (x) { return '<option' + (TXS.st === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label></div>' +
+    '<div class="row"><button class="btn" onclick="txSugLoad()">تحليل</button></div><p class="muted">بيقارن كل صنف بسرعة بيعه ورصيده الحالي وصلاحيته والهالك منه وهامشه وبأقل سعر عند المنافسين، وبيقترح العرض المناسب: الرواكد والزيادة للتصريف، والأصناف اللي هالكها عالي قبل ما تتلف، والنواقص للطلب من غير عرض. الأرقام قابلة للتعديل قبل إنشاء العرض.</p></div><div id="ts_r"></div>';
   txSugLoad();
 }
 function txSugLoad() {
-  TXS.days = Number(val('ts_d')) || 30; TXS.mm = Number(val('ts_m')) || 0; TXS.tg = Number(val('ts_t')) || 7; TXS.g = val('ts_g');
+  TXS.days = Number(val('ts_d')) || 30; TXS.mm = Number(val('ts_m')) || 0; TXS.tg = Number(val('ts_t')) || 7; TXS.g = val('ts_g'); TXS.wp = Number(val('ts_w')) || 10;
   var to = td(), fr = new Date(Date.now() - (TXS.days - 1) * 86400000), from = fr.getFullYear() + '-' + ('0' + (fr.getMonth() + 1)).slice(-2) + '-' + ('0' + fr.getDate()).slice(-2);
   $('ts_r').innerHTML = '<p class="muted">جاري التحليل…</p>';
   Promise.all([api('biReport', { t: 'stock', from: from, to: to, days: TXS.days, by: 'item' }), api('compCompare', { minMargin: TXS.mm }).catch(function () { return { rows: [] }; })]).then(function (res) {
@@ -2795,15 +2795,17 @@ function txSugLoad() {
       var fast = rk.of > 2 && rk.rank <= Math.max(1, Math.ceil(rk.of * 0.2)) && x.sold > 0, floorP = cost > 0 ? cost * (1 + TXS.mm / 100) : 0;
       var capD = function (allowCost) { if (!(cost > 0)) return 40; var lim = allowCost ? cost : floorP; return Math.max(0, Math.floor((1 - lim / x.price) * 100)); };
       var s = { sug: 'عادي', d: 0, np: x.price, why: '' };
-      if (x.qty > 0 && (x.dead || (x.shelf > 0 && x.cover != null && x.cover > x.shelf))) { var b = x.dead ? 30 : 20; s = { sug: 'تصريف عاجل', d: Math.min(b, capD(true), 40), why: x.dead ? 'راكد' + (x.last ? ' من ' + x.last : '') : 'المخزون يكفي ' + fm(x.cover, 0) + ' يوم والصلاحية ' + x.shelf }; }
+      if (x.short || (x.qty <= 0 && x.sold > 0)) s = { sug: 'ناقص: اطلب', why: x.short ? 'الرصيد ' + fm(x.qty, 2) + ' أقل من الحد الأدنى ' + fm(x.min, 2) + ' — اطلب ' + fm(x.rq > 0 ? Math.max(x.rq, x.need) : x.need, 2) + (x.vendor ? ' من ' + (M.vendors && (M.vendors.filter(function (v) { return String(v['كود']) === String(x.vendor); })[0] || {})['الاسم'] || x.vendor) : '') : 'الرصيد خلص وهو بيتباع — اطلبه ومتعملش عليه عرض' };
+      else if (x.qty > 0 && (x.dead || (x.shelf > 0 && x.cover != null && x.cover > x.shelf))) { var b = x.dead ? 30 : 20; s = { sug: 'تصريف عاجل', d: Math.min(b, capD(true), 40), why: x.dead ? 'راكد' + (x.last ? ' من ' + x.last : '') : 'المخزون يكفي ' + fm(x.cover, 0) + ' يوم والصلاحية ' + x.shelf }; }
+      else if (x.qty > 0 && x.wastePct >= TXS.wp) s = { sug: 'تصريف قبل التلف', d: Math.min(15, capD(true)), why: 'الهالك ' + fm(x.wastePct, 1) + '% من الكمية (' + fm(x.waste, 2) + ')' };
       else if (c && c.status === 'أغلى' && c.min > 0) { if (!floorP || c.min * 0.99 >= floorP) s = { sug: 'بسعر المنافس', np: Math.round(c.min * 0.99 * 100) / 100, why: 'أغلى من ' + c.cheapest + ' بـ ' + fm(c.diff, 1) + '%' }; else s = { sug: 'سلة جذب', why: 'المنافس أرخص والتكلفة ما تسمحش — حطه في سلة مع أصناف هامشها عالي' }; }
       else if (x.qty > 0 && x.cover != null && x.cover > TXS.tg * 2) s = { sug: 'خصم زيادة مخزون', d: Math.min(Math.round(5 + (x.cover / TXS.tg - 2) * 5), 20, capD(false)), why: 'يكفي ' + fm(x.cover, 0) + ' يوم' };
       else if (c && c.status === 'أرخص' && c.diff < -8 && fast) s = { sug: 'فرصة رفع سعر', np: c.suggest, why: 'أرخص من السوق بـ ' + fm(-c.diff, 1) + '% وبيتباع كويس' };
       else if (fast && mg != null && mg >= TXS.mm + 10) s = { sug: 'صنف جذب للمجلة', d: Math.min(5, capD(false)), why: 'من الأسرع بيعًا في قسمه وهامشه ' + fm(mg, 1) + '%' };
       if (s.d) s.np = Math.round(x.price * (1 - s.d / 100) * 100) / 100; else if (s.np !== x.price && x.price > 0) s.d = Math.round((1 - s.np / x.price) * 1000) / 10;
-      return { item: x.key, name: x.name, group: x.groupName, price: x.price, cost: cost, mg: mg, daily: Math.round(daily * 100) / 100, qty: x.qty, cover: x.cover, comp: c ? c.min : null, compName: c ? c.cheapest : '', status: c ? c.status : '', rank: rk.rank ? rk.rank + '/' + rk.of : '', share: rk.share, sug: s.sug, d: s.d || 0, np: s.np, why: s.why, ok: s.sug !== 'عادي' && s.sug !== 'سلة جذب' && s.sug !== 'فرصة رفع سعر' };
+      return { item: x.key, name: x.name, group: x.groupName, price: x.price, cost: cost, mg: mg, daily: Math.round(daily * 100) / 100, qty: x.qty, cover: x.cover, comp: c ? c.min : null, compName: c ? c.cheapest : '', status: c ? c.status : '', rank: rk.rank ? rk.rank + '/' + rk.of : '', share: rk.share, sug: s.sug, d: s.d || 0, np: s.np, why: s.why, ok: s.sug !== 'عادي' && s.sug !== 'سلة جذب' && s.sug !== 'فرصة رفع سعر' && s.sug !== 'ناقص: اطلب' };
     });
-    var ord = { 'تصريف عاجل': 1, 'بسعر المنافس': 2, 'خصم زيادة مخزون': 3, 'سلة جذب': 4, 'فرصة رفع سعر': 5, 'صنف جذب للمجلة': 6, 'عادي': 9 };
+    var ord = { 'تصريف عاجل': 1, 'تصريف قبل التلف': 2, 'بسعر المنافس': 3, 'خصم زيادة مخزون': 4, 'سلة جذب': 5, 'ناقص: اطلب': 6, 'فرصة رفع سعر': 7, 'صنف جذب للمجلة': 8, 'عادي': 9 };
     TXS.rows.sort(function (a, b) { return (ord[a.sug] - ord[b.sug]) || (b.qty * b.price - a.qty * a.price); });
     txSugDraw();
   }).catch(err);
@@ -2823,7 +2825,7 @@ function txSugP(i, v) { var x = TXS.rows[i]; x.np = Number(v) || 0; x.d = x.pric
 function txSugSave() {
   var rows = TXS.rows.filter(function (x) { return x.ok && x.np > 0 && x.np < x.price; }).map(function (x) { return { item: x.item, price: x.np }; });
   if (!rows.length) return toast('اختار أصناف سعرها الجديد أقل من سعرها الحالي', true);
-  api('biOfferSave', { title: val('of_t'), from: val('of_f'), to: val('of_to'), rows: rows }).then(function (r) { toast('اتسجل ' + r.added + ' صنف في العرض' + (r.missing.length ? ' — اتخطى ' + r.missing.length : '')); }).catch(err);
+  api('biOfferSave', { title: val('of_t'), from: val('of_f'), to: val('of_to'), rows: rows }).then(function (r) { toast('اتسجل ' + r.added + ' صنف في العرض' + (r.st === 'نعم' ? ' ومعتمد' : ' — مستني الاعتماد') + (r.missing.length ? ' — اتخطى ' + r.missing.length : '')); }).catch(err);
 }
 
 /* ===== كروت أسعار الاستاند (كانت برنامج taza-cards): من أصناف البرنامج مباشرة ===== */
