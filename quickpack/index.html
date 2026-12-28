@@ -11456,6 +11456,16 @@ function itemArchive(it) {
   if (it.code) box.insertAdjacentHTML('beforeend', '<div class="toolbar" style="margin-top:8px"><button class="btn ok" id="iaPr">💰 ' + tt('تسعير الصنف ده (الخامات والسعر) ← عرض سعر للعميل', 'Price this item → customer quotation') + '</button><button class="btn" id="iaQ">📤 ' + tt('عرض سعر مباشر', 'Direct quotation') + '</button></div>'), $('#iaPr', box).onclick = function () { var bg = box.closest('.modal-bg') || box.closest('.overlay'); if (bg) bg.remove(); go('pricing/item=' + encodeURIComponent(it.code)); },
     $('#iaQ', box).onclick = function () { var bg = box.closest('.modal-bg') || box.closest('.overlay'); if (bg) bg.remove(); S.prefill = { doc: { type: 'QUO', date: today(), party: it.customer || '', partyType: 'CUST', extra: {} }, lines: [{ item: it.code, desc: it.nameAr || '', L: it.L || '', W: it.W || '', H: it.H || '', flute: it.flute || '', style: it.style || '', printing: it.printing || '', price: it.salePrice || '' }] }; go('new/QUO'); };
 }
+/* أول صورة مكت للصنف كـ dataURL (صورة أو أول صفحة PDF) — للطباعة */
+function itemMockImg(code) {
+  if (!code) return Promise.resolve('');
+  var ck = 'mkimg:' + code; if (S.cache[ck] !== undefined) return Promise.resolve(S.cache[ck]);
+  return api('att.list', { docId: 'ITEM:' + code }).then(function (l) {
+    var f = l.filter(function (a) { return /^image\//.test(a.mime); })[0] || l.filter(function (a) { return /pdf/i.test(a.mime) || /\.pdf$/i.test(a.name || ''); })[0];
+    if (!f) return (S.cache[ck] = '');
+    return api('att.get', { id: f.id }).then(function (a) { return /^image\//.test(a.mime) ? 'data:' + a.mime + ';base64,' + a.data : pdfPages(a.data, 1, 900).then(function (pp) { return pp[0] || ''; }); }).then(function (u) { return (S.cache[ck] = u); });
+  }).catch(function () { return ''; });
+}
 /* صور المكت / النموذج المرفقة على صنف العميل: بتظهر في أمر البيع والتخطيط (أول صورة مصغرة + باقي الملفات لينكات) */
 /* معاينة ملفات الـ PDF (المكت بيتبعت غالباً PDF من الكوريل): أول صفحة بتترسم صورة، والعرض بيرسم كل الصفحات */
 function loadPDFJS() {
@@ -12559,10 +12569,19 @@ function docEditor(c, R0) {
   });
   if (d.id && type === 'QUO') {
     addBtn('📲 ' + tt('إرسال واتساب', 'Send on WhatsApp'), 'ok', function () { quoWhatsApp(d, lines); });
+    addBtn('🖼 ' + tt('رفع صورة المكت', 'Upload mock-up'), '', function () { var bx = document.createElement('div'); modal('🖼 ' + tt('صور المكت لعرض السعر ', 'Quotation mock-ups ') + (d.no || ''), bx, [{ t: tt('تمام', 'Done'), cls: 'p' }], { w: 700 }); bx.innerHTML = '<p class="small muted">' + tt('الصور هنا بتتطبع مع عرض السعر. ولو الصنف متكود، ارفعها على الصنف (📎 جنب الصنف) علشان تظهر كمان في أمر البيع والتخطيط.', 'Printed with the quotation.') + '</p><div class="card" id="qaBox"></div>'; attPanel($('#qaBox', bx), d); });
     if (d.extra.soNo) addBtn('✔ ' + tt('اتحول لأمر توريد ', 'Converted to SO ') + d.extra.soNo, 'ghost', function () { go('doc/' + d.extra.soId); });
     else if (d.status === 'APPROVED') addBtn('🤝 ' + tt('العميل وافق ← أمر بيع', 'Customer accepted → SO'), 'ok', function () { confirmBox(tt('العميل وافق على العرض؟ هيتعمل أمر بيع بنفس البيانات (مسودة مستنية الإرسال والاعتماد)', 'Customer accepted? A draft sales order will be created'), function () { api('quo.acceptSave', { id: d.id }).then(function (r) { toast(tt('اتعمل أمر البيع ', 'Sales order ') + r.soNo, 'ok'); go('doc/' + r.soId); }).catch(fail); }); });
   }
-  if (d.id && type === 'QUO') { addBtn('🖨 ' + t('print'), '', function () { docPrintLog(d, 'print'); doPrint(docStampWrap(quoSheet(d, lines), d, []), 'portrait', '', { k: 'QUO', title: docName('QUO'), noPrintedBy: 1 }); }); addBtn('📄 PDF', '', function () { docPrintLog(d, 'pdf'); doPdf(quoSheet(d, lines), 'portrait', String(d.no || 'quote').replace(/[\\/:*?"<>|]/g, '-'), { k: 'QUO', title: docName('QUO'), noPrintedBy: 1 }); }); }
+  if (d.id && type === 'QUO') {
+    var quoImgs = function () {
+      var codes = lines.map(function (l) { return l.item; }).filter(Boolean).filter(function (x, i, a) { return a.indexOf(x) === i; }), mp = {}; toast(tt('بيجهز صور المكت…', 'Preparing mock-ups…'));
+      var own = api('att.list', { docId: d.id }).then(function (l) { var fl = l.filter(function (a) { return /^image\//.test(a.mime) || /pdf/i.test(a.mime); }); return Promise.all(fl.map(function (f, i) { return api('att.get', { id: f.id }).then(function (a) { return /^image\//.test(a.mime) ? 'data:' + a.mime + ';base64,' + a.data : pdfPages(a.data, 1, 900).then(function (pp) { return pp[0] || ''; }); }).then(function (u) { if (u) mp['__att' + i] = { u: u, n: f.name }; }).catch(function () {}); })); }).catch(function () {});
+      return Promise.all(codes.map(function (cd) { return itemMockImg(cd).then(function (u) { if (u) mp[cd] = u; }); }).concat([own])).then(function () { return mp; });
+    };
+    addBtn('🖨 ' + t('print'), '', function () { quoImgs().then(function (mp) { docPrintLog(d, 'print'); doPrint(docStampWrap(quoSheet(d, lines, mp), d, []), 'portrait', '', { k: 'QUO', title: docName('QUO'), noPrintedBy: 1 }); }); });
+    addBtn('📄 PDF', '', function () { quoImgs().then(function (mp) { docPrintLog(d, 'pdf'); doPdf(quoSheet(d, lines, mp), 'portrait', String(d.no || 'quote').replace(/[\\/:*?"<>|]/g, '-'), { k: 'QUO', title: docName('QUO'), noPrintedBy: 1 }); }); });
+  }
   else if (d.id) addBtn('🖨 ' + t('print'), '', function () { askOrient(function (o, m) { if (type === 'SO') { docPrintLog(d, 'print'); doPrint('<div dir="rtl">' + docStampWrap(soSheet(d, lines), d, R0.approvals) + '</div>', o, m, { k: 'SO', ask: 1, noHead: 1, noPrintedBy: 1 }); } else printDoc(d, lines, o, m, R0.approvals); }, type); });
   if (d.id && type !== 'QUO') addBtn('📄 PDF', '', function () { if (type === 'SO') { docPrintLog(d, 'pdf'); doPdf('<div dir="rtl">' + docStampWrap(soSheet(d, lines), d, R0.approvals) + '</div>', 'landscape', String(d.no || 'SO').replace(/[\\/:*?"<>|]/g, '-'), { k: 'SO', noHead: 1, noPrintedBy: 1 }); } else printDoc(d, lines, 'portrait', 'color', R0.approvals, true); });
   /* نسخة مماثلة: مستند جديد بنفس البيانات والسطور (مسودة جديدة برقم جديد) — كود البكرة في الوارد بيتشال لأنه لازم يبقى جديد */
@@ -12672,8 +12691,8 @@ function quoInfo(d) {
   if (x.deliveryPlace) terms.push(['مكان التسليم', x.deliveryPlace]);
   return { cust: c, contact: x.qContact || '', date: dt0, until: until, terms: terms.filter(function (t0) { return t0[1]; }) };
 }
-function quoSheet(d, lines) {
-  var I = quoInfo(d), st = S.meta.settings || {}, hasQty = lines.some(function (l) { return n(l.qty) > 0; });
+function quoSheet(d, lines, imgs) {
+  var I = quoInfo(d), st = S.meta.settings || {}, hasQty = lines.some(function (l) { return n(l.qty) > 0; }); imgs = imgs || {};
   var h = '<div class="pdoc" dir="rtl" style="font-size:14px;line-height:1.9">';
   h += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><div class="epk-old"><h2 style="margin:0">' + esc(st.COMPANY_NAME || '') + '</h2></div>' + barcodeSvg(d.no || '') + '</div>';
   h += '<h1 style="text-align:center;margin:6px 0 14px;letter-spacing:1px">عرض سعر</h1>';
@@ -12684,6 +12703,9 @@ function quoSheet(d, lines) {
   h += '<table><thead><tr><th>م</th><th>اسم الصندوق</th><th>الطول</th><th>العرض</th><th>الارتفاع</th><th>التضليع</th>' + (hasQty ? '<th>الكمية</th>' : '') + '<th>سعر الوحدة</th></tr></thead><tbody>';
   lines.forEach(function (l, i) { h += '<tr><td>' + (i + 1) + '</td><td style="text-align:start">' + esc(l.desc || '') + '</td><td>' + esc(l.L || '') + '</td><td>' + esc(l.W || '') + '</td><td>' + esc(l.H || '') + '</td><td>' + esc(l.flute || '') + '</td>' + (hasQty ? '<td>' + (n(l.qty) ? fmt(l.qty) : '') + '</td>' : '') + '<td><b>' + money(l.price) + '</b></td></tr>'; });
   h += '</tbody></table>';
+  var cards = lines.filter(function (l) { return l.item && imgs[l.item]; }).map(function (l) { return [imgs[l.item], l.desc || l.item]; });
+  Object.keys(imgs).filter(function (k) { return /^__att/.test(k); }).forEach(function (k) { cards.push([imgs[k].u, imgs[k].n]); });
+  if (cards.length) h += '<div style="margin-top:12px;page-break-inside:avoid"><b>شكل المكت / التصميم:</b><div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:6px">' + cards.map(function (x) { return '<div style="flex:1 1 45%;border:1px solid #ccc;padding:6px;text-align:center"><img src="' + x[0] + '" style="max-width:100%;max-height:260px"><div class="small">' + esc(x[1]) + '</div></div>'; }).join('') + '</div></div>';
   if (d.notes) h += '<p class="pf-notes">' + esc(d.notes) + '</p>';
   h += '<p style="margin-top:14px">وتفضلوا بقبول فائق الاحترام ،،،</p><div class="sig pf-sig"><div>المبيعات</div><div>' + esc(st.COMPANY_NAME || '') + '</div></div></div>';
   return h;
