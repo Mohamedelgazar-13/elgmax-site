@@ -4330,7 +4330,22 @@ var HR = {
   ACTIONS: {
     HIRE: 'تعيين', CONTRACT: 'تجديد عقد', TRANSFER: 'نقل', PROMOTE: 'ترقية', RAISE: 'علاوة/زيادة', LEAVE: 'إجازة', ABSENCE: 'غياب',
     PENALTY: 'جزاء', BONUS: 'مكافأة', ADVANCE: 'سلفة', ADVANCE_DED: 'خصم قسط سلفة', SUSPEND: 'إيقاف', RESIGN: 'استقالة', TERMINATE: 'إنهاء خدمة',
-    INCENTIVE: 'حافز', TRANSPORT: 'انتقالات', MISSION: 'مأمورية', ALLOWANCE: 'بدل إضافي', OT: 'ساعات إضافي (يدوي)', DEDUCT: 'خصم آخر', RETURN: 'عودة للعمل', STOP: 'لا يعمل (توقف عن العمل)'
+    INCENTIVE: 'حافز', TRANSPORT: 'انتقالات', MISSION: 'مأمورية', ALLOWANCE: 'بدل إضافي', OT: 'ساعات إضافي (يدوي)', DEDUCT: 'خصم آخر', LATE: 'تأخيرات (خصم)', PERMIT: 'تصاريح (خصم)', SICK_DED: 'مرضي (خصم)', CASH_DED: 'خصم نقدي', PURCH_DED: 'مشتريات (خصم)', RETURN: 'عودة للعمل', STOP: 'لا يعمل (توقف عن العمل)'
+  },
+  /** تفصيل الاستقطاعات لكل موظف في الشهر (للقسيمة وكشف المرتبات): بيتحسب من إجراءات شئون العاملين بنفس طريقة المسير */
+  dedBreak: function (period, rows) {
+    var acts = DB.all('HRActions', function (a) { return String(a.date).substring(0, 7) === period && a.status !== 'CANCELLED' && a.status !== 'REJECTED'; }), by = {};
+    acts.forEach(function (a) { (by[String(a.emp)] = by[String(a.emp)] || []).push(a); });
+    var out = {};
+    rows.forEach(function (r) {
+      var e = DB.get('Employees', r.emp) || {}, X = by[String(r.emp)] || [], daily = e.contract === 'DAILY', dw = daily ? U.n(e.dayRate) : (U.n(e.basic) + U.n(e.allow)) / 30;
+      var amt = function (k) { return U.r(U.sum(X.filter(function (a) { return a.action === k; }), function (a) { var d0 = U.json(a.details, {}); return U.n(d0.days) && !U.n(a.amount) ? U.n(d0.days) * dw : U.n(a.amount); }), 2); };
+      var o = { late: amt('LATE'), permit: amt('PERMIT'), sick: amt('SICK_DED'), cash: amt('CASH_DED'), purch: amt('PURCH_DED'), advShort: amt('ADVANCE_DED') };
+      o.other = U.r(Math.max(0, U.n(r.otherDed) - o.late - o.permit - o.sick), 2);
+      o.advLong = U.r(Math.max(0, U.n(r.advances) - o.advShort - o.cash - o.purch), 2);
+      out[r.emp] = o;
+    });
+    return out;
   },
   /** حدود أجر الاشتراك التأميني حسب السنة: {"2026":[2700,16700],"2027":[3200,19300]} */
   insLimits: function (year) {
@@ -4430,7 +4445,9 @@ var HR = {
       of('PENALTY').forEach(function (a) { var d = U.json(a.details, {}); if (U.n(d.days)) penDays += U.n(d.days); else penMoney += U.n(a.amount); });
       var penalties = U.r(penDays * dayRef + penMoney, 2);
       if (penMax && dayRef) penalties = Math.min(penalties, U.r(penMax * dayRef, 2));
-      var otherDed = U.sum(of('DEDUCT'), 'amount');
+      // الخصومات: مبلغ، أو أيام × الأجر الشامل اليومي — التأخيرات والتصاريح والمرضي بتقلل الأجر (قبل الضريبة)، والخصم النقدي والمشتريات من الصافي زي السلف
+      var dedOf = function (k) { return U.r(U.sum(of(k), function (a) { var d0 = U.json(a.details, {}); return U.n(d0.days) && !U.n(a.amount) ? U.n(d0.days) * (daily ? U.n(e.dayRate) : dayWage) : U.n(a.amount); }), 2); };
+      var otherDed = U.r(dedOf('DEDUCT') + dedOf('LATE') + dedOf('PERMIT') + dedOf('SICK_DED'), 2);
       var advances = U.sum(of('ADVANCE_DED'), 'amount');
       var myAdv = advAll.filter(function (a) { return a.action === 'ADVANCE' && String(a.emp) === String(e.code) && String(a.date) <= pEnd; });
       if (myAdv.length) {
@@ -4439,6 +4456,7 @@ var HR = {
         var inst = U.sum(myAdv, function (a) { var m = U.n(U.json(a.details, {}).months); return m > 0 ? U.n(a.amount) / m : 0; });
         if (left > 0 && inst > 0) advances = U.r(advances + Math.min(inst, left), 2);
       }
+      advances = U.r(advances + dedOf('CASH_DED') + dedOf('PURCH_DED'), 2);
       var gross = U.r(fixed + otAmount + bonus + incentive + transport + mission + allowExtra - absenceDed - unpaidDed - penalties - otherDed, 2);
       var ins = HR.insBase(e.insSalary, period), insEmp = U.r(ins * insE / 100, 2), insCo = U.r(ins * insC / 100, 2);
       var tax = U.r(HR.annualTax(Math.max(0, gross - insEmp) * 12) / 12, 2);
@@ -4954,7 +4972,7 @@ function route_(user, a, p) {
     case 'hr.attendance': return HR.saveAttendance(user, p.date, p.shift, p.rows);
     case 'hr.attList': return DB.all('Attendance', function (r) { return (!p.date || r.date === p.date) && (!p.month || String(r.date).substring(0, 7) === p.month) && (!p.shift || r.shift === p.shift); }).map(strip_);
     case 'hr.payroll': return HR.runPayroll(user, p.period);
-    case 'hr.payrollList': AUTH.require(user, 'hr,finance,cfo,mgmt'); return DB.all('Payroll', { period: p.period }).map(strip_);
+    case 'hr.payrollList': AUTH.require(user, 'hr,finance,cfo,mgmt'); var prl = DB.all('Payroll', { period: p.period }).map(strip_), dbk = HR.dedBreak(p.period, prl); prl.forEach(function (r) { r.ded = dbk[r.emp] || {}; }); return prl;
     /* شئون العاملين (24_HRPlus.gs) */
     case 'hr.seed.act': return HRX.seed(user);
     case 'hr.docs.list': AUTH.require(user, 'hr,mgmt'); return { docs: HRX.docs(p.emp), kinds: HRX.DOC_KINDS, missing: p.emp ? null : HRX.missingDocs() };
@@ -14808,6 +14826,8 @@ ROUTES.hractions = function (c) {
     '<div class="fld" style="grid-column:span 4"><label>' + t('desc') + '</label><input class="in" id="haX"></div></div><p class="small muted" id="haH"></p><div class="toolbar" style="margin-top:6px"><button class="btn p" id="haS">' + t('save') + '</button><span class="sp"></span><a class="btn sm" href="#/penalties">' + tt('جزاء حسب اللائحة', 'Penalty by regulation') + '</a></div></div><div class="card" id="haList"></div>';
   attachAC($('#haE'), hrEmpOpts);
   var help = { ADVANCE: tt('اكتب مبلغ السلفة وعدد الأقساط، والقسط بيتخصم لوحده من المسير كل شهر لحد ما تخلص. «بيان السلف» في التقارير بيوريك الباقي على كل موظف.', 'Amount and number of installments — deducted automatically each payroll.'), LEAVE: tt('الأيام بتتحسب من «من / إلى» أو من خانة الأيام. المرضي بيتخصم منه 25% والبدون أجر بيتخصم كله من المرتب.', 'Days from from/to or the days box.'), PENALTY: tt('اكتب أيام الخصم (من الأجر الأساسي اليومي) أو مبلغ. الأفضل تسجل الجزاء من شاشة «الجزاءات حسب اللائحة» عشان التكرار يتحسب.', 'Days of basic daily wage or an amount.'),
+    LATE: tt('خصم التأخيرات: اكتب المبلغ، أو عدد الأيام (بيتحسب من الأجر الشامل اليومي)', 'Lateness deduction: amount, or days × daily wage'), PERMIT: tt('خصم التصاريح: المبلغ أو الأيام', 'Permission deduction: amount or days'), SICK_DED: tt('خصم المرضي: المبلغ أو الأيام', 'Sick deduction: amount or days'),
+    CASH_DED: tt('خصم نقدي من صافي المرتب (زي السلفة)', 'Cash deduction from net pay'), PURCH_DED: tt('مشتريات الموظف من الشركة — بتتخصم من صافي المرتب', 'Employee purchases — deducted from net pay'),
     ABSENCE: tt('أيام الغياب بتتخصم من الأجر الشامل اليومي', 'Absence days are deducted from daily total wage'), OT: tt('اكتب عدد الساعات في خانة المبلغ', 'Put hours in the amount box'), INCENTIVE: tt('بيظهر في تقرير الحوافز وبيتضاف للمرتب', 'Added to payroll and incentives report'), TRANSPORT: tt('مبلغ انتقالات الشهر (غير البدل الثابت المسجل على الموظف)', 'Monthly transport amount'), MISSION: tt('بدل المأمورية — واليوم مش بيتحسب غياب', 'Mission allowance — the day is not absence'), DEDUCT: tt('خصم من المرتب (بيتطرح من الإجمالي)', 'Deduction from gross') };
   function sync() { var a = $('#haA').value; $('#haDl').textContent = a === 'ADVANCE' ? tt('عدد الأقساط (شهور)', 'Installments (months)') : tt('أيام', 'Days'); $('#haLTw').style.display = a === 'LEAVE' ? '' : 'none'; $('#haPTw').style.display = a === 'PENALTY' ? '' : 'none'; $('#haH').textContent = help[a] || ''; $('#haMl').textContent = a === 'OT' ? tt('ساعات', 'Hours') : t('amount'); }
   $('#haA').onchange = sync; sync();
@@ -14994,26 +15014,41 @@ ROUTES.payroll = function (c) {
 
 /* ---------- قسائم المرتب (طباعة + واتساب) ---------- */
 function hrSlipLines(r) {
-  var E = [[tt('الأجر الأساسي', 'Basic'), r.basic], [tt('البدلات', 'Allowances'), r.allow], [tt('الإضافي', 'Overtime') + (n(r.otHours) ? ' (' + fmt(r.otHours, 1) + tt(' ساعة', ' h') + ')' : ''), r.otAmount], [tt('مكافآت', 'Bonus'), r.bonus], [tt('حوافز', 'Incentives'), r.incentive], [tt('انتقالات', 'Transport'), r.transport], [tt('مأموريات', 'Missions'), r.mission], [tt('بدل إضافي', 'Extra allowance'), r.allowExtra]].filter(function (x) { return n(x[1]); });
-  var D = [[tt('غياب', 'Absence'), r.absenceDed], [tt('إجازة بدون أجر', 'Unpaid leave'), r.unpaidDed], [tt('جزاءات', 'Penalties') + (n(r.penDays) ? ' (' + fmt(r.penDays, 2) + tt(' يوم', ' d') + ')' : ''), r.penalties], [tt('خصومات أخرى', 'Other deductions'), r.otherDed], [tt('التأمينات الاجتماعية', 'Social insurance'), r.insEmp], [tt('ضريبة كسب العمل', 'Payroll tax'), r.tax], [tt('أقساط سلف', 'Advances'), r.advances]].filter(function (x) { return n(x[1]); });
-  return { E: E, D: D };
+  var dd = r.ded || {}, earnSum = n(r.gross) + n(r.absenceDed) + n(r.unpaidDed) + n(r.penalties) + n(r.otherDed);
+  var parts = n(r.allow) + n(r.otAmount) + n(r.bonus) + n(r.incentive) + n(r.transport) + n(r.mission) + n(r.allowExtra);
+  /* نفس بنود نموذج «مفردات الراتب» بالترتيب — البند اللي ملوش قيمة بيفضل فاضي */
+  var E = [['اجر اساسي', U2(earnSum - parts)], ['البدلات', r.allow], ['المتغير', r.allowExtra], ['مكافأة', r.bonus], ['الاضافي', r.otAmount], ['حافز انتظام', 0], ['بدل طبيعة عمل', 0], ['حافز إنتاج', r.incentive], ['الاجر الاضافي', 0], ['أخرى', n(r.transport) + n(r.mission)]];
+  var D = [['تأمينات اجتماعية', r.insEmp], ['مشتريات', dd.purch], ['ضريبة كسب العمل', r.tax], ['غياب', r.absenceDed], ['ايام بالخصم', r.unpaidDed], ['جزاءات', r.penalties], ['تصاريح', dd.permit], ['تأخيرات', dd.late], ['مرضي', dd.sick], ['سلف طويلة', dd.advLong], ['سلف قصيرة', dd.advShort], ['خصم نقدي', dd.cash], ['خصومات أخرى', dd.other !== undefined ? dd.other : r.otherDed]];
+  if (dd.advLong === undefined && dd.advShort === undefined) D[9][1] = r.advances;   // مسير قديم من غير تفصيل
+  return { E: E, D: D, earn: U2(earnSum), ded: U2(earnSum - n(r.net)) };
 }
+function U2(v) { return Math.round(n(v) * 100) / 100; }
 function hrSlipHtml(r, e) {
   var L2 = hrSlipLines(r), co = typeof epkCoName === 'function' ? epkCoName(S.meta.settings.COMPANY_NAME || '') : (S.meta.settings.COMPANY_NAME || ''), logo = S.meta.settings.LOGO_URL || '';
-  var rowsH = function (l) { return l.map(function (x) { return '<tr><td>' + esc(x[0]) + '</td><td style="text-align:left">' + money(x[1]) + '</td></tr>'; }).join(''); };
-  var earn = sumBy(L2.E, function (x) { return x[1]; });
-  return '<div style="border:1px solid #333;border-radius:8px;padding:12px;margin-bottom:14px;page-break-inside:avoid;font-size:13px;direction:rtl">' +
-    '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #999;padding-bottom:6px;margin-bottom:8px">' + (logo ? '<img class="pf-logo" src="' + esc(logo) + '" style="height:40px">' : '') + '<b class="pf-co" style="font-size:15px">' + esc(co) + '</b><b>' + tt('مفردات مرتب شهر ', 'Payslip ') + esc(r.period) + '</b></div>' +
-    '<table class="pf-party" style="width:100%;margin-bottom:8px"><tr><td>' + tt('الكود: ', 'Code: ') + '<b>' + esc(r.emp) + '</b></td><td>' + tt('الاسم: ', 'Name: ') + '<b>' + esc(e.name || '') + '</b></td><td>' + tt('الوظيفة: ', 'Job: ') + esc(r.job || e.job || '') + '</td><td>' + tt('الإدارة: ', 'Dept: ') + esc(nameOf('Departments', r.dept)) + '</td><td>' + tt('أيام العمل: ', 'Days: ') + esc(r.days) + '</td></tr></table>' +
-    '<div style="display:flex;gap:12px"><table style="flex:1;border-collapse:collapse" border="1" cellpadding="4"><tr><th colspan="2" style="background:#eee">' + tt('المستحقات', 'Earnings') + '</th></tr>' + rowsH(L2.E) + '<tr><th>' + tt('الإجمالي', 'Total') + '</th><th style="text-align:left">' + money(earn) + '</th></tr></table>' +
-    '<table style="flex:1;border-collapse:collapse" border="1" cellpadding="4"><tr><th colspan="2" style="background:#eee">' + tt('الاستقطاعات', 'Deductions') + '</th></tr>' + rowsH(L2.D) + '<tr><th>' + tt('الإجمالي', 'Total') + '</th><th style="text-align:left">' + money(sumBy(L2.D, function (x) { return x[1]; })) + '</th></tr></table></div>' +
-    '<div style="margin-top:8px;font-size:16px;text-align:center;border:2px solid #333;padding:6px"><b>' + tt('صافي المرتب: ', 'Net pay: ') + money(r.net) + ' ' + esc(S.meta.settings.CURRENCY || '') + '</b></div>' +
-    '<div class="pf-sig" style="display:flex;justify-content:space-between;margin-top:14px"><span>' + tt('توقيع المستلم: ............', 'Received by: ............') + '</span><span>' + tt('شئون العاملين: ............', 'HR: ............') + '</span></div></div>';
+  var v = function (x) { return n(x) ? fmt(x, 2).replace(/\.00$/, '') : ''; };
+  var B = 'border:1px solid #333;padding:3px 6px', Bl = 'border:1px solid #333;border-bottom:2px solid #2a4fb5;padding:3px 6px';
+  var nRows = Math.max(L2.E.length, L2.D.length), body = '';
+  for (var i = 0; i < nRows; i++) { var a = L2.E[i] || ['', ''], b = L2.D[i] || ['', '']; body += '<tr><td style="' + B + ';text-align:center;font-weight:700">' + v(a[1]) + '</td><td style="' + B + ';text-align:center">' + esc(a[0]) + '</td><td style="' + B + ';text-align:center;font-weight:700">' + v(b[1]) + '</td><td style="' + B + ';text-align:center">' + esc(b[0]) + '</td></tr>'; }
+  return '<div style="border:2px solid #222;margin-bottom:16px;page-break-inside:avoid;font-size:14px;direction:rtl;color:#000;background:#fff">' +
+    '<div style="background:#ebf1de;border-bottom:1px solid #222;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;min-height:44px">' + (logo ? '<img class="pf-logo" src="' + esc(logo) + '" style="height:36px">' : '<span></span>') + '<b class="pf-co" style="font-size:16px">' + esc(co) + '</b><b>مفردات مرتب شهر ' + esc(r.period) + '</b></div>' +
+    '<div style="display:flex">' +
+      '<div style="flex:1.45;border-left:1px solid #222">' +
+        '<table style="width:100%;border-collapse:collapse"><tr><th style="' + B + ';width:24%;font-size:15px">الكود</th><td style="' + B + ';background:#fcd5b4;text-align:center;font-size:18px;font-weight:700">' + esc(r.emp) + '</td></tr>' +
+        '<tr><th style="' + B + ';font-size:15px">الاسم</th><td style="' + B + ';background:#ffff99;text-align:center;font-size:16px;font-weight:700">' + esc(e.name || '') + '</td></tr></table>' +
+        '<table style="width:100%;border-collapse:collapse"><thead><tr style="background:#d9d9d9"><th style="' + Bl + '">القيمة</th><th style="' + Bl + '">الاستحقاقات</th><th style="' + Bl + '">القيمة</th><th style="' + Bl + '">الاستقطاعات</th></tr></thead><tbody>' + body +
+        '<tr style="border-top:2px solid #2a4fb5"><td style="' + B + ';text-align:center;font-weight:700">' + v(L2.earn) + '</td><th style="' + B + '">جملة الاستحقاقات</th><td style="' + B + ';text-align:center;font-weight:700">' + v(L2.ded) + '</td><th style="' + B + '">جملة الاستقطاعات</th></tr>' +
+        '<tr style="background:#d9d9d9"><td colspan="2" style="' + B + ';text-align:center;font-size:17px;font-weight:800">' + money(r.net) + '</td><th colspan="2" style="' + B + ';font-size:15px">صافي الاجر</th></tr></tbody></table></div>' +
+      '<div style="flex:1;display:flex;flex-direction:column">' +
+        '<div style="padding:10px 12px;border-bottom:1px solid #222;min-height:78px;display:flex;align-items:flex-end;gap:18px"><b>الوظيفة</b><span>' + esc(r.job || e.job || '') + '</span><span class="muted" style="margin-inline-start:auto">' + esc(nameOf('Departments', r.dept) || '') + (n(r.days) ? ' — أيام العمل ' + esc(r.days) : '') + '</span></div>' +
+        '<table style="width:100%;border-collapse:collapse;margin-top:40px"><tr><th style="padding:4px 10px;text-align:start">جملة الاستحقاقات</th><td style="text-align:center;font-weight:700;font-size:16px">' + v(L2.earn) + '</td></tr><tr><th style="padding:4px 10px;text-align:start">جملة الاستقطاعات</th><td style="text-align:center;font-weight:700;font-size:16px">' + v(L2.ded) + '</td></tr></table>' +
+        '<table style="width:100%;border-collapse:collapse;margin-top:28px"><tr style="background:#7fd7f7"><th style="' + B + ';font-size:16px">صافي الاجر</th><td style="' + B + ';text-align:center;font-size:18px;font-weight:800">' + money(r.net) + '</td></tr></table>' +
+        '<div style="flex:1"></div></div></div>' +
+    '<div class="pf-sig" style="display:flex;justify-content:space-between;border-top:1px solid #222;padding:14px 20px 30px"><b>مدير شئون العاملين</b><b>يعتمـــــــــد ،،،</b><b style="font-weight:400">توقيع المستلم: ............</b></div></div>';
 }
 function hrWaNum(p) { var d = String(p || '').replace(/\D/g, ''); if (/^01\d{9}$/.test(d)) return '2' + d; if (/^1\d{9}$/.test(d)) return '20' + d; if (/^0020/.test(d)) return d.substring(2); return d; }
 function hrWaText(r, e) {
   var L2 = hrSlipLines(r), co = S.meta.settings.COMPANY_NAME || '';
-  return co + '\n' + tt('مفردات مرتب شهر ', 'Payslip ') + r.period + '\n' + (e.name || '') + ' (' + r.emp + ')\n\n' + tt('المستحقات:', 'Earnings:') + '\n' + L2.E.map(function (x) { return '• ' + x[0] + ': ' + money(x[1]); }).join('\n') + '\n\n' + tt('الاستقطاعات:', 'Deductions:') + '\n' + (L2.D.length ? L2.D.map(function (x) { return '• ' + x[0] + ': ' + money(x[1]); }).join('\n') : '—') + '\n\n' + tt('صافي المرتب: ', 'Net pay: ') + money(r.net);
+  return co + '\n' + tt('مفردات مرتب شهر ', 'Payslip ') + r.period + '\n' + (e.name || '') + ' (' + r.emp + ')\n\n' + tt('المستحقات:', 'Earnings:') + '\n' + L2.E.filter(function (x) { return n(x[1]); }).map(function (x) { return '• ' + x[0] + ': ' + money(x[1]); }).join('\n') + '\n\n' + tt('الاستقطاعات:', 'Deductions:') + '\n' + (L2.D.filter(function (x) { return n(x[1]); }).map(function (x) { return '• ' + x[0] + ': ' + money(x[1]); }).join('\n') || '—') + '\n\n' + tt('صافي المرتب: ', 'Net pay: ') + money(r.net);
 }
 ROUTES.payslip = function (c) {
   var en = S.lang === 'en'; setTitle(t('payslip'));
@@ -15127,9 +15162,11 @@ ROUTES.hrreports = function (c, arg) {
         rows = r.sort(function (a, b) { return String((a.dept || '') + a.emp).localeCompare(String((b.dept || '') + b.emp), undefined, { numeric: true }); });
         if (!rows.length) { done('<div class="empty">' + tt('مفيش مسير للشهر ده — احسبه من «مسير الرواتب»', 'No payroll for this month') + '</div>'); return; }
         var M4 = function (q, l) { return { l: l, k: q, n: 1, f: function (x) { return money(x[q]); } }; };
+        rows.forEach(function (x) { var dd = x.ded || {}; ['late', 'permit', 'sick', 'other', 'advShort', 'advLong', 'cash', 'purch'].forEach(function (k2) { x[k2] = n(dd[k2]); }); });
+        var D4 = function (q, l) { return { l: l, k: q, n: 1, f: function (x) { return n(x[q]) ? money(x[q]) : ''; } }; };
         cols = [{ l: tt('الكود', 'Code'), k: 'emp' }, { l: tt('الاسم', 'Name'), k: 'name', f: function (x) { return esc(nameOf('Employees', x.emp)); }, raw: function (x) { return nameOf('Employees', x.emp); } }, { l: tt('الوظيفة', 'Job'), k: 'job' }, { l: tt('أيام', 'Days'), k: 'days', n: 1 },
           M4('basic', tt('الأساسي', 'Basic')), M4('allow', tt('البدلات', 'Allow.')), M4('otAmount', tt('الإضافي', 'OT')), M4('incentive', tt('الحوافز', 'Incentive')), M4('bonus', tt('مكافآت', 'Bonus')), M4('gross', tt('الإجمالي', 'Gross')),
-          M4('absenceDed', tt('غياب', 'Absence')), M4('unpaidDed', tt('بالخصم', 'Unpaid')), M4('penalties', tt('جزاءات', 'Penalties')), M4('insEmp', tt('تأمينات', 'Insurance')), M4('tax', tt('ضريبة', 'Tax')), M4('advances', tt('سلف', 'Advances')), M4('net', tt('الصافي', 'Net')), { l: tt('التوقيع', 'Signature'), k: 'sig', f: function () { return '<span style="display:inline-block;min-width:70px"></span>'; }, raw: function () { return ''; } }];
+          M4('absenceDed', tt('غياب', 'Absence')), M4('unpaidDed', tt('بالخصم', 'Unpaid')), M4('penalties', tt('جزاءات', 'Penalties')), D4('late', tt('تأخيرات', 'Late')), D4('permit', tt('تصاريح', 'Permits')), D4('sick', tt('مرضي', 'Sick')), D4('other', tt('خصومات أخرى', 'Other ded.')), M4('insEmp', tt('تأمينات', 'Insurance')), M4('tax', tt('ضريبة', 'Tax')), D4('advShort', tt('سلف قصيرة', 'Short adv.')), D4('advLong', tt('سلف طويلة', 'Long adv.')), D4('cash', tt('خصم نقدي', 'Cash ded.')), D4('purch', tt('مشتريات', 'Purchases')), M4('net', tt('الصافي', 'Net')), { l: tt('التوقيع', 'Signature'), k: 'sig', f: function () { return '<span style="display:inline-block;min-width:70px"></span>'; }, raw: function () { return ''; } }];
         var sums = function (list) { var o = {}; cols.forEach(function (cc) { if (cc.n && cc.k !== 'days') o[cc.k] = '<b>' + money(sumBy(list, cc.k)) + '</b>'; }); return o; };
         var g = {}; rows.forEach(function (x) { (g[x.dept || ''] = g[x.dept || ''] || []).push(x); });
         var h = '<h3 style="text-align:center">' + tt('كشف مرتبات شهر ', 'Payroll sheet ') + to + '</h3>';
