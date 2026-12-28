@@ -11449,7 +11449,7 @@ function quickAdd(tn, preset, cb) {
 }
 /* أرشيف صور الصنف: المكت / النموذج / صورة الكرتونة (بيتحفظوا مع الصنف) */
 function itemArchive(it) {
-  var box = document.createElement('div');
+  var box = document.createElement('div'); delete S.cache['mk:' + it.code];
   modal('📎 ' + tt('أرشيف الصنف — ', 'Item archive — ') + (it.code || '') + ' ' + (it.nameAr || ''), box, [{ t: tt('تمام', 'Done'), cls: 'p' }], { w: 700 });
   box.innerHTML = '<p class="small muted">' + tt('ارفع صورة المكت أو النموذج أو الكرتونة — بتفضل محفوظة مع الصنف وتقدر تفتحها من أي أمر بيع.', 'Upload the die-line / sample / carton photo — kept with the item.') + '</p><div class="card" id="iaBox"></div>';
   attPanel($('#iaBox', box), { id: 'ITEM:' + it.code });
@@ -11457,14 +11457,40 @@ function itemArchive(it) {
     $('#iaQ', box).onclick = function () { var bg = box.closest('.modal-bg') || box.closest('.overlay'); if (bg) bg.remove(); S.prefill = { doc: { type: 'QUO', date: today(), party: it.customer || '', partyType: 'CUST', extra: {} }, lines: [{ item: it.code, desc: it.nameAr || '', L: it.L || '', W: it.W || '', H: it.H || '', flute: it.flute || '', style: it.style || '', printing: it.printing || '', price: it.salePrice || '' }] }; go('new/QUO'); };
 }
 /* صور المكت / النموذج المرفقة على صنف العميل: بتظهر في أمر البيع والتخطيط (أول صورة مصغرة + باقي الملفات لينكات) */
+/* معاينة ملفات الـ PDF (المكت بيتبعت غالباً PDF من الكوريل): أول صفحة بتترسم صورة، والعرض بيرسم كل الصفحات */
+function loadPDFJS() {
+  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'; s.onload = function () { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; res(window.pdfjsLib); }; s.onerror = function () { rej(new Error('PDF viewer')); }; document.head.appendChild(s); });
+}
+function pdfPages(b64, maxPages, width) {
+  return loadPDFJS().then(function (lib) {
+    var raw = atob(b64), u8 = new Uint8Array(raw.length); for (var i = 0; i < raw.length; i++) u8[i] = raw.charCodeAt(i);
+    return lib.getDocument({ data: u8 }).promise.then(function (pdf) {
+      var n0 = Math.min(pdf.numPages, maxPages || 1), out = [], chain = Promise.resolve();
+      for (var p0 = 1; p0 <= n0; p0++) (function (pn) { chain = chain.then(function () { return pdf.getPage(pn).then(function (pg) { var vp0 = pg.getViewport({ scale: 1 }), sc = (width || 600) / vp0.width, vp = pg.getViewport({ scale: sc }), cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height; return pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise.then(function () { out.push(cv.toDataURL('image/jpeg', 0.85)); }); }); }); })(p0);
+      return chain.then(function () { return out; });
+    });
+  });
+}
+/* صور المكت / النموذج المرفقة على صنف العميل: بتظهر في أمر البيع والتخطيط (أول صورة أو أول صفحة PDF مصغرة + باقي الملفات لينكات) */
 function itemMockStrip(el, code, opts) {
   if (!el || !code) return; opts = opts || {};
+  var isPdf = function (a) { return /pdf/i.test(a.mime) || /\.pdf$/i.test(a.name || ''); };
   var show = function (list) {
     if (!list.length) { el.innerHTML = opts.empty ? '<span class="small muted">' + tt('مفيش صورة مكت للصنف — ارفعها من 📎', 'No mock-up yet — upload from 📎') + '</span>' : ''; return; }
-    el.innerHTML = '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b class="small">🖼 ' + tt('المكت / النموذج', 'Mock-up / sample') + ':</b>' + list.map(function (a) { return '<a href="#" data-mk="' + a.id + '" class="small" title="' + esc(a.name) + '">' + (/^image\//.test(a.mime) ? '<span data-mkimg="' + a.id + '" style="display:inline-block;min-width:60px">🖼 ' + esc(a.name) + '</span>' : '📄 ' + esc(a.name)) + '</a>'; }).join('') + '</div>';
-    $$('[data-mk]', el).forEach(function (x) { x.onclick = function (ev) { ev.preventDefault(); api('att.get', { id: x.dataset.mk }).then(function (a) { var u = 'data:' + a.mime + ';base64,' + a.data; if (/^image\//.test(a.mime)) modal(a.name, '<div style="text-align:center"><img src="' + u + '" style="max-width:100%;max-height:78vh"></div>', [], { w: 1000 }); else { var w = window.open(); if (w) w.document.write('<iframe src="' + u + '" style="border:0;width:100%;height:100%"></iframe>'); } }).catch(fail); }; });
-    var img = list.filter(function (a) { return /^image\//.test(a.mime); })[0];
-    if (img) api('att.get', { id: img.id }).then(function (a) { var sp = $('[data-mkimg="' + img.id + '"]', el); if (sp) sp.innerHTML = '<img src="data:' + a.mime + ';base64,' + a.data + '" style="height:' + (opts.h || 90) + 'px;border:1px solid var(--line,#ddd);border-radius:6px;vertical-align:middle">'; }).catch(function () {});
+    el.innerHTML = '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b class="small">🖼 ' + tt('المكت / النموذج', 'Mock-up / sample') + ':</b>' + list.map(function (a) { return '<a href="#" data-mk="' + a.id + '" class="small" title="' + esc(a.name) + '"><span data-mkimg="' + a.id + '" style="display:inline-block;min-width:60px">' + (/^image\//.test(a.mime) ? '🖼 ' : isPdf(a) ? '📄 ' : '📎 ') + esc(a.name) + '</span></a>'; }).join('') + '</div>';
+    $$('[data-mk]', el).forEach(function (x) { x.onclick = function (ev) { ev.preventDefault(); var a0 = list.filter(function (y) { return y.id === x.dataset.mk; })[0] || {};
+      api('att.get', { id: x.dataset.mk }).then(function (a) {
+        if (/^image\//.test(a.mime)) return modal(a.name, '<div style="text-align:center"><img src="data:' + a.mime + ';base64,' + a.data + '" style="max-width:100%;max-height:78vh"></div>', [], { w: 1100 });
+        if (isPdf(a) || isPdf(a0)) { var m = modal(a.name, '<div id="pdfV" style="text-align:center"><p class="muted">' + t('loading') + '</p></div>', [], { w: 1200 }); return pdfPages(a.data, 6, 1400).then(function (pp) { $('#pdfV', m).innerHTML = pp.map(function (u) { return '<img src="' + u + '" style="max-width:100%;margin-bottom:10px;border:1px solid #ddd">'; }).join(''); }).catch(function () { $('#pdfV', m).innerHTML = '<a class="btn" download="' + esc(a.name) + '" href="data:application/pdf;base64,' + a.data + '">⬇ ' + tt('تنزيل الملف', 'Download') + '</a>'; }); }
+        var lk = document.createElement('a'); lk.href = 'data:' + a.mime + ';base64,' + a.data; lk.download = a.name; lk.click();
+      }).catch(fail); }; });
+    var first = list.filter(function (a) { return /^image\//.test(a.mime); })[0] || list.filter(isPdf)[0];
+    if (first) api('att.get', { id: first.id }).then(function (a) {
+      var sp = $('[data-mkimg="' + first.id + '"]', el); if (!sp) return;
+      var put = function (u) { sp.innerHTML = '<img src="' + u + '" style="height:' + (opts.h || 90) + 'px;border:1px solid var(--line,#ddd);border-radius:6px;vertical-align:middle;background:#fff">'; };
+      if (/^image\//.test(a.mime)) put('data:' + a.mime + ';base64,' + a.data); else pdfPages(a.data, 1, 700).then(function (pp) { if (pp[0]) put(pp[0]); }).catch(function () {});
+    }).catch(function () {});
   };
   var ck = 'mk:' + code; if (S.cache[ck]) return show(S.cache[ck]);
   api('att.list', { docId: 'ITEM:' + code }).then(function (l) { S.cache[ck] = l; show(l); }).catch(function () { el.innerHTML = ''; });
