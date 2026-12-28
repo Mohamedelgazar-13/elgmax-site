@@ -5045,6 +5045,8 @@ function route_(user, a, p) {
     case 'hr.doc.get': return HRX.docGet(user, p.id);
     case 'hr.doc.del': return HRX.docDel(user, p.id);
     case 'hr.ins.import': return HRX.insImport(user, p);
+    case 'hr.wages.preview': return HRX.wagesPreview(user, p);   // الأجر الفعلي من شيت المرتبات
+    case 'hr.wages.save': return HRX.wagesApply(user, p);
     case 'hr.pack.load': return HRX.packLoad(user, p);
     case 'hr.fp.enable': return HRX.fpEnable(user);
     case 'hr.payroll.pay': return HRX.payrollPay(user, p);
@@ -8242,6 +8244,34 @@ var HRX = {
   },
 
   /* ---------- استيراد ملف التأمينات ---------- */
+  /** الأجر الفعلي من شيت المرتبات (كود، اسم، الراتب الأساسي، بدل الانتقال): بيطابق بالكود (مع مراجعة الاسم) وإلا بالاسم
+   *  الأجر = الراتب الأساسي في الشيت (والبدلات صفر) — أجر التأمين مابيتغيرش. معاينة الأول، والتطبيق بكلمة «تطبيق». */
+  wagesPlan_: function (rows) {
+    var self = this, E = DB.all('Employees'), byCode = {}, byName = {}, out = { match: [], same: 0, unmatched: [], missing: [] }, seen = {};
+    E.forEach(function (e) { byCode[String(e.code)] = e; byName[self.norm(e.name).replace(/\s/g, '')] = e; });
+    (rows || []).forEach(function (r) {
+      var code = String(r.code || '').trim(), nm = String(r.name || '').trim(), sal = U.r(U.n(r.salary), 2), tr = U.r(U.n(r.transport), 2); if (!nm && !code) return;
+      var e = byCode[code], how = 'code';
+      if (e && nm && self.norm(e.name).replace(/\s/g, '').indexOf(self.norm(nm).replace(/\s/g, '').slice(0, 8)) < 0) { var e2 = byName[self.norm(nm).replace(/\s/g, '')]; if (e2) { e = e2; how = 'name'; } else how = 'code?'; }
+      if (!e) { e = byName[self.norm(nm).replace(/\s/g, '')]; how = 'name'; }
+      if (!e) { out.unmatched.push({ code: code, name: nm, salary: sal }); return; }
+      seen[e.code] = 1;
+      var cur = U.r(U.n(e.basic) + U.n(e.allow), 2), o = { code: e.code, sheetCode: code, name: e.name, sheetName: nm, how: how, curBasic: U.n(e.basic), curAllow: U.n(e.allow), cur: cur, ins: U.n(e.insSalary), salary: sal, transport: tr, curTransport: U.n(e.transport), diff: U.r(sal - cur, 2) };
+      if (Math.abs(o.diff) < 0.01 && (!tr || Math.abs(tr - o.curTransport) < 0.01)) { out.same++; o.same = 1; }
+      out.match.push(o);
+    });
+    E.forEach(function (e) { if (!seen[e.code] && e.status !== 'LEFT') out.missing.push({ code: e.code, name: e.name, cur: U.r(U.n(e.basic) + U.n(e.allow), 2), ins: U.n(e.insSalary) }); });
+    out.changed = out.match.filter(function (o) { return !o.same; }).length;
+    return out;
+  },
+  wagesPreview: function (user, p) { AUTH.require(user, 'hr'); return this.wagesPlan_(p.rows); },
+  wagesApply: function (user, p) {
+    AUTH.require(user, 'hr'); if (p.confirm !== 'تطبيق') throw new Error('ERR_CONFIRM');
+    var P = this.wagesPlan_(p.rows), n = 0;
+    P.match.forEach(function (o) { if (o.same) return; var up = { basic: o.salary, allow: 0 }; if (o.transport) up.transport = o.transport; DB.update('Employees', o.code, up); n++; });
+    audit_(user.username, 'HR_WAGES_IMPORT', 'Employees', '', { changed: n, unmatched: P.unmatched.length });
+    return { changed: n, unmatched: P.unmatched.length, missing: P.missing.length };
+  },
   /** rows: [{name, job, nid, phone, insNo, insDate, insSalary, totalWage, leaveOpen}] — jobMap: {مسمى: {dept, section}} */
   insImport: function (user, p) {
     AUTH.require(user, 'hr');
@@ -14821,6 +14851,37 @@ function hrReadRows(f) {
     if (isText) rd.readAsText(f, 'utf-8'); else rd.readAsArrayBuffer(f);
   });
 }
+/* الأجر الفعلي من شيت المرتبات الشهري (شيت «Salaries»: الكود، الاسم، الراتب الأساسي، بدل الانتقال) — علشان المرتب مايتحسبش على أجر التأمين */
+function hrWagesCard(box) {
+  if (!box) return; var W = null;
+  box.innerHTML = '<h3>💵 ' + tt('تحديث الأجر الفعلي من شيت المرتبات', 'Update actual wages from the payroll sheet') + '</h3><p class="small muted">' + tt('ارفع ملف المرتبات (Excel) — البرنامج بيقرا شيت «Salaries»: الكود، الاسم، الراتب الأساسي، بدل الانتقال. الأجر في ملف الموظف بيبقى الراتب الأساسي اللي في الشيت، وأجر التأمين زي ما هو. معاينة الأول.', 'Upload the payroll Excel (sheet «Salaries»). Preview first.') + '</p><div class="toolbar"><input type="file" class="in" id="wgF" accept=".xlsx,.xls" style="max-width:300px"><input class="in" id="wgC" style="max-width:150px" placeholder="' + tt('اكتب «تطبيق»', 'type تطبيق') + '"><button class="btn bad" id="wgGo" disabled>' + tt('تطبيق', 'Apply') + '</button></div><div id="wgR"></div>';
+  function read(f) {
+    return loadXLSX().then(function (X) { return f.arrayBuffer().then(function (buf) {
+      var wb = X.read(buf, { type: 'array' }), out = [];
+      var names = wb.SheetNames.filter(function (n0) { return /salar/i.test(n0); }); if (!names.length) names = wb.SheetNames;
+      names.some(function (sn) {
+        var A = X.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: true, defval: '' }), hi = -1, H = [];
+        for (var i = 0; i < Math.min(A.length, 30); i++) { var r = A[i].map(function (x) { return String(x).replace(/\s+/g, ' ').trim(); }); if (r.indexOf('كود') >= 0 && r.some(function (x) { return /الراتب/.test(x); })) { hi = i; H = r; break; } }
+        if (hi < 0) return false;
+        var cC = H.indexOf('كود'), cN = H.findIndex(function (x) { return /الاس/.test(x); }), cS = H.findIndex(function (x) { return /الراتب/.test(x); }), cT = H.findIndex(function (x) { return /انتقال/.test(x); });
+        A.slice(hi + 1).forEach(function (r) { var code = r[cC], nm = String(r[cN] || '').trim(), sal = r[cS]; if (nm && code !== '' && typeof sal === 'number') out.push({ code: String(code), name: nm, salary: sal, transport: cT >= 0 && typeof r[cT] === 'number' ? r[cT] : 0 }); });
+        return out.length > 0;
+      });
+      if (!out.length) throw new Error(tt('مالقيتش شيت المرتبات (الكود / الاسم / الراتب الأساسي)', 'Payroll sheet not found'));
+      return out;
+    }); });
+  }
+  $('#wgF', box).onchange = function () { var f = this.files[0]; if (!f) return; $('#wgR', box).innerHTML = '<p class="muted">' + t('loading') + '</p>';
+    read(f).then(function (rows) { W = rows; return api('hr.wages.preview', { rows: rows }); }).then(function (r) {
+      var ch = r.match.filter(function (o) { return !o.same; });
+      $('#wgR', box).innerHTML = '<div class="toolbar" style="gap:6px;flex-wrap:wrap;margin:8px 0"><span class="pill info">' + tt('في الشيت: ', 'In sheet: ') + W.length + '</span><span class="pill warn">' + tt('هيتغير أجرهم: ', 'Will change: ') + ch.length + '</span><span class="pill ok">' + tt('مطابق: ', 'Same: ') + r.same + '</span>' + (r.unmatched.length ? '<span class="pill bad">' + tt('مش لاقيهم في الموظفين: ', 'Not found: ') + r.unmatched.length + '</span>' : '') + (r.missing.length ? '<span class="pill">' + tt('موظفين مش في الشيت: ', 'Employees not in sheet: ') + r.missing.length + '</span>' : '') + '</div>' +
+        (ch.length ? table([{ l: tt('الكود', 'Code'), k: 'code' }, { l: tt('الاسم', 'Name'), k: 'name' }, { l: tt('أجر التأمين', 'Insured'), k: 'ins', n: 1, f: function (x) { return money(x.ins); } }, { l: tt('الأجر على البرنامج دلوقتي', 'Current wage'), k: 'cur', n: 1, f: function (x) { return money(x.cur); } }, { l: tt('الأجر من الشيت', 'Sheet wage'), k: 'salary', n: 1, f: function (x) { return '<b>' + money(x.salary) + '</b>'; } }, { l: tt('الفرق', 'Diff'), k: 'diff', n: 1, f: function (x) { return '<b class="' + (x.diff < 0 ? 'red' : 'green') + '">' + money(x.diff) + '</b>'; } }, { l: tt('المطابقة', 'Matched by'), k: 'how', f: function (x) { return x.how === 'code' ? tt('بالكود', 'code') : x.how === 'name' ? tt('بالاسم', 'name') + ' (' + esc(x.sheetCode) + ')' : '⚠ ' + tt('الكود والاسم مختلفين: ', 'code/name differ: ') + esc(x.sheetName); } }], ch) : '') +
+        (r.unmatched.length ? '<details style="margin-top:8px"><summary class="red">' + tt('مش لاقيهم في ملف الموظفين', 'Not found in employees') + ' (' + r.unmatched.length + ')</summary>' + table([{ l: tt('الكود', 'Code'), k: 'code' }, { l: tt('الاسم', 'Name'), k: 'name' }, { l: tt('الراتب', 'Salary'), k: 'salary', n: 1, f: function (x) { return money(x.salary); } }], r.unmatched) + '</details>' : '') +
+        (r.missing.length ? '<details style="margin-top:8px"><summary>' + tt('موظفين على البرنامج مش في الشيت (مش هيتغيروا)', 'Employees not in the sheet (unchanged)') + ' (' + r.missing.length + ')</summary>' + table([{ l: tt('الكود', 'Code'), k: 'code' }, { l: tt('الاسم', 'Name'), k: 'name' }, { l: tt('الأجر', 'Wage'), k: 'cur', n: 1, f: function (x) { return money(x.cur); } }], r.missing) + '</details>' : '');
+      $('#wgGo', box).disabled = !ch.length;
+    }).catch(function (e) { $('#wgR', box).innerHTML = ''; fail(e); }); };
+  $('#wgGo', box).onclick = function () { if (!W) return; var cv = $('#wgC', box).value.trim(); confirmBox(tt('تحديث الأجور في ملف الموظفين؟', 'Update wages?'), function () { api('hr.wages.save', { rows: W, confirm: cv }).then(function (r) { toast(tt('اتحدث أجر ', 'Updated ') + r.changed + tt(' موظف', ' employees'), 'ok'); $('#wgR', box).innerHTML = '<p class="green">✔ ' + tt('اتحدث أجر ', 'Updated ') + r.changed + tt(' موظف — احسب المسير تاني من «مسير الرواتب» علشان يتحسب بالأجر الصح.', ' employees — re-run payroll.') + '</p>'; $('#wgGo', box).disabled = true; }).catch(fail); }); };
+}
 function hrKpi(l, v, s, cls) { return '<div class="kpi ' + (cls || '') + '"><div class="l">' + esc(l) + '</div><div class="v">' + v + '</div>' + (s ? '<div class="s small muted">' + s + '</div>' : '') + '</div>'; }
 function hrObjBars(o, money2) { return hBars(Object.keys(o || {}).map(function (k) { return { l: nameOf('Departments', k) || k, v: o[k] }; }).sort(function (a, b) { return b.v - a.v; }), { money: money2 }); }
 
@@ -14924,13 +14985,14 @@ ROUTES.hrpack = function (c) {
 ROUTES.hrimport = function (c) {
   var en = S.lang === 'en'; setTitle(t('hrImport'));
   var rows = [], jobs = [];
-  c.innerHTML = '<div class="card"><p class="small muted">' + tt('ارفع ملف التأمينات (Excel أو نص) — البرنامج بيقرا: الاسم، الوظيفة، الرقم القومي، التليفون، الرقم التأميني، تاريخ الاشتراك، الأجر التأميني، الأجر الشامل، ولو فيه عمود رصيد إجازات بيتسجل رصيد مرحل. الموظف الموجود بيتحدث بالرقم القومي، والجديد بياخد كود جديد. الأجر الأساسي = الأجر التأميني، والبدلات = الشامل − التأميني (لو الموظف ملوش أجر متسجل).', 'Upload the insurance file. Existing employees are matched by national ID; new ones get a new code.') + '</p>' +
+  c.innerHTML = '<div class="card" id="wgCard"></div><div class="card"><p class="small muted">' + tt('ارفع ملف التأمينات (Excel أو نص) — البرنامج بيقرا: الاسم، الوظيفة، الرقم القومي، التليفون، الرقم التأميني، تاريخ الاشتراك، الأجر التأميني، الأجر الشامل، ولو فيه عمود رصيد إجازات بيتسجل رصيد مرحل. الموظف الموجود بيتحدث بالرقم القومي، والجديد بياخد كود جديد. الأجر الأساسي = الأجر التأميني، والبدلات = الشامل − التأميني (لو الموظف ملوش أجر متسجل).', 'Upload the insurance file. Existing employees are matched by national ID; new ones get a new code.') + '</p>' +
     '<div class="grid g4"><div class="fld"><label>' + tt('الملف', 'File') + '</label><input type="file" class="in" id="iiF" accept=".xlsx,.xls,.csv,.txt"></div>' +
     '<div class="fld"><label>' + tt('تاريخ الرصيد المرحل', 'Carried balance date') + '</label><input type="date" class="in" id="iiOD" value="' + (S.meta.settings.OPEN_DATE ? String(S.meta.settings.OPEN_DATE).substring(0, 10) : '2027-01-01') + '"></div>' +
     '<div class="fld"><label>' + tt('الوردية الافتراضية للجديد', 'Default shift') + '</label>' + selHtml(optList('Shifts'), '', 'id="iiSh"') + '</div>' +
     '<div class="fld"><label><input type="checkbox" id="iiW" checked> ' + tt('ناخد الأجور من الملف', 'Take wages from file') + '</label><label><input type="checkbox" id="iiP" checked> ' + tt('نعمل الهيكل الوظيفي من المسميات', 'Create positions from job titles') + '</label></div></div></div><div id="iiB"></div>';
   var deptGuess = function (j) { j = hrNorm(j); return /مخزن|مخازن|كلارك|سائق/.test(j) ? 'D60' : /مالي|محاسب/.test(j) ? 'D20' : /شئون العاملين|موارد|اداري/.test(j) ? 'D70' : /مدير مصنع/.test(j) ? 'D10' : /تخطيط/.test(j) ? 'D40' : /مبيعات/.test(j) ? 'D30' : /مشتريات/.test(j) ? 'D80' : /امن|حارس/.test(j) ? 'D90' : 'D50'; };
   var secGuess = function (j) { j = hrNorm(j); return /طباع/.test(j) ? 'الطباعة' : /مضلع|سليتر|نشا/.test(j) ? 'خط الإنتاج' : /فولدر/.test(j) ? 'اللصق' : /دبوس/.test(j) ? 'الدبوس' : /صيانه|ميكانيكا|كهرب/.test(j) ? 'الصيانة' : /جوده/.test(j) ? 'الجودة' : /صاله|انتاج|تشغيل/.test(j) ? 'الإنتاج' : ''; };
+  hrWagesCard($('#wgCard', c));
   $('#iiF').onchange = function () {
     var f = this.files[0]; if (!f) return;
     hrReadRows(f).then(function (all) {
