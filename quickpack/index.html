@@ -5047,6 +5047,7 @@ function route_(user, a, p) {
     case 'hr.ins.import': return HRX.insImport(user, p);
     case 'hr.wages.preview': return HRX.wagesPreview(user, p);   // الأجر الفعلي من شيت المرتبات
     case 'hr.wages.save': return HRX.wagesApply(user, p);
+    case 'hr.wages.undoSave': return HRX.wagesUndo(user, p);
     case 'hr.pack.load': return HRX.packLoad(user, p);
     case 'hr.fp.enable': return HRX.fpEnable(user);
     case 'hr.payroll.pay': return HRX.payrollPay(user, p);
@@ -8246,15 +8247,29 @@ var HRX = {
   /* ---------- استيراد ملف التأمينات ---------- */
   /** الأجر الفعلي من شيت المرتبات (كود، اسم، الراتب الأساسي، بدل الانتقال): بيطابق بالكود (مع مراجعة الاسم) وإلا بالاسم
    *  الأجر = الراتب الأساسي في الشيت (والبدلات صفر) — أجر التأمين مابيتغيرش. معاينة الأول، والتطبيق بكلمة «تطبيق». */
+  /** اسم للمطابقة: من غير ألقاب (أ. / م. / د.) ومن غير مسافات زيادة، والهمزات والتاء المربوطة والياء موحدين، و«عبد ال» ملزوقة */
+  wName_: function (x) { return this.norm(String(x || '').replace(/^\s*(أ|ا|م|د|ك|ح)\s*[\/.]\s*/, '').replace(/[.\/\\\-_,،]/g, ' ')).replace(/عبد\s+/g, 'عبد').replace(/\s+/g, ' ').trim(); },
+  /** المطابقة بالاسم: نفس الاسم، أو اسم الشيت بداية اسم البرنامج (الشيت بيكتب 4 أسماء والبرنامج 5) أو العكس — ولازم تبقى واحدة بس */
+  wFind_: function (nm, E) {
+    var self = this, k = self.wName_(nm), ks = k.replace(/\s/g, ''); if (!k) return { e: null, cands: [] };
+    var sp = function (e) { return self.wName_(e.name).replace(/\s/g, ''); };
+    var ex = E.filter(function (e) { return sp(e) === ks; }); if (ex.length === 1) return { e: ex[0], how: 'name' };
+    // اسم الشيت أقصر أو أطول من اسم البرنامج (4 أسماء قصاد 5) — ولازم يبقى واحد بس، والجزء المشترك مش أقل من 3 أسماء
+    var pre = ks.length >= 10 ? E.filter(function (e) { var es = sp(e); return es && es !== ks && (es.indexOf(ks) === 0 || ks.indexOf(es) === 0) && Math.min(es.length, ks.length) >= 10 && Math.min(self.wName_(e.name).split(' ').length, k.split(' ').length) >= 3; }) : [];
+    if (pre.length === 1) return { e: pre[0], how: 'name~' };
+    var t2 = k.split(' ').slice(0, 2).join(''), c2 = E.filter(function (e) { return sp(e).indexOf(t2) === 0; });
+    return { e: null, cands: (pre.length ? pre : c2).slice(0, 4).map(function (e) { return e.code + ' ' + e.name; }) };
+  },
   wagesPlan_: function (rows) {
-    var self = this, E = DB.all('Employees'), byCode = {}, byName = {}, out = { match: [], same: 0, unmatched: [], missing: [] }, seen = {};
-    E.forEach(function (e) { byCode[String(e.code)] = e; byName[self.norm(e.name).replace(/\s/g, '')] = e; });
-    (rows || []).forEach(function (r) {
+    var self = this, E = DB.all('Employees'), byCode = {}, out = { match: [], same: 0, unmatched: [], missing: [] }, seen = {};
+    E.forEach(function (e) { byCode[String(e.code)] = e; });
+    (rows || []).forEach(function (r, ix) {
       var code = String(r.code || '').trim(), nm = String(r.name || '').trim(), sal = U.r(U.n(r.salary), 2), tr = U.r(U.n(r.transport), 2); if (!nm && !code) return;
-      var e = byCode[code], how = 'code';
-      if (e && nm && self.norm(e.name).replace(/\s/g, '').indexOf(self.norm(nm).replace(/\s/g, '').slice(0, 8)) < 0) { var e2 = byName[self.norm(nm).replace(/\s/g, '')]; if (e2) { e = e2; how = 'name'; } else how = 'code?'; }
-      if (!e) { e = byName[self.norm(nm).replace(/\s/g, '')]; how = 'name'; }
-      if (!e) { out.unmatched.push({ code: code, name: nm, salary: sal }); return; }
+      // الاسم هو الأساس (أكواد الشيت ممكن تبقى غير أكواد البرنامج) — الكود بيتاخد بس لو الاسم كمان مطابق، والاختيار اليدوي من المعاينة له الأولوية
+      var f = r.emp && byCode[String(r.emp)] ? { e: byCode[String(r.emp)], how: 'manual' } : self.wFind_(nm, E), e = f.e, how = f.how;
+      var ec = byCode[code]; if (!e && ec && (!nm || self.wName_(ec.name).indexOf(self.wName_(nm).split(' ').slice(0, 2).join(' ')) === 0)) { e = ec; how = 'code'; }
+      if (!e) { out.unmatched.push({ idx: ix, code: code, name: nm, salary: sal, cands: (f.cands || []).join(' | ') }); return; }
+      if (seen[e.code]) { out.unmatched.push({ idx: ix, code: code, name: nm, salary: sal, cands: 'متكرر مع ' + e.code + ' ' + e.name }); return; }
       seen[e.code] = 1;
       var cur = U.r(U.n(e.basic) + U.n(e.allow), 2), o = { code: e.code, sheetCode: code, name: e.name, sheetName: nm, how: how, curBasic: U.n(e.basic), curAllow: U.n(e.allow), cur: cur, ins: U.n(e.insSalary), salary: sal, transport: tr, curTransport: U.n(e.transport), diff: U.r(sal - cur, 2) };
       if (Math.abs(o.diff) < 0.01 && (!tr || Math.abs(tr - o.curTransport) < 0.01)) { out.same++; o.same = 1; }
@@ -8262,13 +8277,21 @@ var HRX = {
     });
     E.forEach(function (e) { if (!seen[e.code] && e.status !== 'LEFT') out.missing.push({ code: e.code, name: e.name, cur: U.r(U.n(e.basic) + U.n(e.allow), 2), ins: U.n(e.insSalary) }); });
     out.changed = out.match.filter(function (o) { return !o.same; }).length;
+    out.last = U.json(U.setting('WAGES_UNDO', ''), null);
     return out;
+  },
+  /** تراجع عن آخر تحديث أجور (بيرجع الأجر القديم للموظفين اللي اتغيروا) */
+  wagesUndo: function (user, p) {
+    AUTH.require(user, 'hr'); var u = U.json(U.setting('WAGES_UNDO', ''), null); if (!u || !u.rows) throw new Error('ERR_NOTFOUND');
+    var n = 0; Object.keys(u.rows).forEach(function (c) { var r = u.rows[c]; if (DB.get('Employees', c)) { DB.update('Employees', c, { basic: r.basic, allow: r.allow, transport: r.transport }); n++; } });
+    DB.upsert('Settings', { key: 'WAGES_UNDO', value: '', note: 'اتعمل تراجع' }); audit_(user.username, 'HR_WAGES_UNDO', 'Employees', '', { n: n }); return { restored: n };
   },
   wagesPreview: function (user, p) { AUTH.require(user, 'hr'); return this.wagesPlan_(p.rows); },
   wagesApply: function (user, p) {
     AUTH.require(user, 'hr'); if (p.confirm !== 'تطبيق') throw new Error('ERR_CONFIRM');
-    var P = this.wagesPlan_(p.rows), n = 0;
-    P.match.forEach(function (o) { if (o.same) return; var up = { basic: o.salary, allow: 0 }; if (o.transport) up.transport = o.transport; DB.update('Employees', o.code, up); n++; });
+    var P = this.wagesPlan_(p.rows), n = 0, undo = { at: U.now(), by: user.username, rows: {} };
+    P.match.forEach(function (o) { if (o.same) return; var e = DB.get('Employees', o.code); undo.rows[o.code] = { basic: e.basic, allow: e.allow, transport: e.transport === undefined ? '' : e.transport, name: e.name }; var up = { basic: o.salary, allow: 0 }; if (o.transport) up.transport = o.transport; DB.update('Employees', o.code, up); n++; });
+    DB.upsert('Settings', { key: 'WAGES_UNDO', value: JSON.stringify(undo), note: 'الأجور قبل آخر تحديث من شيت المرتبات (للتراجع)' });
     audit_(user.username, 'HR_WAGES_IMPORT', 'Employees', '', { changed: n, unmatched: P.unmatched.length });
     return { changed: n, unmatched: P.unmatched.length, missing: P.missing.length };
   },
@@ -12117,7 +12140,8 @@ function docEditor(c, R0) {
         if (mkLock) cell = cell.replace('<select', '<select disabled title="' + tt('نفس المورد اللي في رأس الإذن', 'Same as the header supplier') + '"');
         if (k === 'item' && v && type !== 'SO') { var itx = mapOf('Items')[v] || {}; cell += '<div class="small muted" style="max-width:320px;white-space:normal">' + esc(itx.code ? nameOf('Items', v) : (l.desc || '')) + (itx.type === 'REEL' && (n(itx.width) || n(itx.gsm)) ? ' — <b style="color:var(--text)">' + tt('مقاس ', 'W ') + fmt(itx.width) + tt(' سم × جرام ', ' cm × ') + fmt(itx.gsm) + (S.lang === 'en' ? ' gsm' : '') + '</b>' : '') + '</div>'; }
         /* ＋ إضافة صنف من جوه المستند (أمر البيع / عرض السعر: صنف عميل بالمقاسات — باقي المستندات: صنف مخزني) */
-        if (k === 'item' && ed && !RCV && ['RET', 'ISS'].indexOf(type) < 0) cell += qaBtn('data-qaitem="' + i + '"', type === 'SO' || type === 'QUO' ? tt('إضافة صنف عميل جديد (بالمقاسات + صورة المكت)', 'Add a new customer item') : tt('إضافة صنف جديد', 'Add a new item')) + (v && mapOf('Items')[v] && ['FG', 'TRD'].indexOf(mapOf('Items')[v].type) >= 0 ? ' <button type="button" class="btn sm ghost" data-qaarc="' + esc(v) + '" title="' + tt('أرشيف الصنف (صور المكت / النموذج)', 'Item archive') + '">📎</button><div data-mkcode="' + esc(v) + '" style="margin-top:4px"></div>' : '');
+        if (k === 'item' && ed && !RCV && ['RET', 'ISS'].indexOf(type) < 0) cell += '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px"><button type="button" class="btn sm" data-qaitem="' + i + '" title="' + esc(type === 'SO' || type === 'QUO' ? tt('إضافة صنف عميل جديد (بالمقاسات + صورة المكت)', 'Add a new customer item') : tt('إضافة صنف جديد', 'Add a new item')) + '">＋ ' + tt('صنف جديد', 'New item') + '</button>' + (v && mapOf('Items')[v] && ['FG', 'TRD'].indexOf(mapOf('Items')[v].type) >= 0 ? '<button type="button" class="btn sm" data-qaarc="' + esc(v) + '">📎 ' + tt('صور المكت / النموذج', 'Mock-up photos') + '</button>' : '') + '</div>' + (v && mapOf('Items')[v] && ['FG', 'TRD'].indexOf(mapOf('Items')[v].type) >= 0 ? '<div data-mkcode="' + esc(v) + '" style="margin-top:4px"></div>' : '');
+        else if (k === 'item' && !ed && v && mapOf('Items')[v] && ['FG', 'TRD'].indexOf(mapOf('Items')[v].type) >= 0) cell += '<div style="margin-top:4px"><button type="button" class="btn sm" data-qaarc="' + esc(v) + '">📎 ' + tt('صور المكت / النموذج', 'Mock-up photos') + '</button></div><div data-mkcode="' + esc(v) + '" style="margin-top:4px"></div>';
         /* تكويد صنف البكر من نوع الورق + المقاس + الجرام في التوريد */
         if (k === 'item' && ed && !RCV && dt.stock === 'IN' && cols.indexOf('reel') >= 0) cell += '<button class="btn sm ghost" data-rcode="' + i + '" title="' + tt('كود صنف من نوع الورق والمقاس والجرام', 'Item code from paper/width/gsm') + '">＋ ' + tt('كود بكر', 'Reel code') + '</button>';
         if (k === 'reel' && ed && dt.stock !== 'IN') cell += reelHint(l, i);
@@ -14872,15 +14896,22 @@ function hrWagesCard(box) {
     }); });
   }
   $('#wgF', box).onchange = function () { var f = this.files[0]; if (!f) return; $('#wgR', box).innerHTML = '<p class="muted">' + t('loading') + '</p>';
-    read(f).then(function (rows) { W = rows; return api('hr.wages.preview', { rows: rows }); }).then(function (r) {
+    read(f).then(function (rows) { W = rows; prev(); }).catch(function (e) { $('#wgR', box).innerHTML = ''; fail(e); }); };
+  function prev() {
+    api('hr.wages.preview', { rows: W }).then(function (r) {
       var ch = r.match.filter(function (o) { return !o.same; });
       $('#wgR', box).innerHTML = '<div class="toolbar" style="gap:6px;flex-wrap:wrap;margin:8px 0"><span class="pill info">' + tt('في الشيت: ', 'In sheet: ') + W.length + '</span><span class="pill warn">' + tt('هيتغير أجرهم: ', 'Will change: ') + ch.length + '</span><span class="pill ok">' + tt('مطابق: ', 'Same: ') + r.same + '</span>' + (r.unmatched.length ? '<span class="pill bad">' + tt('مش لاقيهم في الموظفين: ', 'Not found: ') + r.unmatched.length + '</span>' : '') + (r.missing.length ? '<span class="pill">' + tt('موظفين مش في الشيت: ', 'Employees not in sheet: ') + r.missing.length + '</span>' : '') + '</div>' +
-        (ch.length ? table([{ l: tt('الكود', 'Code'), k: 'code' }, { l: tt('الاسم', 'Name'), k: 'name' }, { l: tt('أجر التأمين', 'Insured'), k: 'ins', n: 1, f: function (x) { return money(x.ins); } }, { l: tt('الأجر على البرنامج دلوقتي', 'Current wage'), k: 'cur', n: 1, f: function (x) { return money(x.cur); } }, { l: tt('الأجر من الشيت', 'Sheet wage'), k: 'salary', n: 1, f: function (x) { return '<b>' + money(x.salary) + '</b>'; } }, { l: tt('الفرق', 'Diff'), k: 'diff', n: 1, f: function (x) { return '<b class="' + (x.diff < 0 ? 'red' : 'green') + '">' + money(x.diff) + '</b>'; } }, { l: tt('المطابقة', 'Matched by'), k: 'how', f: function (x) { return x.how === 'code' ? tt('بالكود', 'code') : x.how === 'name' ? tt('بالاسم', 'name') + ' (' + esc(x.sheetCode) + ')' : '⚠ ' + tt('الكود والاسم مختلفين: ', 'code/name differ: ') + esc(x.sheetName); } }], ch) : '') +
-        (r.unmatched.length ? '<details style="margin-top:8px"><summary class="red">' + tt('مش لاقيهم في ملف الموظفين', 'Not found in employees') + ' (' + r.unmatched.length + ')</summary>' + table([{ l: tt('الكود', 'Code'), k: 'code' }, { l: tt('الاسم', 'Name'), k: 'name' }, { l: tt('الراتب', 'Salary'), k: 'salary', n: 1, f: function (x) { return money(x.salary); } }], r.unmatched) + '</details>' : '') +
+        (ch.length ? table([{ l: tt('الكود', 'Code'), k: 'code' }, { l: tt('الاسم', 'Name'), k: 'name' }, { l: tt('أجر التأمين', 'Insured'), k: 'ins', n: 1, f: function (x) { return money(x.ins); } }, { l: tt('الأجر على البرنامج دلوقتي', 'Current wage'), k: 'cur', n: 1, f: function (x) { return money(x.cur); } }, { l: tt('الأجر من الشيت', 'Sheet wage'), k: 'salary', n: 1, f: function (x) { return '<b>' + money(x.salary) + '</b>'; } }, { l: tt('الفرق', 'Diff'), k: 'diff', n: 1, f: function (x) { return '<b class="' + (x.diff < 0 ? 'red' : 'green') + '">' + money(x.diff) + '</b>'; } }, { l: tt('في الشيت', 'In sheet'), k: 'sheetName', f: function (x) { return '<span class="small">' + esc(x.sheetCode) + ' — ' + esc(x.sheetName) + '</span>'; } }, { l: tt('المطابقة', 'Matched by'), k: 'how', f: function (x) { return x.how === 'code' ? tt('بالكود', 'code') : x.how === 'name' ? tt('نفس الاسم', 'same name') : '<span class="warn">' + tt('اسم قريب — راجعه', 'similar name — check') + '</span>'; } }], ch) : '') +
+        (r.unmatched.length ? '<details style="margin-top:8px"><summary class="red">' + tt('مش لاقيهم في ملف الموظفين', 'Not found in employees') + ' (' + r.unmatched.length + ')</summary>' + table([{ l: tt('الكود', 'Code'), k: 'code' }, { l: tt('الاسم', 'Name'), k: 'name' }, { l: tt('الراتب', 'Salary'), k: 'salary', n: 1, f: function (x) { return money(x.salary); } }, { l: tt('أقرب أسماء على البرنامج', 'Closest'), k: 'cands', f: function (x) { return '<span class="small muted">' + esc(x.cands || '') + '</span>'; } }, { l: tt('اختار الموظف (لو موجود)', 'Pick employee'), k: 'pick', f: function (x) { return '<input class="in" data-wm="' + x.idx + '" style="min-width:200px" placeholder="' + tt('كود أو اسم', 'code or name') + '">'; } }], r.unmatched) + '<div class="toolbar" style="margin-top:6px"><button class="btn sm" id="wgRe">🔁 ' + tt('معاينة تاني بالاختيارات', 'Re-preview with picks') + '</button></div>' + '</details>' : '') +
         (r.missing.length ? '<details style="margin-top:8px"><summary>' + tt('موظفين على البرنامج مش في الشيت (مش هيتغيروا)', 'Employees not in the sheet (unchanged)') + ' (' + r.missing.length + ')</summary>' + table([{ l: tt('الكود', 'Code'), k: 'code' }, { l: tt('الاسم', 'Name'), k: 'name' }, { l: tt('الأجر', 'Wage'), k: 'cur', n: 1, f: function (x) { return money(x.cur); } }], r.missing) + '</details>' : '');
+      if (r.last && r.last.rows && Object.keys(r.last.rows).length) $('#wgR', box).insertAdjacentHTML('afterbegin', '<div class="toolbar" style="margin:6px 0"><span class="small muted">' + tt('آخر تحديث: ', 'Last update: ') + esc(String(r.last.at || '').substring(0, 16)) + ' — ' + Object.keys(r.last.rows).map(function (k) { return esc(k + ' ' + (r.last.rows[k].name || '')); }).join('، ') + '</span><button class="btn sm warn" id="wgUndo">↩ ' + tt('تراجع عن آخر تحديث', 'Undo last update') + '</button></div>');
+      $$('[data-wm]', box).forEach(function (el) { attachAC(el, hrEmpOpts); });
+      var rb = $('#wgRe', box); if (rb) rb.onclick = function () { $$('[data-wm]', box).forEach(function (el) { var v = el.value.trim().split(' ')[0]; if (v) W[+el.dataset.wm].emp = v; }); prev(); };
+      var ub = $('#wgUndo', box); if (ub) ub.onclick = function () { confirmBox(tt('ترجيع الأجور القديمة للموظفين دول؟', 'Restore previous wages?'), function () { api('hr.wages.undoSave', {}).then(function (x) { toast(tt('اترجع أجر ', 'Restored ') + x.restored, 'ok'); if (W) prev(); }).catch(fail); }); };
       $('#wgGo', box).disabled = !ch.length;
-    }).catch(function (e) { $('#wgR', box).innerHTML = ''; fail(e); }); };
-  $('#wgGo', box).onclick = function () { if (!W) return; var cv = $('#wgC', box).value.trim(); confirmBox(tt('تحديث الأجور في ملف الموظفين؟', 'Update wages?'), function () { api('hr.wages.save', { rows: W, confirm: cv }).then(function (r) { toast(tt('اتحدث أجر ', 'Updated ') + r.changed + tt(' موظف', ' employees'), 'ok'); $('#wgR', box).innerHTML = '<p class="green">✔ ' + tt('اتحدث أجر ', 'Updated ') + r.changed + tt(' موظف — احسب المسير تاني من «مسير الرواتب» علشان يتحسب بالأجر الصح.', ' employees — re-run payroll.') + '</p>'; $('#wgGo', box).disabled = true; }).catch(fail); }); };
+    }).catch(function (e) { $('#wgR', box).innerHTML = ''; fail(e); });
+  }
+  $('#wgGo', box).onclick = function () { if (!W) return; var cv = $('#wgC', box).value.trim(); confirmBox(tt('تحديث الأجور في ملف الموظفين؟', 'Update wages?'), function () { api('hr.wages.save', { rows: W, confirm: cv }).then(function (r) { toast(tt('اتحدث أجر ', 'Updated ') + r.changed + tt(' موظف', ' employees'), 'ok'); $('#wgR', box).innerHTML = '<p class="green">✔ ' + tt('اتحدث أجر ', 'Updated ') + r.changed + tt(' موظف — احسب المسير تاني من «مسير الرواتب» علشان يتحسب بالأجر الصح.', ' employees — re-run payroll.') + '</p>'; $('#wgGo', box).disabled = true; setTimeout(prev, 400); }).catch(fail); }); };
 }
 function hrKpi(l, v, s, cls) { return '<div class="kpi ' + (cls || '') + '"><div class="l">' + esc(l) + '</div><div class="v">' + v + '</div>' + (s ? '<div class="s small muted">' + s + '</div>' : '') + '</div>'; }
 function hrObjBars(o, money2) { return hBars(Object.keys(o || {}).map(function (k) { return { l: nameOf('Departments', k) || k, v: o[k] }; }).sort(function (a, b) { return b.v - a.v; }), { money: money2 }); }
