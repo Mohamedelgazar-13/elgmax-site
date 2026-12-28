@@ -949,7 +949,7 @@ var PlanCalc = (function () {
   function requirements(o) {
     var L = [['Face', 'pFace', 'gFace', 'uFace', 'وش'], ['Fl1', 'pFl1', 'gFl1', 'uFl1', 'سنه 1'], ['Med', 'pMed', 'gMed', 'uMed', 'حشو'], ['Fl2', 'pFl2', 'gFl2', 'uFl2', 'سنه 2'], ['Back', 'pBack', 'gBack', 'uBack', 'ظهر']];
     // أسماء الطبقات بحرف السنة (زي الاستمارة): C/B ← وش · سنه C · ظهر C · سنه B · ظهر B
-    var FL = (String(o.flute || '').toUpperCase().match(/[A-Z]/g) || []).filter(function (x, i, a) { return a.indexOf(x) === i; });
+    var FL = (String(o.flute || '').toUpperCase().match(/[A-Z]/g) || []).filter(function (x, i, a) { return a.indexOf(x) === i; }).sort(function (a, b) { var o = 'FEBCA'; return (o.indexOf(a) < 0 ? 9 : o.indexOf(a)) - (o.indexOf(b) < 0 ? 9 : o.indexOf(b)); });
     if (FL.length >= 2) { L[1][4] = 'سنه ' + FL[0]; L[2][4] = 'ظهر ' + FL[0]; L[3][4] = 'سنه ' + FL[1]; L[4][4] = 'ظهر ' + FL[1]; }
     else if (FL.length === 1) { L[1][4] = 'سنه ' + FL[0]; L[4][4] = 'ظهر ' + FL[0]; }
     return L.filter(function (x) { return n(o[x[2]]) > 0; }).map(function (x) {
@@ -1335,7 +1335,7 @@ var PlanCalc = (function () {
   function requirements(o) {
     var L = [['Face', 'pFace', 'gFace', 'uFace', 'وش'], ['Fl1', 'pFl1', 'gFl1', 'uFl1', 'سنه 1'], ['Med', 'pMed', 'gMed', 'uMed', 'حشو'], ['Fl2', 'pFl2', 'gFl2', 'uFl2', 'سنه 2'], ['Back', 'pBack', 'gBack', 'uBack', 'ظهر']];
     // أسماء الطبقات بحرف السنة (زي الاستمارة): C/B ← وش · سنه C · ظهر C · سنه B · ظهر B
-    var FL = (String(o.flute || '').toUpperCase().match(/[A-Z]/g) || []).filter(function (x, i, a) { return a.indexOf(x) === i; });
+    var FL = (String(o.flute || '').toUpperCase().match(/[A-Z]/g) || []).filter(function (x, i, a) { return a.indexOf(x) === i; }).sort(function (a, b) { var o = 'FEBCA'; return (o.indexOf(a) < 0 ? 9 : o.indexOf(a)) - (o.indexOf(b) < 0 ? 9 : o.indexOf(b)); });
     if (FL.length >= 2) { L[1][4] = 'سنه ' + FL[0]; L[2][4] = 'ظهر ' + FL[0]; L[3][4] = 'سنه ' + FL[1]; L[4][4] = 'ظهر ' + FL[1]; }
     else if (FL.length === 1) { L[1][4] = 'سنه ' + FL[0]; L[4][4] = 'ظهر ' + FL[0]; }
     return L.filter(function (x) { return n(o[x[2]]) > 0; }).map(function (x) {
@@ -2723,6 +2723,14 @@ var WF = {
       l.purQty = q0; l.purUnit = l.unit; l.conv = c; l.qty = U.r(q0 * c, 4); l.unit = it.unit || l.unit;
       if (l.price !== '' && l.price !== undefined) { l.purPrice = U.n(l.price); l.price = U.r(U.n(l.price) / c, 6); }
     });
+    // عملة أجنبية (شراء بالدولار/اليورو …): الأسعار بتتكتب بعملة المورد ← بتتسجل بالجنيه بسعر الصرف (المخزون والقيود بالجنيه)، والقيمة بالعملة محفوظة
+    var fxX = typeof doc.extra === 'object' && doc.extra ? doc.extra : (doc.extra = U.json(doc.extra)), fxOn = FX.DOCS[doc.type] && fxX.currency && fxX.currency !== FX.base();
+    if (fxOn) {
+      var rate = U.n(fxX.fxRate); if (!(rate > 0)) throw new Error('ERR_FX_RATE');
+      lines.forEach(function (l) { if (l.price === '' || l.price === undefined) return; l.fcPrice = U.n(l.price); l.price = U.r(U.n(l.price) * rate, 6); });
+      if (dt.lines === 'NONE') { fxX.fcTotal = U.n(doc.total); doc.total = U.r(U.n(doc.total) * rate, 2); }
+      if (U.n(doc.discount)) { fxX.fcDiscount = U.n(doc.discount); doc.discount = U.r(U.n(doc.discount) * rate, 2); }
+    } else if (FX.DOCS[doc.type]) { delete fxX.fcTotal; delete fxX.fcNet; delete fxX.fcDiscount; if (!fxX.currency) delete fxX.fxRate; }
     lines.forEach(function (l, i) {
       l.line = i + 1;
       if (dt.lines === 'SO' && Array.isArray(l.subs) && l.subs.length) { var sq = U.sum(l.subs, 'qty'); if (sq) l.qty = sq; }
@@ -2747,6 +2755,7 @@ var WF = {
     doc.wht = U.r((doc.total - U.n(doc.discount)) * whtPct / 100, 2);
     doc.net = U.r(doc.total - U.n(doc.discount) + doc.tax - doc.wht, 2);
     if (dt.lines === 'NONE' && !doc.net) doc.net = U.n(doc.total);
+    if (fxOn) { fxX.fcNet = U.r(doc.net / U.n(fxX.fxRate), 2); if (dt.lines !== 'NONE') fxX.fcTotal = U.r(doc.total / U.n(fxX.fxRate), 2); }
     if (TRANS.DOCS[doc.type]) TRANS.calc(doc, lines);   // النولون + المصاريف، وضريبة الخصم على النولون بس، والطرف = صاحب العربية
     if (doc.type === 'JV') {
       var dr = U.sum(lines, 'debit'), cr = U.sum(lines, 'credit');
@@ -3361,7 +3370,7 @@ var INV = {
 
 /** أسماء الطبقات حسب نوع التضليع (زي الاستمارة): سنة واحدة B ← وش · سنه B · ظهر B — دبل C/B ← وش · سنه C · ظهر C · سنه B · ظهر B */
 function LAYER_NAMES_(fl) {
-  var L = (String(fl || '').toUpperCase().match(/[A-Z]/g) || []).filter(function (x, i, a) { return a.indexOf(x) === i; }), o = { Face: 'وش' };
+  var L = (String(fl || '').toUpperCase().match(/[A-Z]/g) || []).filter(function (x, i, a) { return a.indexOf(x) === i; }).sort(function (a, b) { var o = 'FEBCA'; return (o.indexOf(a) < 0 ? 9 : o.indexOf(a)) - (o.indexOf(b) < 0 ? 9 : o.indexOf(b)); }), o = { Face: 'وش' };
   if (L.length >= 2) { o.Fl1 = 'سنه ' + L[0]; o.Med = 'ظهر ' + L[0]; o.Fl2 = 'سنه ' + L[1]; o.Back = 'ظهر ' + L[1]; }
   else if (L.length === 1) { o.Fl1 = 'سنه ' + L[0]; o.Med = 'حشو (زيادة)'; o.Fl2 = 'سنه تانية (زيادة)'; o.Back = 'ظهر ' + L[0]; }
   else { o.Fl1 = 'سنه 1'; o.Med = 'حشو'; o.Fl2 = 'سنه 2'; o.Back = 'ظهر'; }
@@ -4032,8 +4041,13 @@ var ACC = {
         break;
       case 'PAY':
         var cbP = DB.get('CashBanks', d.cashBank); if (!cbP) throw new Error('ERR_CASHBANK');
-        add(ex.account || (d.partyType === 'CUST' ? self.acc('AR') : d.partyType === 'EMP' ? self.acc('ADV') : self.acc('AP')), U.n(d.net || d.total), 0, ex.account ? {} : P);
-        add(cbP.account, 0, U.n(d.net || d.total), { desc: d.notes || ex.chequeNo || '', partyType: cbP.kind === 'PCHQ' ? d.partyType : '', party: cbP.kind === 'PCHQ' ? d.party : '' });
+        var payAmt = U.n(d.net || d.total), apAmt = payAmt;
+        if (d.partyType === 'SUPP' && !ex.account && ex.currency && ex.currency !== FX.base() && U.n(ex.fcTotal || ex.fcNet)) {   // دفع للمورد بالعملة: المورد بمتوسط سعر فواتيره، والفرق فروق عملة
+          var br = FX.bookRate(d.party, ex.currency, d.id); if (br > 0) apAmt = U.r(U.n(ex.fcTotal || ex.fcNet) * br, 2);
+        }
+        add(ex.account || (d.partyType === 'CUST' ? self.acc('AR') : d.partyType === 'EMP' ? self.acc('ADV') : self.acc('AP')), apAmt, 0, ex.account ? {} : P);
+        if (Math.abs(payAmt - apAmt) >= 0.01) add(self.acc('FX_DIFF'), payAmt > apAmt ? U.r(payAmt - apAmt, 2) : 0, apAmt > payAmt ? U.r(apAmt - payAmt, 2) : 0, { desc: 'فروق تقييم عملة ' + ex.currency + ' — ' + (d.no || '') });
+        add(cbP.account, 0, payAmt, { desc: d.notes || ex.chequeNo || '', partyType: cbP.kind === 'PCHQ' ? d.partyType : '', party: cbP.kind === 'PCHQ' ? d.party : '' });
         break;
       case 'OBGL':
         var odr = 0, ocr = 0;
@@ -4180,9 +4194,16 @@ var ACC = {
       if (f.from && String(g.date) < f.from) { open += U.n(g.debit) - U.n(g.credit); return; }
       if (!out.length) bal = open;
       bal += U.n(g.debit) - U.n(g.credit);
-      out.push({ date: g.date, jv: g.jv, docType: g.docType, docNo: g.docNo, account: g.account, accountName: (accs[g.account] || {}).nameAr, party: g.party, batch: g.batch, ccCode: g.ccCode, desc: g.desc, debit: U.n(g.debit), credit: U.n(g.credit), balance: U.r(bal) });
+      out.push({ docId: g.docId, date: g.date, jv: g.jv, docType: g.docType, docNo: g.docNo, account: g.account, accountName: (accs[g.account] || {}).nameAr, party: g.party, batch: g.batch, ccCode: g.ccCode, desc: g.desc, debit: U.n(g.debit), credit: U.n(g.credit), balance: U.r(bal) });
     });
     var res = { open: U.r(open), rows: out, close: U.r(out.length ? bal : open) };
+    if (f.party) {   // كشف المورد: القيمة بالعملة جنب كل حركة + الرصيد بالعملة
+      var dc = {}; out.forEach(function (r) {
+        var d = r.docId ? (dc[r.docId] = dc[r.docId] || DB.get('Docs', r.docId)) : null; if (!d) return; var x = U.json(d.extra); if (!x.currency || x.currency === FX.base() || !FX.DOCS[d.type]) return;
+        var fcAmt = d.type === 'PAY' || d.type === 'RCPT' ? U.n(x.fcTotal || x.fcNet) : U.n(x.fcNet); r.currency = x.currency; r.fxRate = U.n(x.fxRate); r.fc = U.r((r.debit > 0 ? 1 : -1) * fcAmt, 2);
+      });
+      res.fc = FX.balances(f.party);
+    }
     if (f.withUnposted) {   // كشف الحساب: الحركات اللي لسه ما اترحلتش بتظهر تحت بحالتها، ومش بتدخل الرصيد المرحّل
       var accs2 = accs, up = this.unposted({ to: f.to }).filter(function (g) {
         if (f.account && String(g.account).indexOf(String(f.account)) !== 0) return false;
@@ -5691,7 +5712,7 @@ function storeNotes4_() {
 }
 /** ترقيم أوامر التوريد (= رقم الباتش) يبدأ من P1/3374 — بيتحفظ في الإعدادات، و«مسح العمليات» بيرجّع العداد له. علامته SUP_WT_V = 5 */
 function soStart5_() {
-  if (U.n(U.setting('SUP_WT_V', 0)) === 5) { finish6_(); return; }
+  if (U.n(U.setting('SUP_WT_V', 0)) >= 5) { finish6_(); return; }
   if (U.n(U.setting('SUP_WT_V', 0)) !== 4) return;
   if (!DB.get('Settings', 'SO_START_NO')) DB.insert('Settings', { key: 'SO_START_NO', value: 3374, note: 'أول رقم لأمر التوريد / الباتش (P1/3374) — مسح العمليات بيرجّع الترقيم له' });
   var c = DB.get('Counters', 'DOC_SO'), st = U.num('SO_START_NO', 3374);
@@ -5702,7 +5723,7 @@ function soStart5_() {
 }
 /** أنواع التشطيب (ملاحظات المبيعات): لصق · دبوس · بدون · تكسير + تربيط · تكسير · تربيط. علامته SUP_WT_V = 6 */
 function finish6_() {
-  if (U.n(U.setting('SUP_WT_V', 0)) === 6) { wht7_(); return; }
+  if (U.n(U.setting('SUP_WT_V', 0)) >= 6) { wht7_(); return; }
   if (U.n(U.setting('SUP_WT_V', 0)) !== 5) return;
   var want = [['لاصق', 'لصق', 'Glued'], ['دبوس', 'دبوس', 'Stitched'], ['بدون', 'بدون', 'None'], ['تكسير + تربيط', 'تكسير + تربيط', 'Die-cut + tie'], ['تكسير', 'تكسير', 'Die-cut'], ['تربيط', 'تربيط', 'Tie']];
   var cur = DB.all('Lists', function (x) { return x.list === 'FINISHING'; });
@@ -5717,7 +5738,7 @@ function finish6_() {
 }
 /** أنواع ضريبة الخصم والإضافة (أرباح تجارية وصناعية) على الفواتير — النسب تتعدل من «القوائم والمسميات». علامته SUP_WT_V = 7 */
 function wht7_() {
-  if (U.n(U.setting('SUP_WT_V', 0)) === 7) { trans8_(); return; }
+  if (U.n(U.setting('SUP_WT_V', 0)) >= 7) { trans8_(); return; }
   if (U.n(U.setting('SUP_WT_V', 0)) !== 6) return;
   var cur = DB.all('Lists', function (x) { return x.list === 'WHT_TYPES'; });
   if (!cur.length) [['1', 'توريدات وتصنيع (أرباح تجارية وصناعية) 1%', 'Supplies / manufacturing 1%'], ['3', 'مصنعيات وعمالة 3%', 'Workmanship / labour 3%'], ['5', 'خدمات واستشارات وعمولات 5%', 'Services / consulting / commissions 5%']].forEach(function (w, i) {
@@ -5729,7 +5750,7 @@ function wht7_() {
 }
 /** قسم الحركة والنقل: حساب «نقل العاملين (الورديات)» 53109 وربطه، وضريبة الخصم على النولون 1% افتراضي. علامته SUP_WT_V = 8 */
 function trans8_() {
-  if (U.n(U.setting('SUP_WT_V', 0)) === 8) { movNotes9_(); return; }
+  if (U.n(U.setting('SUP_WT_V', 0)) >= 8) { movNotes9_(); return; }
   if (U.n(U.setting('SUP_WT_V', 0)) !== 7) return;
   if (DB.get('Accounts', '53') && !DB.get('Accounts', '53109')) { var sib = DB.get('Accounts', '53108') || DB.get('Accounts', '53101') || {}; DB.insert('Accounts', { code: '53109', nameAr: 'نقل العاملين (الورديات)', nameEn: 'Staff transport (shifts)', parent: '53', level: U.n(sib.level) || 3, type: sib.type || 'X', nature: 'Dr', final: sib.final || 'IS', isLeaf: true, sub: '', ccReq: false, active: true }); }
   var gm = DB.get('GLMap', 'EXP_STAFF_TRN');
@@ -5742,6 +5763,7 @@ function trans8_() {
 }
 /** أذون استيراد حركات المخزن اللي اتسجلت قبل كده: رقم الإذن القديم في «المرجع» وفي الشرح، وأذون الرصيد بشرح واضح (جرد آخر يوم قبل الحركات). علامته SUP_WT_V = 9 */
 function movNotes9_() {
+  if (U.n(U.setting('SUP_WT_V', 0)) >= 9) { fx10_(); return; }
   if (U.n(U.setting('SUP_WT_V', 0)) !== 8) return;
   var dn = U.json(U.setting(MOVIMP.KEY, '')) || {};
   if (dn.importId) DB.all('Docs', function (d) { return U.json(d.extra).importId === dn.importId; }).forEach(function (d) {
@@ -5749,6 +5771,20 @@ function movNotes9_() {
     DB.update('Docs', d.id, { ref: p.ref, notes: p.notes });
   });
   DB.update('Settings', 'SUP_WT_V', { value: 9, note: 'رقم الإذن القديم في أذون استيراد حركات المخزن' });
+  DB.reset(); fx10_();
+}
+/** العملات وسعر الصرف: قائمة العملات + حساب «فروق تقييم عملة» وربطه (FX_DIFF). علامته SUP_WT_V = 10 */
+function fx10_() {
+  if (U.n(U.setting('SUP_WT_V', 0)) !== 9) return;
+  if (!DB.all('Lists', function (x) { return x.list === 'CURRENCY'; }).length) [['EGP', 'جنيه مصري', 'Egyptian pound'], ['USD', 'دولار أمريكي', 'US dollar'], ['EUR', 'يورو', 'Euro'], ['SAR', 'ريال سعودي', 'Saudi riyal'], ['AED', 'درهم إماراتي', 'UAE dirham'], ['CNY', 'يوان صيني', 'Chinese yuan']].forEach(function (c, i) {
+    DB.insert('Lists', { id: 'CURRENCY-' + c[0], list: 'CURRENCY', value: c[0], nameAr: c[1], nameEn: c[2], sort: i + 1, active: true });
+  });
+  var par = DB.get('Accounts', '61') ? '61' : DB.get('Accounts', '6') ? '6' : '';
+  if (par && !DB.get('Accounts', '61190')) { var sib = DB.get('Accounts', '61100') || {}; DB.insert('Accounts', { code: '61190', nameAr: 'فروق تقييم عملة', nameEn: 'FX differences', parent: par, level: U.n((DB.get('Accounts', par) || {}).level) + 1 || 3, type: sib.type || 'X', nature: 'Dr', final: sib.final || 'IS', isLeaf: true, sub: '', ccReq: false, active: true }); }
+  var gm = DB.get('GLMap', 'FX_DIFF');
+  if (!gm) DB.insert('GLMap', { key: 'FX_DIFF', descAr: 'فروق تقييم عملة (الدفع للمورد بسعر صرف غير سعر الفاتورة)', descEn: 'FX differences', account: DB.get('Accounts', '61190') ? '61190' : '' });
+  if (!DB.get('Settings', 'BASE_CURRENCY')) DB.insert('Settings', { key: 'BASE_CURRENCY', value: 'EGP', note: 'العملة الأساسية للحسابات والمخزون' });
+  DB.update('Settings', 'SUP_WT_V', { value: 10, note: 'العملات وسعر الصرف وفروق العملة' });
   DB.reset();
 }
 function migrate17_() {
@@ -9914,6 +9950,34 @@ var MOVIMP = {
   }
 };
 
+/**
+ * 33_Fx — الشراء بعملة أجنبية: العملة + سعر الصرف على أمر الشراء / فاتورة المشتريات / مرتجع المشتريات / سند الصرف
+ *  - الأسعار بتتكتب بعملة المورد، والبرنامج بيسجلها بالجنيه بسعر صرف المستند (المخزون والقيود بالجنيه)
+ *  - سند الصرف بالعملة: المورد بيتقفل بمتوسط سعر فواتيره بنفس العملة، والفرق عن سعر الدفع ← حساب «فروق تقييم عملة» (FX_DIFF)
+ */
+var FX = {
+  DOCS: { PO: 1, PINV: 1, PRET: 1, PAY: 1, RCPT: 1 },
+  base: function () { return String(U.setting('BASE_CURRENCY', 'EGP') || 'EGP'); },
+  /** متوسط سعر الصرف لرصيد المورد بالعملة (من فواتيره ومرتجعاته المرحّلة) */
+  bookRate: function (party, cur, exceptId) {
+    var egp = 0, fc = 0;
+    DB.all('Docs', function (d) { return d.party === party && (d.type === 'PINV' || d.type === 'PRET') && d.id !== exceptId && d.status === 'POSTED'; }).forEach(function (d) {
+      var x = U.json(d.extra); if (x.currency !== cur || !U.n(x.fcNet)) return; var sg = d.type === 'PRET' ? -1 : 1; egp += sg * U.n(d.net); fc += sg * U.n(x.fcNet);
+    });
+    return fc > 0.001 && egp > 0 ? egp / fc : 0;
+  },
+  /** رصيد المورد بالعملة (فواتير − مرتجعات − مدفوعات) */
+  balances: function (party) {
+    var o = {};
+    DB.all('Docs', function (d) { return d.party === party && FX.DOCS[d.type] && d.type !== 'PO' && d.status === 'POSTED'; }).forEach(function (d) {
+      var x = U.json(d.extra); if (!x.currency || x.currency === FX.base()) return;
+      var v = d.type === 'PINV' ? U.n(x.fcNet) : d.type === 'PRET' ? -U.n(x.fcNet) : d.type === 'PAY' ? -U.n(x.fcTotal || x.fcNet) : U.n(x.fcTotal || x.fcNet);
+      o[x.currency] = U.r((o[x.currency] || 0) + v, 2);
+    });
+    return o;
+  }
+};
+
 /** ELG MAX — أيقونة التاب الموحّدة (الصورة نفسها متخزنة على موقع الشركة) */
 var ELG_ICON = 'https://cdn.jsdelivr.net/gh/Mohamedelgazar-13/elgmax-site@main/icon.png';
 function elgFav_(o) { try { return o.setFaviconUrl(ELG_ICON); } catch (e) { return o; } }
@@ -10018,7 +10082,7 @@ var I18N = {
   priority: ['الأولوية', 'Priority'], toll: ['تشغيل لحساب العميل (خامات العميل)', 'Toll (customer materials)'], creditOverride: ['تجاوز حد الائتمان (بموافقة)', 'Credit override (approved)'], direct: ['فاتورة مباشرة (خدمات/مصروف)', 'Direct invoice (services)'],
   whtPct: ['ضريبة الخصم والإضافة (أرباح تجارية وصناعية)', 'Withholding tax (commercial & industrial profits)'], consumeRemain: ['اعتبار المتبقي في تحت التشغيل استهلاك (هالك)', 'Treat WIP remainder as consumed (loss)'], layer: ['الطبقة', 'Layer'], planKg: ['المخطط كجم', 'Planned kg'],
   charges: ['مصاريف وإيرادات إضافية', 'Additional charges'], prodBoard: ['لوحة متابعة الإنتاج', 'Production board'], prodArchive: ['أرشيف الإنتاج (المنتهي والملغي)', 'Production archive'], stageRep: ['مراحل الباتشات (المعلق في كل مرحلة)', 'Batch stages (pending per stage)'], incentivesT: ['حوافز الإنتاج وساعات الخطوط', 'Production incentives'], floorScreen: ['شاشة المرحلة (تسجيل الإنتاج)', 'Shop-floor screen'], sfgStore: ['مخزن نصف التصنيع', 'Semi-finished stock'],
-  custPo: ['رقم أمر الشراء من العميل', 'Customer PO no.'], qContact: ['عناية (اسم المسئول)', 'Attention (contact)'], custItems: ['أصناف العملاء (إضافة صنف + صور المكت)', 'Customer items'], qPhone: ['رقم واتساب العميل', 'Customer WhatsApp'], qValid: ['صلاحية العرض (يوم)', 'Valid for (days)'], qDeliv: ['التوريد خلال (يوم)', 'Delivery within (days)'], qPay: ['شروط السداد', 'Payment terms'], qTax: ['الضريبة', 'VAT'], qTrans: ['النقل', 'Delivery'], qTol: ['العجز / الزيادة %', 'Qty tolerance %'], deliveryPlace: ['مكان التسليم', 'Delivery place'], starchKg: ['النشا المستهلك كجم', 'Starch used kg'], wasteSheetsKg: ['هالك شيتات كجم', 'Sheet waste kg'], wasteRotaryKg: ['هالك ROTARY كجم', 'Rotary waste kg'], wasteOtherKg: ['هالك آخر كجم', 'Other waste kg'],
+  custPo: ['رقم أمر الشراء من العميل', 'Customer PO no.'], qContact: ['عناية (اسم المسئول)', 'Attention (contact)'], currency: ['العملة', 'Currency'], fxRate: ['سعر الصرف (جنيه لكل 1 من العملة)', 'Exchange rate (EGP per 1)'], ERR_FX_RATE: ['اكتب سعر الصرف للعملة', 'Enter the exchange rate'], custItems: ['أصناف العملاء (إضافة صنف + صور المكت)', 'Customer items'], qPhone: ['رقم واتساب العميل', 'Customer WhatsApp'], qValid: ['صلاحية العرض (يوم)', 'Valid for (days)'], qDeliv: ['التوريد خلال (يوم)', 'Delivery within (days)'], qPay: ['شروط السداد', 'Payment terms'], qTax: ['الضريبة', 'VAT'], qTrans: ['النقل', 'Delivery'], qTol: ['العجز / الزيادة %', 'Qty tolerance %'], deliveryPlace: ['مكان التسليم', 'Delivery place'], starchKg: ['النشا المستهلك كجم', 'Starch used kg'], wasteSheetsKg: ['هالك شيتات كجم', 'Sheet waste kg'], wasteRotaryKg: ['هالك ROTARY كجم', 'Rotary waste kg'], wasteOtherKg: ['هالك آخر كجم', 'Other waste kg'],
   qcStage: ['مرحلة الفحص', 'Inspected stage'], inspector: ['مراقب الجودة', 'Inspector'], producedQty: ['الكمية المنتجة فعلياً', 'Produced qty'], fluteType: ['نوع السنة (المضلع)', 'Flute type'], regaType: ['نوع الريجة', 'Crease type'], closeType: ['نوع التقفيل', 'Closing type'],
   dailyRep: ['تقارير الإنتاج اليومية', 'Daily production reports'], userPermsT: ['صلاحيات المستخدمين (تنفيذ / اعتماد / اطلاع)', 'User permissions (execute / approve / view)'],
   phase: ['المرحلة', 'Phase'], external: ['تشغيل خارجي', 'Outsourced'], operator: ['المشغل / المشرف', 'Operator'], downHours: ['ساعات توقف', 'Downtime h'], workers: ['عدد العمالة', 'Workers'], kwh: ['كهرباء ك.و.س', 'Electricity kWh'], diesel: ['سولار (لتر)', 'Diesel (L)'], linMeters: ['الطول المتري', 'Linear m'],
@@ -11548,8 +11612,9 @@ function hdrFields(type) {
   F.push('ref', 'notes');
   return F;
 }
+var FX_TYPES = { PO: 1, PINV: 1, PRET: 1, PAY: 1, RCPT: 1 };
 function extraFields(type) {
-  return { QUO: [['qContact', 'text'], ['qPhone', 'text'], ['qValid', 'num'], ['qDeliv', 'num'], ['qPay', 'text'], ['qTax', 'sel', [['NO', 'غير شاملة الضريبة', 'Excl. VAT'], ['YES', 'شاملة الضريبة', 'Incl. VAT']]], ['qTrans', 'sel', [['YES', 'السعر شامل النقل', 'Incl. delivery'], ['NO', 'غير شامل النقل', 'Excl. delivery']]], ['qTol', 'num'], ['deliveryPlace', 'text']],
+  var X = { QUO: [['qContact', 'text'], ['qPhone', 'text'], ['qValid', 'num'], ['qDeliv', 'num'], ['qPay', 'text'], ['qTax', 'sel', [['NO', 'غير شاملة الضريبة', 'Excl. VAT'], ['YES', 'شاملة الضريبة', 'Incl. VAT']]], ['qTrans', 'sel', [['YES', 'السعر شامل النقل', 'Incl. delivery'], ['NO', 'غير شامل النقل', 'Excl. delivery']]], ['qTol', 'num'], ['deliveryPlace', 'text']],
     DN: [['saleKind', 'sel', [['FG', 'منتج تام', 'Finished goods'], ['SECOND', 'كرتونة درجة تانية', 'Second-grade cartons']]], ['deliveryPlace', 'text']], SO: [['engineer', 'text'], ['custPo', 'text'], ['deliveryPlace', 'text'], ['creditDays', 'num'], ['priority', 'sel', [['N', 'عادي', 'Normal'], ['H', 'هام', 'High'], ['U', 'عاجل', 'Urgent']]], ['taxable', 'bool'], ['priceType', 'sel', [['PIECE', 'تسعير بالقطعة', 'Price per piece'], ['TON_CUST', 'تشغيل بالطن — ورق العميل', 'Toll per ton — customer paper'], ['TON_QP', 'تشغيل بالطن — ورق كويك', 'Per ton — Quick Pack paper']]], ['creditOverride', 'bool']], PINV: [['direct', 'bool'], ['whtPct', 'wht']], SINV: [['whtPct', 'wht']], SUBINV: [['whtPct', 'wht']], MNTINV: [['whtPct', 'wht']],
     RSALE: [['scope', 'sel', [['EXT', 'بيع خارجي', 'External'], ['INT', 'خاص المصنع', 'Internal / related']]], ['whtPct', 'wht']], RCPT: [['method', 'sel', [['CASH', 'نقدي', 'Cash'], ['CHEQUE', 'شيك', 'Cheque'], ['TRANSFER', 'تحويل بنكي', 'Bank transfer']]], ['chequeNo', 'text'], ['chequeBank', 'text'], ['chequeDue', 'date'], ['account', 'acc']],
     PAY: [['method', 'sel', [['CASH', 'نقدي', 'Cash'], ['CHEQUE', 'شيك', 'Cheque'], ['TRANSFER', 'تحويل بنكي', 'Bank transfer']]], ['chequeNo', 'text'], ['chequeBank', 'text'], ['chequeDue', 'date'], ['account', 'acc']],
@@ -11563,6 +11628,9 @@ function extraFields(type) {
     STRN: [['vehicle', 'ref', 'Vehicles'], ['period', 'text'], ['whtPct', 'whtT', null, 'whtPctT']],
     QC: [['qcStage', 'sel', Object.keys(S.meta.qcChecks || {}).map(function (k) { var q = S.meta.qcChecks[k]; return [k, q.ar, q.en]; })], ['inspector', 'text'], ['producedQty', 'num'], ['wasteQty', 'num'],
       ['fluteType', 'text'], ['regaType', 'text'], ['closeType', 'sel', [['', '', ''], ['GLUE', 'لصق', 'Glue'], ['STITCH', 'دبوس', 'Stitch']]]] }[type] || [];
+  /* الشراء بعملة أجنبية: العملة + سعر الصرف (الأسعار بتتكتب بعملة المورد والبرنامج بيحوّلها جنيه) */
+  if (FX_TYPES[type]) X = X.concat([['currency', 'sel', [['', tt('جنيه مصري (العملة الأساسية)', 'Base currency (EGP)'), 'EGP']].concat(listOpts('CURRENCY').filter(function (o) { return o[0] && o[0] !== 'EGP'; }))], ['fxRate', 'num']]);
+  return X;
 }
 /* ---------- الأذون المخزنية: توريد / صرف / تحويل ← تختار المخزن ← تختار نوع الإذن ---------- */
 var STK_MAP = {
@@ -11680,6 +11748,11 @@ function tripExecDialog(d, cb) {
 function docEditor(c, R0) {
   var d = R0.doc, type = d.type, dt = S.meta.doctypes[type], ed = R0.editable, lines = (R0.lines || []).map(function (l) { var o = {}; for (var k in l) o[k] = l[k]; var e = l.extra || {}; for (var k2 in e) if (o[k2] === undefined || o[k2] === '') o[k2] = e[k2]; return o; });
   d.extra = d.extra || {};
+  if (FX_TYPES[type] && d.extra.currency && d.extra.currency !== 'EGP' && n(d.extra.fxRate)) {   // المستند بعملة أجنبية: الأسعار بتتعرض وتتعدل بالعملة
+    lines.forEach(function (l) { if (l.fcPrice !== undefined && l.fcPrice !== '') l.price = n(l.fcPrice); });
+    if (d.extra.fcTotal !== undefined && (dt.lines === 'NONE')) d.total = n(d.extra.fcTotal);
+    if (d.extra.fcDiscount !== undefined) d.discount = n(d.extra.fcDiscount);
+  }
   if (type === 'QUO' && !d.id) { var qd0 = { qValid: 7, qDeliv: 10, qPay: 'حسب الاتفاق', qTax: 'NO', qTrans: 'YES', qTol: 10 }; for (var qk in qd0) if (d.extra[qk] === undefined) d.extra[qk] = qd0[qk]; }
   setTitle(docName(type) + (d.no ? ' — ' + d.no : ''));
   CUR_DT = type;
@@ -11789,6 +11862,7 @@ function docEditor(c, R0) {
   /* أمر النقل / نقل الورديات: اختيار العربية بيملا السائق */
   var vhSel = $('[data-x="vehicle"]', c), drIn = $('[data-x="driver"]', c);
   if (vhSel && drIn && ed) vhSel.addEventListener('change', function () { var vh = mapOf('Vehicles')[vhSel.value] || {}; drIn.value = vh.driver || (vh.driverEmp ? nameOf('Employees', vh.driverEmp) : ''); });
+  setTimeout(function () { $$('[data-x="currency"],[data-x="fxRate"],[data-h="total"]', c).forEach(function (el) { el.addEventListener('input', function () { try { calc(); } catch (e) {} }); el.addEventListener('change', function () { try { calc(); } catch (e) {} }); }); }, 0);
   var qaP = $('[data-qaparty]', c); if (qaP) qaP.onclick = function () { var tn = pt === 'SUPP' ? 'Suppliers' : pt === 'EMP' ? 'Employees' : 'Customers'; quickAdd(tn, {}, function (r) { var pin = $('[data-acp]', c); if (pin) { pin.value = r[S.meta.tables[tn].key]; pin.dispatchEvent(new Event('change', { bubbles: true })); } }); };
   var pIn = $('[data-acp]', c); if (pIn && ed) { attachAC(pIn, partyOpts, function () {}); pIn.addEventListener('change', function () { var cr0 = pt !== 'SUPP' && pt !== 'EMP' ? mapOf('Customers')[pIn.value] : null; $('#partyNm').innerHTML = '<b>' + esc(partyName(pt, pIn.value)) + '</b>' + (cr0 && cr0.salesCode ? ' <span class="muted">— ' + tt('كود العميل ', 'customer code ') + esc(cr0.salesCode) + '</span>' : ''); if (type === 'SO') { var cu = mapOf('Customers')[pIn.value] || {}; var en0 = $('[data-x="engineer"]', c), cd0 = $('[data-x="creditDays"]', c); if (en0 && !en0.value) en0.value = cu.salesRep || ''; if (cd0 && !cd0.value) cd0.value = cu.creditDays || ''; var pt0 = $('[data-h="payTerms"]', c); if (pt0 && !pt0.value && cu.payTerms) pt0.value = cu.payTerms; } }); }
   /* صرف البكر: الباتش في الرأس بس — لما يتختار، الطبقات والمخطط كجم والجرام والمقاس بيتملوا من أمر الشغل */
@@ -12156,6 +12230,8 @@ function docEditor(c, R0) {
     if (cols.indexOf('price') >= 0 || type === 'SO') box.innerHTML = '<div class="grid g4"><div class="calc-box"><div class="l">' + t('total') + '</div><div class="v">' + money(tot) + '</div></div><div class="calc-box"><div class="l">' + t('discount') + '</div><div class="v">' + money(disc) + '</div></div><div class="calc-box"><div class="l">' + t('tax') + '</div><div class="v">' + money(tax) + '</div></div><div class="calc-box"><div class="l">' + t('net') + '</div><div class="v">' + money(tot - disc + tax - wht) + '</div></div></div>' + (chIn || chOut ? '<div class="small muted" style="margin-top:6px">' + (chIn ? tt('منها بنود إضافية: ', 'incl. charges: ') + money(chIn) : '') + (chOut ? ' · ' + tt('مصاريف على أطراف تانية (خارج الفاتورة): ', 'charges to other payees (outside invoice): ') + money(chOut) : '') + '</div>' : '');
     else if (cols.indexOf('debit') >= 0) { var dr = sumBy(lines, 'debit'), cr = sumBy(lines, 'credit'); box.innerHTML = '<div class="grid g3"><div class="calc-box"><div class="l">' + t('debit') + '</div><div class="v">' + money(dr) + '</div></div><div class="calc-box"><div class="l">' + t('credit') + '</div><div class="v">' + money(cr) + '</div></div><div class="calc-box"><div class="l">' + t('diff') + '</div><div class="v ' + (Math.abs(dr - cr) > 0.01 && type === 'JV' ? 'red' : '') + '">' + money(dr - cr) + '</div></div></div>'; }
     else box.innerHTML = '<div class="calc-box" style="max-width:220px"><div class="l">' + t('qty') + '</div><div class="v">' + fmt(sumBy(lines, 'qty'), 2) + '</div></div>';
+    var fxc = ($('[data-x="currency"]', c) || {}).value, fxr = n(($('[data-x="fxRate"]', c) || {}).value);
+    if (FX_TYPES[type] && fxc && fxc !== 'EGP') box.insertAdjacentHTML('beforeend', '<div class="small" style="margin-top:6px;padding:6px 10px;border-radius:8px;background:#eff6ff;color:#1e3a8a">💱 ' + tt('المبالغ دي بـ ', 'Amounts are in ') + '<b>' + esc(fxc) + '</b>' + (fxr ? ' — ' + tt('بالجنيه بسعر ', 'in EGP at ') + fmt(fxr, 4) + ': <b>' + money((cols.indexOf('price') >= 0 ? tot - disc + tax - wht : n(($('[data-h="total"]', c) || {}).value)) * fxr) + '</b>' : ' — <b class="red">' + tt('اكتب سعر الصرف', 'enter the rate') + '</b>') + '</div>');
   }
   /* فحص الجودة: بنود الفحص بتتملى من المرحلة، ولو غيرت المرحلة قبل ما تعلّم على أي بند بتتغير معاها */
   if (type === 'QC' && ed) {
@@ -12887,7 +12963,8 @@ function askOrient(cb, k) {
 /* ---------- طباعة أمر التوريد الداخلي (أمر البيع) بنفس شكل نموذج كويك باك ---------- */
 /* أسماء الطبقات حسب نوع السنة (زي ورقة المصنع): سنة واحدة B ← وش · سنه B · ظهر B — دبل B و C ← وش · سنه B · ظهر B · سنه C · ظهر C */
 var REQ_KEYS = ['reqFace', 'reqFl1', 'reqMed', 'reqFl2', 'reqBack'];
-function fluteLetters(fl) { return (String(fl || '').toUpperCase().match(/[A-Z]/g) || []).filter(function (x, i, a) { return a.indexOf(x) === i; }); }
+/* ترتيب السنين من الوش للظهر زي الاستمارة: E ثم B ثم C — يعني C/B = وش · سنه B · ظهر B · سنه C · ظهر C */
+function fluteLetters(fl) { return (String(fl || '').toUpperCase().match(/[A-Z]/g) || []).filter(function (x, i, a) { return a.indexOf(x) === i; }).sort(function (a, b) { var o = 'FEBCA'; return (o.indexOf(a) < 0 ? 9 : o.indexOf(a)) - (o.indexOf(b) < 0 ? 9 : o.indexOf(b)); }); }
 function reqLabels(fl) {
   var L = fluteLetters(fl), o = { reqFace: 'وش' };
   if (L.length >= 2) { o.reqFl1 = 'سنه ' + L[0]; o.reqMed = 'ظهر ' + L[0]; o.reqFl2 = 'سنه ' + L[1]; o.reqBack = 'ظهر ' + L[1]; }
@@ -13323,7 +13400,7 @@ function woHtml2027(p, b, form, prog) {
   var td = function (v, cl, at) { return '<td' + (cl ? ' class="' + cl + '"' : '') + (at || '') + '>' + v + '</td>'; };
   // الجزء العلوي بنفس اتجاه استمارة التخطيط الأصلية (من الشمال لليمين: الطول المتري ... حرف الفلوت، الكمية ... اسم العميل)
   var h = '<table class="wo" dir="ltr"><tr><td colspan="6" class="hb big" style="text-align:start">' + esc(typeof epkCoName === 'function' ? epkCoName(S.meta.settings.COMPANY_NAME) : S.meta.settings.COMPANY_NAME) + ' &nbsp;&nbsp; ' + esc(F.dept || 'إدارة التخطيط والمتابعة') + '</td><td class="h">كود امر الشغل ربط</td><td class="h" colspan="2">كود امر الشغل</td></tr>' +
-    '<tr><td class="b">' + esc(cu.salesCode || p.customer || '') + '</td><td class="h">كود العميل</td><td class="b">' + (lineH ? fmt(lineH, 2) : '') + '</td><td class="h" colspan="2">الوقت المخطط لانتهاء الاوردر</td><td class="b">' + esc(p.date || b.date || '') + '</td><td class="b">' + esc(b.linked || '') + '</td><td colspan="2" class="hb big" style="font-size:26px">' + esc(p.batch) + '</td></tr></table>';
+    '<tr><td class="b">' + esc(cu.salesCode || p.customer || '') + '</td><td class="h">كود العميل</td><td class="b">' + (lineH ? fmt(lineH, 2) : '') + '</td><td class="h" colspan="2">الوقت المخطط لانتهاء الاوردر</td><td class="b">' + esc(String(b.dueDate || p.dueDate || p.date || b.date || '').substring(0, 10)) + '</td><td class="b">' + esc(b.linked || '') + '</td><td colspan="2" class="hb big" style="font-size:26px">' + esc(p.batch) + '</td></tr></table>';
   h += '<table class="wo" dir="ltr" style="margin-top:4px"><tr><td class="h">الطول المترى</td><td class="h">عرض التشغيل</td><td class="h">عرض البكرة</td><td class="h">التريم</td><td class="h">نسبة التريم</td><td class="h">وزن التريم</td><td rowspan="2" class="hb" style="font-size:30px;width:70px">' + esc(p.flute || '') + '</td></tr>' +
     '<tr class="b">' + td(fmt(n(p.linMeters) / 1000, 3)) + td(fmt(p.opWidth, 1)) + td(fmt(p.rollWidth)) + td(fmt(p.scrap, 1)) + td(fmt(p.scrapPct, 1) + '%') + td(fmt(n(p.wasteWt) * 1000, 2)) + '</tr></table>';
   h += '<table class="wo" dir="ltr" style="margin-top:4px"><tr><td class="h" rowspan="2">الكمية المخططة</td><td class="h" rowspan="2">عدد الضربات</td><td class="h" rowspan="2">عدد الشرائح</td><td class="h" colspan="2">أبعاد الشيت</td><td class="h" colspan="4">المقاسات</td><td class="h" rowspan="2">رقم امر التوريد</td><td class="h" rowspan="2">إسم الصنف</td><td class="h" rowspan="2">إسم العميل</td></tr>' +
