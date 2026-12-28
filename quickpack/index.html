@@ -267,6 +267,10 @@ body.side-light #side .mtools button:hover{background:var(--soft)}body.side-ligh
 body.side-light #side .mi[data-r="guide"]{border-top-color:var(--line)!important}
 body.side-light #login{background:radial-gradient(circle at 50% 0%,var(--sel),var(--bg) 70%)}
 .in.bad-in{border-color:var(--bad)!important;background:color-mix(in srgb,var(--bad) 6%,var(--card))}
+/* زرار «خروج / حساب تاني» الموحد (ELG MAX) */
+.elg-out{display:inline-flex;align-items:center;gap:6px;border:1px solid #fca5a5;background:#fff1f2;color:#b91c1c;border-radius:10px;padding:5px 11px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}.elg-out:hover{background:#fee2e2}
+body.elg-dark .elg-out{background:#3b1d22;border-color:#7f1d1d;color:#fca5a5}
+@media(max-width:700px){.elg-out span{display:none}.elg-out{padding:6px 8px}}
 </style>
 
 <style>.elg-by{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:14px;padding-top:10px;border-top:1px solid var(--line,#e5e7eb);font:500 12px 'Segoe UI',Tahoma,sans-serif;color:#64748b;letter-spacing:.04em}.elg-by b{color:#0f172a;letter-spacing:.12em}</style>
@@ -9979,7 +9983,7 @@ function applyTheme(name) {
   for (var k in BASE_VARS) v[k] = BASE_VARS[k]; for (var k2 in th.v) v[k2] = th.v[k2];
   for (var k3 in v) r.setProperty('--' + k3, v[k3]);
   r.setProperty('color-scheme', th.dark ? 'dark' : 'light');
-  if (document.body) document.body.classList.toggle('side-light', !!th.light);
+  if (document.body) { document.body.classList.toggle('side-light', !!th.light); document.body.classList.toggle('elg-dark', !!th.dark); }
   LS.set('theme', 'sx:' + name); S.theme = name;
 }
 function applyFont(name, size) {
@@ -10838,10 +10842,12 @@ function renderShell() {
     '<button class="ib" id="tbInbox" title="' + t('inbox') + '">' + icon('bell') + '<span class="badge hidden" id="inboxBadge"></span></button>' +
     '<button class="ib" id="tbLang" title="' + t('lang') + '">' + icon('globe') + '</button>' +
     '<div class="rel"><button class="ib" id="tbTheme" title="' + t('appearance') + '">' + icon('palette') + '</button></div>' +
-    '<div class="rel"><button class="btn ghost" id="tbUser">' + icon('user') + '<span class="small">' + esc(u.name) + '</span></button></div>';
+    '<div class="rel"><button class="btn ghost" id="tbUser">' + icon('user') + '<span class="small">' + esc(u.name) + '</span></button></div>' +
+    '<button class="elg-out" id="tbOut" title="' + tt('خروج من البرنامج والدخول بحساب تاني', 'Sign out and sign in with another account') + '"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l-5-5 5-5"/><path d="M5 12h11"/></svg><span>' + tt('خروج / حساب تاني', 'Sign out / switch user') + '</span></button>';
   $('#burger').onclick = function () { $('#side').classList.toggle('open'); };
   $('#navBack').onclick = function () { NAV.back(); }; $('#navFwd').onclick = function () { NAV.fwd(); };
   $('#tbInbox').onclick = function () { go('inbox'); };
+  $('#tbOut').onclick = function () { logout(); };
   $('#tbOff').onclick = function () { OFF.panel(); }; OFF.paint();
   $('#tbLang').onclick = function () { applyLang(S.lang === 'ar' ? 'en' : 'ar'); api('prefs.save', { lang: S.lang, theme: 'sx:' + S.theme, font: S.font }).catch(function () {}); renderShell(); route(); };
   $('#tbTheme').onclick = function (e) { e.stopPropagation(); go('appearance'); };
@@ -11008,8 +11014,10 @@ function boot() {
 }
 function logout(silent) {
   if (!silent) api('logout', { token: S.token }).catch(function () {});
-  var mine = S.token; S.token = null; S.user = null; window.LOCAL = null; var fb = document.getElementById('fastBadge'); if (fb) fb.remove(); try { sessionStorage.removeItem('qp_tok'); if (mine && localStorage.getItem('qp_tok_sa') === mine) localStorage.removeItem('qp_tok_sa'); } catch (e) {} // تاب قديم مايخرّجش دخول أحدث
+  var mine = S.token; S.token = null; S.user = null; window.LOCAL = null; var fb = document.getElementById('fastBadge'); if (fb) fb.remove(); try { sessionStorage.removeItem('qp_tok'); sessionStorage.removeItem('qp_tok_sa'); if (!silent || (mine && localStorage.getItem('qp_tok_sa') === mine)) localStorage.removeItem('qp_tok_sa'); } catch (e) {} // خروج بإيد المستخدم يمسح الدخول المحفوظ على الجهاز، وتاب قديم مايخرّجش دخول أحدث
   $('#app').classList.add('hidden'); $('#login').classList.remove('hidden'); loginUI();
+  var lu = $('#lgUser'), lp = $('#lgPass'); if (lp) lp.value = ''; if (lu) { lu.value = ''; try { lu.focus(); } catch (e) {} }
+  if (!silent) toast(tt('اتسجل الخروج — ادخل بأي حساب', 'Signed out — sign in with any account'), 'ok');
 }
 function passDialog(force) {
   var b = modal(t('changePass'), '<div class="grid">' + (force ? '' : '<div class="fld"><label>' + t('oldPass') + '</label><input type="password" class="in" id="pwO"></div>') + '<div class="fld"><label>' + t('newPass') + '</label><input type="password" class="in" id="pwN"></div></div>',

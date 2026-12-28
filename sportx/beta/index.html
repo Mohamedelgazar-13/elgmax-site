@@ -311,6 +311,11 @@ html[dir=rtl] .toasts{transform:translateX(50%)}
 .vthumb{width:40px;height:40px;object-fit:cover;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
 .vthumb.empty{border:1px dashed var(--line)}
 .gi.on{outline:3px solid var(--pri)}
+/* زرار «خروج / حساب تاني» ظاهر دايماً في الشريط العلوي */
+.elg-out{display:inline-flex;align-items:center;gap:6px;border:1px solid #fca5a5;background:#fff1f2;color:#b91c1c;border-radius:10px;padding:5px 11px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}.elg-out:hover{background:#fee2e2}
+[data-mode=dark] .elg-out{background:#3b1d22;border-color:#7f1d1d;color:#fca5a5}
+@media(max-width:700px){.elg-out span{display:none}.elg-out{padding:6px 8px}}
+body.embed .elg-out{display:none}
 </style>
 <style id="pageStyle"></style>
 </head>
@@ -380,7 +385,7 @@ const T = {
   ar: {
     appSub:'نظام الأصناف والباركود', login:'تسجيل الدخول', username:'اسم المستخدم', password:'كلمة المرور', enter:'دخول',
     dashboard:'الرئيسية', tree:'شجرة الأصناف والأقسام', products:'الأصناف', labels:'طباعة الباركود', users:'المستخدمين', settings:'الإعدادات', sbOnT:'القراءة المباشرة شغالة: الأصناف بتتقري من Supabase', sbSrv:'السيرفر', sbOffT:'القراءة من جوجل شيت (السيرفر)', sbWhyCfg:'القراءة المباشرة مقفولة من الإعدادات', imgDelSel:'حذف المحدد', imgDelAll:'حذف كل الصور', imgDelQ:'هيتحذف {n} صورة. تكمل؟', uxBtn:'فك الدمج', uxHelp:'يرجّع الألوان/المقاسات أصناف منفصلة بأكوادها', uxTitle:'فك الدمج', uxInfo:'علّم الألوان/المقاسات اللي ترجع أصناف لوحدها. كل واحد بيرجع بنفس الكود والباركود وكود إدارة والرصيد والاستلامات، وصورة لونه بتتنسخ معاه. اللي مش متعلّم بيفضل في الصنف ده.', uxNote:'شوبيفاي: الألوان اللي بتطلع بتتشال من نفس المنتج (المنتج نفسه مابيتمسحش)، وكل صنف جديد بيتبعت منتج لوحده في المزامنة. إدارة: مفيش تغيير (كل كود صنف لوحده هناك أصلاً).', uxRun:'فك الدمج', uxPick:'علّم لون/مقاس واحد على الأقل', uxQ:'هيرجع {n} كود أصناف منفصلة. تكمل؟', uxDone:'تم فك الدمج', uxMade:'أصناف رجعت منفصلة', uxShRem:'اتشال من المنتج', uxAfter:'عدّل اللي محتاجه في كل صنف، ولو عايز تجمّعهم تاني استخدم «تجميع الموديلات» أو «دمج المختار في موديل».', pfFrom:'من', pfTo:'إلى', pfClear:'مسح الفلاتر', vImg:'الصورة', vImgPick:'اختار صورة اللون', vImgChange:'غيّر صورة اللون', vImgHelp:'الصورة اللي تختارها بتتربط باللون ده لكل مقاساته، وبتظهر على اللون في شوبيفاي.', shRebuild:'تحديث صور الألوان في شوبيفاي', shRebuildHelp:'يربط صورة كل لون بيه في نفس المنتج في شوبيفاي (من غير مسح)', shRebuildQ:'هيتربط في شوبيفاي صورة كل لون بيه في نفس المنتج، والمنتج مش هيتمسح. تكمل؟', shRebuildOk:'صور الألوان اتربطت في شوبيفاي', selOnly:'عرض المحدد بس', guide:'دليل الاستخدام', gdSearch:'ابحث في الدليل...', gdToc:'المحتويات', gdNone:'مفيش نتايج', gdPrint:'طباعة',
-    logout:'خروج', changePass:'تغيير كلمة المرور', oldPass:'كلمة المرور الحالية', newPass:'كلمة المرور الجديدة',
+    logout:'خروج', logoutSw:'خروج / حساب تاني', logoutSwT:'خروج من البرنامج والدخول بحساب تاني', loggedOut:'اتسجل الخروج — ادخل بأي حساب', changePass:'تغيير كلمة المرور', oldPass:'كلمة المرور الحالية', newPass:'كلمة المرور الجديدة',
     save:'حفظ', cancel:'إلغاء', del:'حذف', edit:'تعديل', add:'إضافة', close:'إغلاق', yes:'نعم', confirm:'تأكيد', back:'رجوع', search:'بحث...', all:'الكل', none:'—',
     saved:'تم الحفظ', deleted:'تم الحذف', sureDel:'متأكد من الحذف؟ لا يمكن التراجع.',
     depts:'الأقسام', dept:'القسم', addDept:'قسم جديد', node:'المجموعة', addNode:'مجموعة جديدة', addChild:'مجموعة فرعية', parent:'تحت مجموعة', root:'(رئيسية)',
@@ -420,7 +425,7 @@ const T = {
   en: {
     appSub:'Items & Barcode System', login:'Sign in', username:'Username', password:'Password', enter:'Sign in',
     dashboard:'Dashboard', tree:'Item Tree & Departments', products:'Products', labels:'Barcode Labels', users:'Users', settings:'Settings', sbOnT:'Direct read on: products are read from Supabase', sbSrv:'server', sbOffT:'Reading from Google Sheets (server)', sbWhyCfg:'Direct read is off in settings', imgDelSel:'Delete selected', imgDelAll:'Delete all images', imgDelQ:'{n} images will be deleted. Continue?', uxBtn:'Unmerge', uxHelp:'Turns colors/sizes back into separate items with their codes', uxTitle:'Unmerge', uxInfo:'Tick the colors/sizes to turn back into separate items. Each keeps its code, barcode, Edara code, stock and receipts, and its color image is copied. Unticked ones stay in this item.', uxNote:'Shopify: the split-out colors are removed from the same product (the product is not deleted); each new item is sent as its own product on sync. Edara: no change.', uxRun:'Unmerge', uxPick:'Tick at least one color/size', uxQ:'{n} codes will become separate items. Continue?', uxDone:'Unmerged', uxMade:'Items split out', uxShRem:'removed from product', uxAfter:'Edit each item as needed; to group them again use model grouping or merge selected.', pfFrom:'From', pfTo:'To', pfClear:'Clear filters', vImg:'Image', vImgPick:'Pick color image', vImgChange:'Change color image', vImgHelp:'The image you pick is linked to this color for all its sizes and shows on that color in Shopify.', shRebuild:'Update color images in Shopify', shRebuildHelp:'Links each color image in the same Shopify product (nothing is deleted)', shRebuildQ:'Each color image will be linked in the same Shopify product; nothing is deleted. Continue?', shRebuildOk:'Color images linked in Shopify', selOnly:'Show selected only', guide:'User guide', gdSearch:'Search the guide...', gdToc:'Contents', gdNone:'No results', gdPrint:'Print',
-    logout:'Logout', changePass:'Change password', oldPass:'Current password', newPass:'New password',
+    logout:'Logout', logoutSw:'Logout / switch user', logoutSwT:'Log out and sign in with another account', loggedOut:'Logged out — sign in with any account', changePass:'Change password', oldPass:'Current password', newPass:'New password',
     save:'Save', cancel:'Cancel', del:'Delete', edit:'Edit', add:'Add', close:'Close', yes:'Yes', confirm:'Confirm', back:'Back', search:'Search...', all:'All', none:'—',
     saved:'Saved', deleted:'Deleted', sureDel:'Delete this? This cannot be undone.',
     depts:'Departments', dept:'Department', addDept:'New department', node:'Group', addNode:'New group', addChild:'Sub-group', parent:'Parent group', root:'(Top level)',
@@ -685,6 +690,20 @@ function renderLogin() {
     finally { btn.disabled = false; busy(false); }
   };
 }
+/* خروج / حساب تاني: بيقفل الجلسة على السيرفر، ويمسح الدخول المحفوظ على الجهاز (من غير اللغة والمظهر وطابور الحفظ)، ويرجع لشاشة الدخول فاضية */
+function doLogout() {
+  const tk = S.token;
+  if (tk) rawRun('api', [tk, 'logout', {}]).catch(() => { });
+  ['elg_tk'].forEach(k => { try { localStorage.removeItem(k); } catch (e) { } try { sessionStorage.removeItem(k); } catch (e) { } });
+  S.token = ''; S.user = null; S.ed = null; S.sel = new Set();
+  Object.assign(SBD, { on: false, a: null, api: null, tabs: {}, ver: {}, checked: 0, last: null });
+  document.querySelectorAll('#modals > .ov').forEach(x => x.remove()); // أي نافذة مفتوحة
+  renderLogin();
+  const u = $('#lf [name=u]'), p = $('#lf [name=p]');
+  if (u) u.value = ''; if (p) p.value = '';
+  if (u) setTimeout(() => u.focus(), 0);
+  toast(t('loggedOut'), 'ok');
+}
 function elgMark() { return S.st && S.st.elgLogo ? `<img src="${esc(S.st.elgLogo)}" alt="ELG">` : '<span class="elgtxt">ELG</span>'; }
 
 function loadBoot(b) {
@@ -731,6 +750,7 @@ function renderShell() {
         <button class="btn ghost sm" data-a="toggleLang" title="Language">${ic('lang')} ${S.lang === 'ar' ? 'EN' : 'ع'}</button>
         <button class="btn ghost icon" data-a="toggleMode" title="Mode">${ic(mode === 'dark' ? 'sun' : 'moon')}</button>
         <button class="btn ghost sm" data-a="userMenu">${esc(S.user.name || S.user.username)} <span class="badge pri">${t(S.user.role)}</span></button>
+        <button class="elg-out" data-a="logout" title="${t('logoutSwT')}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l-5-5 5-5"/><path d="M5 12h11"/></svg><span>${t('logoutSw')}</span></button>
       </header>
       <section class="content" id="content"></section>
     </div>
@@ -3052,8 +3072,9 @@ const A = {
       <button class="btn" data-m="pass">${ic('key')} ${t('changePass')}</button>
       <button class="btn danger" data-m="out">${ic('logout')} ${t('logout')}</button></div>`, []);
     $('[data-m=pass]', ov).onclick = () => { ov.remove(); passModal(); };
-    $('[data-m=out]', ov).onclick = async () => { ov.remove(); call('logout', {}, true).catch(() => { }); LS.set('elg_tk', null); S.token = ''; renderLogin(); };
+    $('[data-m=out]', ov).onclick = () => { ov.remove(); doLogout(); };
   },
+  logout: () => doLogout(),
   // tree
   pickDept: (el, e) => { if (e.target.closest('button')) return; S.dept = el.dataset.id; pgTree(); },
   addDept: () => deptModal(),
@@ -3445,6 +3466,13 @@ document.addEventListener('click', e => {
       applyTheme(pub.theme); applyLang();
     }
   } catch (e) { }
+  // جوه برنامج الطراوي: دخول تلقائي بالتذكرة (?sso=...&embed=1)
+  const LOC = await new Promise(r => { try { google.script.url.getLocation(l => r((l && l.parameter) || {})); } catch (e) { r({}); } setTimeout(() => r({}), 3000); });
+  if (LOC.embed) document.body.classList.add('embed');
+  if (LOC.sso) {
+    try { const r = await rawRun('ssoLogin', [LOC.sso]); if (!r.ok) throw new Error(r.error); S.token = r.data.token; LS.set('elg_tk', S.token); await bootApply(r.data.boot); go('dashboard'); $('#app').setAttribute('data-ok', '1'); return; }
+    catch (e) { toast(errMsg(e), 'bad'); }
+  }
   S.token = LS.get('elg_tk') || '';
   if (S.token) {
     try { const b = await call('boot'); await bootApply(b); go('dashboard'); $('#app').setAttribute('data-ok', '1'); return; }

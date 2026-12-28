@@ -131,6 +131,8 @@ label{display:block;font-size:12px;color:var(--mut);margin-bottom:4px;font-weigh
 #top .logos{display:flex;align-items:center;gap:10px}
 #top .logos img{max-height:34px;max-width:90px;object-fit:contain}
 #top .usr{font-size:12px;color:var(--mut);text-align:left}
+.elg-out{display:inline-flex;align-items:center;gap:6px;border:1px solid #fca5a5;background:#fff1f2;color:#b91c1c;border-radius:10px;padding:5px 11px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}.elg-out:hover{background:#fee2e2}body.dark .elg-out{background:#3b1d22;border-color:#7f1d1d;color:#fca5a5}
+@media(max-width:700px){.elg-out span{display:none}.elg-out{padding:6px 8px}}
 #burger{display:none}
 #main{padding:16px;flex:1}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:var(--rad);padding:14px;margin-bottom:14px}
@@ -566,7 +568,7 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:color-mix(in srgb,var(--p) 8%,t
       <div class="usr" id="tUser"></div>
       <button class="ic" title="الشكل والألوان" onclick="go('look')">🎨</button>
       <button class="ic" title="الوضع الليلي" onclick="toggleDark()">🌓</button>
-      <button class="ic" title="خروج" onclick="logout()">⏻</button>
+      <button class="elg-out" title="خروج من البرنامج والدخول بحساب تاني" onclick="logout()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l-5-5 5-5"/><path d="M5 12h11"/></svg><span>خروج / حساب تاني</span></button>
     </header>
     <main id="main"></main>
   </div>
@@ -866,9 +868,14 @@ async function doLogin(){
   }catch(e){ er.textContent=String(e&&e.message?e.message:e); }
   b.disabled=false; b.textContent='تسجيل الدخول';
 }
-function logout(silent){ S.token=null; store('tw_token',null); showLogin(); }
+function logout(silent){ const t=S.token; S.token=null; store('tw_token',null);
+  if(t&&!silent){ try{ google.script.run.withFailureHandler(()=>{}).api(JSON.stringify({action:'logout',p:{token:t},token:t})); }catch(e){} }
+  try{ $('#lp').value=''; if(!silent) $('#lu').value=''; }catch(e){}
+  if(!silent) toast('اتسجل الخروج — ادخل بأي حساب','ok');
+  showLogin(); }
 async function boot(){
   const r=await call('boot');
+  store('tw_trial',r.trial?'1':null); // وضع التجربة متثبّت على الحساب في السيرفر
   S.me=r.me; S.set=r.set; S.url=r.url; S.L={}; S.M={}; S.C={};
   Object.keys(r.L).forEach(k=>setL(k,r.L[k]));
   applyTheme();
@@ -1138,10 +1145,10 @@ function trialBanner(){ let b=document.getElementById('trialBar'); const on=TRIA
   document.body.classList.toggle('trial-on',on);
   if(!on){ if(b) b.remove(); return; }
   if(!b){ b=document.createElement('div'); b.id='trialBar'; document.getElementById('wrap').prepend(b); }
-  b.innerHTML=`🧪 <b>وضع التجربة</b> — أي عملية هنا بتتسجل في نسخة التجربة بس ومش بتأثر على البيانات الحقيقية <button onclick="go('trialcmp')">📊 مقارنة بإدارة</button><button onclick="trialSwitch(0)">↩ خروج من التجربة</button>`; }
+  b.innerHTML=`🧪 <b>وضع التجربة</b> — أي عملية هنا بتتسجل في نسخة التجربة بس ومش بتأثر على البيانات الحقيقية <span style="opacity:.8">(متثبّت على حساب ${esc((S.me&&S.me.name)||'')} لحد ما تضغط خروج من التجربة)</span> <button onclick="go('trialcmp')">📊 مقارنة بإدارة</button><button onclick="trialSwitch(0)">↩ خروج من التجربة</button>`; }
 async function trialSwitch(on){
   if(on){ const g=await call0('trialGet',{}); if(!g.on){ toast('اعمل نسخة التجربة الأول','er'); return go('trial'); } }
-  store('tw_trial',on?'1':null); OLDR.data=null; trialBanner(); toast(on?'🧪 دخلت وضع التجربة':'رجعت للبيانات الحقيقية','ok'); await boot(); }
+  await call0('trialPin',{on:on?1:0}); store('tw_trial',on?'1':null); OLDR.data=null; trialBanner(); toast(on?'🧪 دخلت وضع التجربة — هيفضل شغال على حسابك لحد ما تضغط «خروج من التجربة»':'رجعت للبيانات الحقيقية','ok'); await boot(); }
 async function pgTrial(){ const g=await call0('trialGet',{}); const B=S.L.branches||[], sel=g.branches||[], ad=S.me.role==='admin';
   $('#main').innerHTML=`<div class="pagehead"><h2>${E3('🧪',30)} وضع التجربة</h2><div class="btns">${g.on?(TRIAL()?`<button class="btn ghost" onclick="trialSwitch(0)">↩ خروج من التجربة</button><button class="btn" onclick="go('trialcmp')">📊 مقارنة بإدارة</button>`:`<button class="btn amber" onclick="trialSwitch(1)">🧪 دخول وضع التجربة</button>`):''}</div></div>
   <div class="card"><p style="margin:0;line-height:1.9">وضع التجربة بيعمل <b>نسخة كاملة</b> من البرنامج (الأصناف، المخزون، الحسابات، الخزائن…) وتشتغل عليها عمليات حقيقية: فواتير، مرتجعات، مشتريات، تحويلات بضاعة بين الفروع، تحويل نقدية، سندات، جرد. <b>مفيش أي حاجة بتتغير في البيانات الحقيقية أو تقارير إدارة أو Supabase</b>. آخر اليوم تقارن بإدارة من «📊 مقارنة بإدارة»، وقبل التشغيل الفعلي تمسح النسخة.</p></div>

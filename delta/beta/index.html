@@ -172,6 +172,9 @@ tfoot td{font-weight:700;background:var(--p2)}
 .mu{color:var(--mu)}.tot{display:flex;gap:24px;justify-content:flex-end;font-size:15px;margin-top:10px}
 .atts a{display:inline-block;margin:4px;padding:4px 10px;background:var(--p2);border-radius:8px;color:var(--tx);text-decoration:none}
 @media(max-width:800px){nav{position:fixed;z-index:40;height:calc(100% - 48px);transform:translateX(100%);transition:.2s}html[dir=ltr] nav{transform:translateX(-100%)}nav.open{transform:none}#menuBtn{display:inline-block!important}}
+.elg-out{display:inline-flex;align-items:center;gap:6px;border:1px solid #fca5a5;background:#fff1f2;color:#b91c1c;border-radius:10px;padding:5px 11px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}.elg-out:hover{background:#fee2e2}
+body.dark .elg-out{background:#3b1d22;border-color:#7f1d1d;color:#fca5a5}
+@media(max-width:700px){.elg-out span{display:none}.elg-out{padding:6px 8px}}
 </style>
 </head>
 <body>
@@ -427,7 +430,7 @@ tfoot td{font-weight:700;background:var(--p2)}
     <button onclick="toggleLang()" id="langBtn">EN</button>
     <button onclick="themeDlg()">🎨</button>
     <button onclick="pwDlg()">🔑</button>
-    <button onclick="logout()" id="outBtn">خروج</button>
+    <button class="elg-out" id="outBtn" title="خروج من البرنامج والدخول بحساب تاني" onclick="logout()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l-5-5 5-5"/><path d="M5 12h11"/></svg><span>خروج / حساب تاني</span></button>
   </header>
   <div class="wrap"><nav id="nav"></nav><main id="main"></main></div>
 </div>
@@ -543,7 +546,7 @@ function readForm(root){const o={};root.querySelectorAll('[data-k]').forEach(e=>
 function applyTheme(){document.documentElement.style.setProperty('--p',ST.theme);document.body.classList.toggle('dark',ST.dark);}
 function applyLang(){document.documentElement.lang=ST.lang;document.documentElement.dir=isEn()?'ltr':'rtl';localStorage.setItem('erp_lang',ST.lang);
   $('#lu').placeholder=isEn()?'Username':'اسم المستخدم';$('#lp').placeholder=isEn()?'Password':'كلمة المرور';$('#lBtn').textContent=isEn()?'Login':'دخول';$('#lLang').textContent=isEn()?'عربي':'English';
-  $('#langBtn').textContent=isEn()?'عربي':'EN';$('#outBtn').textContent=t('logout');
+  $('#langBtn').textContent=isEn()?'عربي':'EN';$('#outBtn span').textContent=isEn()?'Log out / switch user':'خروج / حساب تاني';$('#outBtn').title=isEn()?'Log out and sign in with another account':'خروج من البرنامج والدخول بحساب تاني';
   if(ST.B){$('#brand').innerHTML=`<span dir="ltr" style="opacity:.8;font-weight:600;font-size:13px">${esc(ST.B.settings.appName||'ELG MAX ERP')}</span><span style="opacity:.6;margin:0 8px">|</span>`+esc(isEn()?(ST.B.settings.companyNameEn||ST.B.settings.companyName):ST.B.settings.companyName);
    document.title=(ST.B.settings.appName||'ELG MAX ERP')+' — '+(ST.B.settings.companyName||'');renderNav();go(ST.page);}}
 function toggleLang(){ST.lang=isEn()?'ar':'en';applyLang();call('myPrefs',{lang:ST.lang}).catch(()=>{});}
@@ -563,7 +566,10 @@ function doLogin(){busy(1);google.script.run.withSuccessHandler(r=>{busy(0);ST.t
 $('#lp').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
 function start(B){ST.B=B;ST.lang=B.user.lang||ST.lang;if(/^sx:#/.test(B.user.theme||''))ST.theme=B.user.theme.slice(3);applyTheme();
   $('#login').style.display='none';$('#app').style.display='flex';$('#uname').textContent=B.user.name+' · '+roleName(B.user.role);applyLang();}
-function logout(){if(ST.token)google.script.run.logout(ST.token);showLogin();}
+/* خروج / حساب تاني: يقفل الجلسة على السيرفر، يمسح الدخول المحفوظ على الجهاز (localStorage + sessionStorage)، ويفضّي الخانات */
+function logout(){const tk=ST.token;if(tk){try{google.script.run.withFailureHandler(()=>{}).logout(tk);}catch(e){}}
+ showLogin();try{localStorage.removeItem('erp_tok');}catch(e){}try{sessionStorage.removeItem('erp_tok');}catch(e){}
+ $('#uname').textContent='';$('#lp').value='';$('#lu').value='';setTimeout(()=>$('#lu').focus(),0);toast(isEn()?'Logged out — sign in with any account':'اتسجل الخروج — ادخل بأي حساب','o');}
 
 /* ======================= القائمة ======================= */
 const MENU=[
