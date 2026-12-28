@@ -3025,6 +3025,9 @@ var INV = {
    */
   reelNext: function (owner) {
     var serials = DB.all('Reels').map(function (r) { return String(r.serial); });
+    // أكواد بكر محجوزة في أذون توريد لسه ماتنفذتش (مسودة / بانتظار الاعتماد) — علشان إذنين مايخدوش نفس الكود
+    var pend = {}; DB.all('Docs', function (d) { return (d.type === 'GRN' || d.type === 'CIN' || d.type === 'OPEN') && ['DRAFT', 'SUBMITTED', 'PENDING_MGR', 'RETURNED'].indexOf(d.status) >= 0; }).forEach(function (d) { pend[d.id] = 1; });
+    if (Object.keys(pend).length) DB.all('DocLines', function (l) { return pend[l.docId] && l.reel; }).forEach(function (l) { serials.push(String(l.reel)); });
     // ملك كويك: «كويك-0001» (البكر القديم بالأرقام بس بيفضل بكوده) — الأمانات: اسم المورد صاحب البكرة
     var qpPre = String(U.setting('REEL_QP_PREFIX', 'كويك') || '').trim();
     if ((!owner || owner === 'QP') && !qpPre) { var mx = 0; serials.forEach(function (sr) { if (/^\d+$/.test(sr)) mx = Math.max(mx, +sr); }); return { prefix: '', next: mx + 1, code: String(mx + 1) }; }
@@ -9940,7 +9943,14 @@ var MOVIMP = {
     var ST = { GRN: 1, CIN: 1, ISS: 1, RET: 1, OPEN: 1, ADJ: 1 }, done = U.json(U.setting(this.KEY, '')) || {};
     var exist = first ? DB.all('Docs', function (d) { var dd = String(d.date).substring(0, 10); return ST[d.type] && d.status !== 'CANCELLED' && d.status !== 'REJECTED' && dd >= first && dd <= last; }) : [];
     if (exist.length) warns.push(exist.length + ' إذن مخزني متسجل على البرنامج في نفس الفترة (' + first + ' → ' + last + '): ' + exist.slice(0, 15).map(function (d) { return d.no; }).join('، ') + (exist.length > 15 ? ' …' : '') + ' — لو دول نفس الحركات الغيهم الأول علشان ماتتكررش');
-    if (done.importId) probs.push('الاستيراد ده اتعمل قبل كده (' + String(done.at || '').substring(0, 16) + ') — ' + (done.docs || []).length + ' إذن');
+    // ملف تاني لفترة جديدة مسموح، بس أي إذن قديم اتسجل قبل كده (بنوعه ورقمه) بيوقف الاستيراد علشان ماتتكررش
+    {
+      var seenOld = {}, oldOf = function (d) { var ex = U.json(d.extra) || {}, m = String(d.notes || '').match(/(?:رقم المستند في شيت المخزن|إذن قديم رقم):?\s*(\S+)/); return String(ex.oldNo || (m && m[1]) || d.ref || '').trim(); };
+      DB.all('Docs', function (d) { return ST[d.type] && d.status !== 'CANCELLED' && d.status !== 'REJECTED'; }).forEach(function (d) { var o = oldOf(d); if (o) seenOld[(d.type === 'CIN' ? 'GRN' : d.type) + '|' + o] = d.no; });
+      var dup = {}; docs.forEach(function (d) { if (!d.oldNo) return; var k = (d.type === 'CIN' ? 'GRN' : d.type) + '|' + d.oldNo; if (seenOld[k]) dup[d.oldNo] = seenOld[k]; });
+      var dk2 = Object.keys(dup);
+      if (dk2.length) probs.push((done.importId ? 'الاستيراد ده اتعمل قبل كده (' + String(done.at || '').substring(0, 16) + ') — ' : '') + dk2.length + ' إذن قديم متسجل على البرنامج (استيراد أو إدخال يدوي) — شيله من الملف: ' + dk2.slice(0, 15).map(function (k) { return k + ' ← ' + dup[k]; }).join('، ') + (dk2.length > 15 ? ' …' : ''));
+    }
 
     var sumBy = function (t) { var ds = docs.filter(function (d) { return d.type === t; }); return { docs: ds.length, lines: U.sum(ds, function (d) { return d.lines.length; }), qty: U.r(U.sum(ds, function (d) { return U.sum(d.lines, 'qty'); }), 1) }; };
     var own = openLines.filter(function (o) { return o.owner === 'QP'; }), cons = openLines.filter(function (o) { return o.owner !== 'QP'; });
@@ -10012,7 +10022,8 @@ var MOVIMP = {
       var doc = { type: d.type, date: d.date, wh: d.wh }; if (d.wh2) doc.wh2 = d.wh2; if (d.batch) doc.batch = d.batch; if (d.party) { doc.party = d.party; doc.partyType = d.partyType; }
       save(doc, d.lines, d.oldNo);
     });
-    DB.upsert('Settings', { key: this.KEY, value: JSON.stringify({ importId: importId, at: U.now(), by: user.username, from: P.first, to: P.last, docs: out.map(function (x) { return x.no; }) }), note: 'استيراد حركات المخزن من الشيت القديم (مرة واحدة)' });
+    var prev = U.json(U.setting(this.KEY, '')) || {}, runs = (prev.runs || (prev.importId ? [{ importId: prev.importId, at: prev.at, from: prev.from, to: prev.to, docs: (prev.docs || []).length }] : [])).concat([{ importId: importId, at: U.now(), from: P.first, to: P.last, docs: out.length }]);
+    DB.upsert('Settings', { key: this.KEY, value: JSON.stringify({ importId: importId, at: U.now(), by: user.username, from: P.first, to: P.last, docs: out.map(function (x) { return x.no; }), runs: runs }), note: 'استيراد حركات المخزن من الشيت القديم' });
     DB.insert('Imports', { id: importId, at: U.now(), user: user.username, mode: 'MOVES', kind: 'REEL', source: p.fileName || '', rows: (p.moves || []).length, ok: out.length, skipped: 0, docs: JSON.stringify(out.map(function (x) { return x.no; })) });
     audit_(user.username, 'MOV_IMPORT', 'Docs', importId, { docs: out.length, from: P.first, to: P.last });
     var cnt = {}; out.forEach(function (x) { cnt[x.type] = (cnt[x.type] || 0) + 1; });
@@ -16625,7 +16636,7 @@ ROUTES.stageowners = function (c) {
     var fit = rc ? '<script>(function(){function go(){var h=Math.ceil(document.body.scrollHeight*25.4/96)+8;var s=document.createElement("style");s.textContent="@page{size:' + w + 'mm "+Math.max(h,60)+"mm;margin:0}";document.head.appendChild(s);' + (opt.noAuto ? '' : 'setTimeout(function(){window.print();},120);') + '}' +
       'var im=[].slice.call(document.images).filter(function(i){return !i.complete});if(!im.length)setTimeout(go,150);else{var n=im.length,t=setTimeout(go,1200);im.forEach(function(i){i.onload=i.onerror=function(){if(--n===0){clearTimeout(t);setTimeout(go,60);}};});}})();<\/script>'
       : (opt.noAuto ? '' : '<script>window.addEventListener("load",function(){setTimeout(function(){window.print();},350);});<\/script>');
-    return '<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>' + esc(title(k, ttl)) + '</title>' +
+    return '<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>' + esc(title(k, ttl)) + '</title>' +
       '<link href="https:\/\/fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet"><style>body{font-family:Cairo,Tahoma,Arial;margin:' + (rc ? 0 : '16px') + ';background:#fff}' +
       (rc ? '' : 'table{width:100%;border-collapse:collapse;margin-top:8px}th,td{border:1px solid #999;padding:5px 7px;text-align:start}th{background:#eee}.n,.num{text-align:end}.meta,.epk-meta{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 16px;margin:10px 0}') +
       css(k, { d: d }) + (opt.css || '') + '</style></head><body>' + wrapBody(k, ttl, body, opt) + fit + '</body></html>';
