@@ -2652,6 +2652,7 @@ var WF = {
     var mods = AUTH.modules(user);
     rows = rows.filter(function (d) { return mods.indexOf(DOCTYPES[d.type] ? DOCTYPES[d.type].mod : '') >= 0 || user.isAdmin; });
     var lv = {}; rows = rows.filter(function (d) { if (lv[d.type] === undefined) lv[d.type] = AUTH.docView(user, d.type); return lv[d.type]; });
+    if (f.openQuotes) rows = rows.filter(function (d) { return d.type !== 'QUO' || !U.json(d.extra).soId; });   // عروض أسعار لسه ما اتحولتش لأمر بيع
     rows.sort(function (a, b) { return String(b.date + b.createdAt).localeCompare(String(a.date + a.createdAt)); });
     return rows.slice(0, f.limit || 500).map(function (d) { var o = {}; for (var k in d) if (k !== '_row' && k !== 'extra') o[k] = d[k]; return o; });
   },
@@ -5115,6 +5116,7 @@ function route_(user, a, p) {
     case 'stageowners.save': AUTH.require(user, 'admin'); return STAGEOWN_SAVE_(user, p.owners);   // مسئولي مراحل الدورة المستندية لكل نوع مستند
     case 'custfix.preview': return CUSTFIX.preview(user, p.rows);   // تصحيح أكواد العملاء من ملف Excel مرفوع — معاينة
     case 'custfix.save': return CUSTFIX.apply(user, p.confirm, p.rows);
+    case 'quo.acceptSave': return QUO_ACCEPT_(user, p.id);   // العميل وافق على عرض السعر ← أمر بيع مسودة على طول
     case 'movimp.preview': return MOVIMP.preview(user, p);   // استيراد رصيد البكر وحركات المخزن من الشيت القديم — معاينة
     case 'movimp.save': return MOVIMP.apply(user, p);
     case 'audit.list': AUTH.require(user, 'admin,cfo,mgmt'); return DB.all('AuditLog').slice(-500).map(strip_).reverse();
@@ -5252,6 +5254,18 @@ function fromRefs_(user, p) {
   if (!out) throw new Error('ERR_NOTFOUND');
   out.doc.ref = nos.join('، '); out.doc.extra = out.doc.extra || {}; out.doc.extra.refs = nos;
   return out;
+}
+/** موافقة العميل على عرض السعر: بيتعمل أمر بيع (مسودة) بنفس البيانات ويظهر في أوامر البيع مستني الإرسال والاعتماد */
+function QUO_ACCEPT_(user, id) {
+  var q = DB.get('Docs', id); if (!q || q.type !== 'QUO') throw new Error('ERR_NOTFOUND');
+  if (q.status !== 'APPROVED') throw new Error('ERR_QUO_NOT_APPROVED');
+  var qx = U.json(q.extra); if (qx.soId && DB.get('Docs', qx.soId)) return { soId: qx.soId, soNo: qx.soNo, existed: true };
+  var r = fromRef_(user, { type: 'SO', refId: id });
+  r.doc.payTerms = r.doc.payTerms || 'CREDIT';
+  var s = WF.save(user, r.doc, r.lines.map(function (l) { return l; }));
+  qx = U.json(DB.get('Docs', id).extra); qx.acceptedBy = user.username; qx.acceptedAt = U.now(); DB.update('Docs', id, { extra: JSON.stringify(qx) });
+  audit_(user.username, 'QUO_ACCEPT', 'QUO', q.no, { so: s.doc.no });
+  return { soId: s.doc.id, soNo: s.doc.no };
 }
 function fromRef_(user, p) {
   var type = p.type, doc = { type: type, date: U.today(), extra: {} }, lines = [];
@@ -10135,7 +10149,7 @@ var I18N = {
   priority: ['الأولوية', 'Priority'], toll: ['تشغيل لحساب العميل (خامات العميل)', 'Toll (customer materials)'], creditOverride: ['تجاوز حد الائتمان (بموافقة)', 'Credit override (approved)'], direct: ['فاتورة مباشرة (خدمات/مصروف)', 'Direct invoice (services)'],
   whtPct: ['ضريبة الخصم والإضافة (أرباح تجارية وصناعية)', 'Withholding tax (commercial & industrial profits)'], consumeRemain: ['اعتبار المتبقي في تحت التشغيل استهلاك (هالك)', 'Treat WIP remainder as consumed (loss)'], layer: ['الطبقة', 'Layer'], planKg: ['المخطط كجم', 'Planned kg'],
   charges: ['مصاريف وإيرادات إضافية', 'Additional charges'], prodBoard: ['لوحة متابعة الإنتاج', 'Production board'], prodArchive: ['أرشيف الإنتاج (المنتهي والملغي)', 'Production archive'], stageRep: ['مراحل الباتشات (المعلق في كل مرحلة)', 'Batch stages (pending per stage)'], incentivesT: ['حوافز الإنتاج وساعات الخطوط', 'Production incentives'], floorScreen: ['شاشة المرحلة (تسجيل الإنتاج)', 'Shop-floor screen'], sfgStore: ['مخزن نصف التصنيع', 'Semi-finished stock'],
-  custPo: ['رقم أمر الشراء من العميل', 'Customer PO no.'], qContact: ['عناية (اسم المسئول)', 'Attention (contact)'], currency: ['العملة', 'Currency'], fxRate: ['سعر الصرف (جنيه لكل 1 من العملة)', 'Exchange rate (EGP per 1)'], ERR_FX_RATE: ['اكتب سعر الصرف للعملة', 'Enter the exchange rate'], custItems: ['أصناف العملاء (إضافة صنف + صور المكت)', 'Customer items'], qPhone: ['رقم واتساب العميل', 'Customer WhatsApp'], qValid: ['صلاحية العرض (يوم)', 'Valid for (days)'], qDeliv: ['التوريد خلال (يوم)', 'Delivery within (days)'], qPay: ['شروط السداد', 'Payment terms'], qTax: ['الضريبة', 'VAT'], qTrans: ['النقل', 'Delivery'], qTol: ['العجز / الزيادة %', 'Qty tolerance %'], deliveryPlace: ['مكان التسليم', 'Delivery place'], starchKg: ['النشا المستهلك كجم', 'Starch used kg'], wasteSheetsKg: ['هالك شيتات كجم', 'Sheet waste kg'], wasteRotaryKg: ['هالك ROTARY كجم', 'Rotary waste kg'], wasteOtherKg: ['هالك آخر كجم', 'Other waste kg'],
+  custPo: ['رقم أمر الشراء من العميل', 'Customer PO no.'], qContact: ['عناية (اسم المسئول)', 'Attention (contact)'], currency: ['العملة', 'Currency'], fxRate: ['سعر الصرف (جنيه لكل 1 من العملة)', 'Exchange rate (EGP per 1)'], ERR_FX_RATE: ['اكتب سعر الصرف للعملة', 'Enter the exchange rate'], ERR_QUO_NOT_APPROVED: ['عرض السعر لازم يتعتمد الأول', 'Approve the quotation first'], custItems: ['أصناف العملاء (إضافة صنف + صور المكت)', 'Customer items'], qPhone: ['رقم واتساب العميل', 'Customer WhatsApp'], qValid: ['صلاحية العرض (يوم)', 'Valid for (days)'], qDeliv: ['التوريد خلال (يوم)', 'Delivery within (days)'], qPay: ['شروط السداد', 'Payment terms'], qTax: ['الضريبة', 'VAT'], qTrans: ['النقل', 'Delivery'], qTol: ['العجز / الزيادة %', 'Qty tolerance %'], deliveryPlace: ['مكان التسليم', 'Delivery place'], starchKg: ['النشا المستهلك كجم', 'Starch used kg'], wasteSheetsKg: ['هالك شيتات كجم', 'Sheet waste kg'], wasteRotaryKg: ['هالك ROTARY كجم', 'Rotary waste kg'], wasteOtherKg: ['هالك آخر كجم', 'Other waste kg'],
   qcStage: ['مرحلة الفحص', 'Inspected stage'], inspector: ['مراقب الجودة', 'Inspector'], producedQty: ['الكمية المنتجة فعلياً', 'Produced qty'], fluteType: ['نوع السنة (المضلع)', 'Flute type'], regaType: ['نوع الريجة', 'Crease type'], closeType: ['نوع التقفيل', 'Closing type'],
   dailyRep: ['تقارير الإنتاج اليومية', 'Daily production reports'], userPermsT: ['صلاحيات المستخدمين (تنفيذ / اعتماد / اطلاع)', 'User permissions (execute / approve / view)'],
   phase: ['المرحلة', 'Phase'], external: ['تشغيل خارجي', 'Outsourced'], operator: ['المشغل / المشرف', 'Operator'], downHours: ['ساعات توقف', 'Downtime h'], workers: ['عدد العمالة', 'Workers'], kwh: ['كهرباء ك.و.س', 'Electricity kWh'], diesel: ['سولار (لتر)', 'Diesel (L)'], linMeters: ['الطول المتري', 'Linear m'],
@@ -12505,9 +12519,19 @@ function docEditor(c, R0) {
     var tl = $('.timeline', c), anchor = tl && tl.closest('.grid'); if (anchor) anchor.parentNode.insertBefore(box, anchor); else c.appendChild(box);
     $$('[data-stc]', box).forEach(function (b) { b.onclick = function () { var f = FN[+b.dataset.stc]; if (f) f.call(b); }; });
   })();
+  if (!d.id && type === 'SO' && ed) addBtn('📥 ' + tt('استدعاء عرض سعر', 'Load a quotation'), '', function () {
+    api('doc.list', { type: 'QUO', status: 'APPROVED', openQuotes: 1, limit: 300 }).then(function (r) {
+      var L0 = (r.rows || r), pc = (($('[data-h="party"]', c) || {}).value || '').trim();
+      if (pc) L0.sort(function (a, b) { return (b.party === pc) - (a.party === pc); });
+      if (!L0.length) { toast(tt('مفيش عروض أسعار معتمدة لسه ما اتحولتش', 'No approved quotations waiting'), 'warn'); return; }
+      var m = modal(tt('استدعاء عرض سعر معتمد', 'Load an approved quotation'), '<div class="tbl-wrap"><table class="t"><thead><tr><th>' + t('no') + '</th><th>' + t('date') + '</th><th>' + t('customer') + '</th><th class="n">' + t('total') + '</th><th></th></tr></thead><tbody>' + L0.map(function (x, i) { return '<tr><td><b>' + esc(x.no) + '</b></td><td>' + esc(String(x.date || '').substring(0, 10)) + '</td><td>' + esc(partyName('CUST', x.party)) + '</td><td class="n">' + money(x.total) + '</td><td><button class="btn sm p" data-qpick="' + i + '">' + tt('استدعاء', 'Load') + '</button></td></tr>'; }).join('') + '</tbody></table></div>', [{ t: t('cancel') }]);
+      $$('[data-qpick]', m).forEach(function (b) { b.onclick = function () { var x = L0[+b.dataset.qpick]; m.remove(); go('new/SO?refId=' + x.id); }; });
+    }).catch(fail);
+  });
   if (d.id && type === 'QUO') {
     addBtn('📲 ' + tt('إرسال واتساب', 'Send on WhatsApp'), 'ok', function () { quoWhatsApp(d, lines); });
     if (d.extra.soNo) addBtn('✔ ' + tt('اتحول لأمر توريد ', 'Converted to SO ') + d.extra.soNo, 'ghost', function () { go('doc/' + d.extra.soId); });
+    else if (d.status === 'APPROVED') addBtn('🤝 ' + tt('العميل وافق ← أمر بيع', 'Customer accepted → SO'), 'ok', function () { confirmBox(tt('العميل وافق على العرض؟ هيتعمل أمر بيع بنفس البيانات (مسودة مستنية الإرسال والاعتماد)', 'Customer accepted? A draft sales order will be created'), function () { api('quo.acceptSave', { id: d.id }).then(function (r) { toast(tt('اتعمل أمر البيع ', 'Sales order ') + r.soNo, 'ok'); go('doc/' + r.soId); }).catch(fail); }); });
   }
   if (d.id && type === 'QUO') { addBtn('🖨 ' + t('print'), '', function () { docPrintLog(d, 'print'); doPrint(docStampWrap(quoSheet(d, lines), d, []), 'portrait', '', { k: 'QUO', title: docName('QUO'), noPrintedBy: 1 }); }); addBtn('📄 PDF', '', function () { docPrintLog(d, 'pdf'); doPdf(quoSheet(d, lines), 'portrait', String(d.no || 'quote').replace(/[\\/:*?"<>|]/g, '-'), { k: 'QUO', title: docName('QUO'), noPrintedBy: 1 }); }); }
   else if (d.id) addBtn('🖨 ' + t('print'), '', function () { askOrient(function (o, m) { if (type === 'SO') { docPrintLog(d, 'print'); doPrint('<div dir="rtl">' + docStampWrap(soSheet(d, lines), d, R0.approvals) + '</div>', o, m, { k: 'SO', ask: 1, noHead: 1, noPrintedBy: 1 }); } else printDoc(d, lines, o, m, R0.approvals); }, type); });
