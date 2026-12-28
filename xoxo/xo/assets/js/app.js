@@ -1546,13 +1546,25 @@
       }
       const a = e.target.closest("button[data-a][data-id]"); if (a) review(a.dataset.id, a.dataset.a);
     });
-    $("#btnLogout").onclick = async () => { if (DEMO) location.href = location.pathname; else { await S.sb.auth.signOut(); location.reload(); } };
+    $("#btnLogout").onclick = logout;
     window.addEventListener("hashchange", route);
     new MutationObserver(() => decorateExport()).observe($("#view"), { childList: true, subtree: true });
     $("#coSwitch").onchange = e => switchCompany(e.target.value);
   }
 
   /* ───── الدخول ───── */
+  /* خروج والدخول بحساب تاني: الجلسة تتقفل على السيرفر (الجهاز ده بس) + مسح مفتاح دخول البرنامج من التخزين، وباقي إعدادات الجهاز زي ما هي */
+  async function logout() {
+    if (DEMO) { location.href = location.pathname; return; }
+    const b = $("#btnLogout"); if (b) b.disabled = true;
+    try { await Promise.race([S.sb.auth.signOut({ scope: "local" }), new Promise(r => setTimeout(r, 3000))]); } catch {}
+    try {
+      const pre = "sb-" + new URL(CFG.SUPABASE_URL).hostname.split(".")[0] + "-auth-token";
+      [localStorage, sessionStorage].forEach(st => Object.keys(st).filter(k => k.startsWith(pre)).forEach(k => st.removeItem(k)));
+      sessionStorage.setItem("elg_out_msg", "1");
+    } catch {}
+    location.reload();
+  }
   async function enter() {
     $("#login").classList.add("hidden"); $("#app").classList.remove("hidden");
     $("#who").textContent = S.name || ""; $("#whoFoot").textContent = (S.company?.name || "") + (S.role ? " · " + S.role : "") + " · ELG MAX";
@@ -1587,7 +1599,8 @@
     setTimeout(() => $("#splash").classList.add("out"), t);
     const { data } = await S.sb.auth.getSession();
     if (data.session) { setTimeout(() => {}, 0); return afterLogin(data.session); }
-    setTimeout(() => $("#login").classList.remove("hidden"), t - 300);
+    let outMsg = false; try { outMsg = sessionStorage.getItem("elg_out_msg") === "1"; sessionStorage.removeItem("elg_out_msg"); } catch {}
+    setTimeout(() => { $("#login").classList.remove("hidden"); if (outMsg) { $("#email").value = ""; $("#password").value = ""; try { $("#email").focus(); } catch {} toast("اتسجل الخروج — ادخل بأي حساب"); } }, Math.max(0, t - 300));
     $("#loginForm").onsubmit = async e => {
       e.preventDefault(); $("#loginErr").textContent = "";
       const { data, error } = await S.sb.auth.signInWithPassword({ email: $("#email").value.trim(), password: $("#password").value });
