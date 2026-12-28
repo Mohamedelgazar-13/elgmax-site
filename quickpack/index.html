@@ -1940,7 +1940,7 @@ var QC_CHECKS = {
 
 /* سطور المستندات حسب النوع */
 var LINESETS = {
-  QUO:  ['desc', 'L', 'W', 'H', 'flute', 'style', 'printing', 'qty', 'price', 'amount'],
+  QUO:  ['item', 'desc', 'L', 'W', 'H', 'flute', 'style', 'printing', 'qty', 'price', 'amount'],
   SO:   ['desc', 'L', 'W', 'H', 'reqFace', 'reqFl1', 'reqMed', 'reqFl2', 'reqBack', 'flute', 'qty', 'estWt', 'price', 'amount', 'lineDisc', 'printing', 'printColor', 'logo', 'finishing', 'pallets', 'palletCount', 'style'],
   STK:  ['item', 'reel', 'desc', 'qty', 'unit', 'weight', 'wh', 'batch', 'owner'],
   INV:  ['item', 'reel', 'desc', 'qty', 'unit', 'weight', 'price', 'amount', 'taxPct', 'batch', 'wh', 'owner'],
@@ -5067,7 +5067,7 @@ function meta_(user) {
   });
   var pub = {}; ['FP_LOG', 'COMPANY_NAME', 'SO_START_NO', 'COMPANY_NAME_EN', 'VAT_PCT', 'DEF_TONGUE', 'DEF_EXTRA', 'WASTE_TOL_PCT', 'ISSUE_TOL_PCT', 'SLA_DAYS', 'CURRENCY', 'LOGO_URL', 'ROLL_WIDTHS', 'ROLL_STEP', 'MAX_REEL_WIDTH', 'STORE_APPROVAL', 'MIN_TRIM', 'CORR_MIN_LEN', 'CORR_MAX_LEN', 'PRT_MIN_WID', 'PRT_MAX_WID', 'PRT_MAX_LEN', 'PRT_MAX_H', 'GATE_STRICT', 'SOD', 'LOCK_DATE', 'WHT_PCT', 'TRANS_WHT_PCT', 'OPEN_DATE', 'CASH_NEG', 'CREW_SPLIT', 'SCALE_BAUD', 'SCALE_MODE', 'MENU_ORDER', 'HR_REQ_DOCS', 'HR_WEEKLY_OFF', 'EVAL_OBJ_W', 'OT_AFTER_HOURS', 'PRINT_CFG'].forEach(function (k) { pub[k] = U.setting(k, ''); });   // PRINT_CFG = بيانات الشركة وتنسيق الطباعة (AppPrint.html)
   DB.all('Settings').forEach(function (r) { if (/^(INCENT_|WASTE_TOL_|PRICE_KWH|PRICE_DIESEL|MACH_HOUR_)/.test(String(r.key))) pub[r.key] = r.value; });
-  var tables = {}; for (var t in TABLES) if (!TABLES[t].sys) tables[t] = { ar: TABLES[t].ar, en: TABLES[t].en, key: TABLES[t].key, mod: TABLES[t].mod, fields: TABLES[t].fields, edit: AUTH.has(user, TABLE_EDIT[t] || 'admin') };
+  var tables = {}; for (var t in TABLES) if (!TABLES[t].sys) tables[t] = { ar: TABLES[t].ar, en: TABLES[t].en, key: TABLES[t].key, mod: TABLES[t].mod, fields: TABLES[t].fields, edit: AUTH.has(user, TABLE_EDIT[t] || 'admin') || (t === 'Items' && AUTH.has(user, 'sales')) };   // المبيعات بتضيف أصناف العملاء
   return { app: APP, user: user, modules: AUTH.modules(user), roles: ROLES, MODULES: MODULES, tables: tables, doctypes: DOCTYPES, flows: FLOWS, stageOwners: WF.owners(), status: STATUS, linesets: LINESETS,
     perm: { areas: AUTH.PERM_AREAS, roleArea: AUTH.ROLE_AREA, modAreas: AUTH.MOD_AREAS, roleUsers: AUTH.ROLE_USERS }, qcChecks: QC_CHECKS,
     classTypes: CLASS_TYPES, itemTypes: ITEM_TYPES, whTypes: WH_TYPES, owners: OWNERS, hrActions: HR.ACTIONS, settings: pub, masters: masters, today: U.today() };
@@ -5084,9 +5084,12 @@ function tableList_(user, t, p) {
 }
 function tableSave_(user, t, row) {
   if (!TABLES[t] || TABLES[t].sys) throw new Error('ERR_TABLE');
-  AUTH.require(user, TABLE_EDIT[t] || 'admin');
+  // أصناف العملاء (منتج تام): المبيعات تضيفها من قسم المبيعات أو من أمر البيع / عرض السعر
+  var fgSales = t === 'Items' && (row.type === 'FG' || row.type === 'TRD') && AUTH.has(user, 'sales') && (!row.code || !DB.get('Items', row.code) || ['FG', 'TRD'].indexOf((DB.get('Items', row.code) || {}).type) >= 0);
+  if (!fgSales) AUTH.require(user, TABLE_EDIT[t] || 'admin');
   var def = TABLES[t], key = def.key;
   if (key === 'id' && !row.id) row.id = U.uid();
+  if (!row[key] && (t === 'Items' || t === 'Customers' || t === 'Suppliers' || t === 'Employees')) row[key] = AUTO_CODE_(t, row);   // كود تلقائي للإضافة السريعة
   def.fields.forEach(function (f) { if (f.req && (row[f.k] === undefined || row[f.k] === '')) throw new Error('ERR_REQUIRED ' + f.ar); });
   if (t === 'Users') { if (row.password) { row.passHash = AUTH.hashPass(row.username, row.password); row.mustChange = true; } delete row.password; if (!row.passHash) { var ex = DB.get('Users', row.username); if (ex) row.passHash = ex.passHash; } }
   if (t === 'Accounts') { var par = row.parent ? DB.get('Accounts', row.parent) : null; row.level = par ? U.n(par.level) + 1 : 1; if (par && (par.isLeaf === true || par.isLeaf === 'TRUE') && GL_HAS_(par.code)) throw new Error('ERR_PARENT_HAS_ENTRIES'); }
@@ -5096,6 +5099,15 @@ function tableSave_(user, t, row) {
   var r = DB.upsert(t, clean);
   audit_(user.username, 'MASTER_SAVE', t, row[key], '');
   return strip_(r);
+}
+/** الكود التلقائي: صنف العميل FG-كود العميل-مسلسل، صنف مخزني I-مسلسل، العملاء/الموردين/الموظفين أكبر رقم + 1 */
+function AUTO_CODE_(t, row) {
+  if (t === 'Items') {
+    if ((row.type === 'FG' || row.type === 'TRD') && row.customer) { var pre = 'FG-' + row.customer + '-', mx = 0; DB.all('Items', function (x) { return String(x.code).indexOf(pre) === 0; }).forEach(function (x) { var m = String(x.code).slice(pre.length).match(/^(\d+)$/); if (m) mx = Math.max(mx, +m[1]); }); return pre + ('00' + (mx + 1)).slice(-3); }
+    var c; do { c = DB.nextNo('ITEM_CODE', 'I-', 5); } while (DB.get('Items', c)); return c;
+  }
+  var key = TABLES[t].key, mx2 = 0; DB.all(t).forEach(function (x) { var v = String(x[key] || ''); if (/^\d{1,7}$/.test(v)) mx2 = Math.max(mx2, +v); });
+  return String(mx2 + 1);
 }
 function GL_HAS_(acc) { return DB.all('GL', function (g) { return String(g.account) === String(acc); }).length > 0; }
 function tableDelete_(user, t, key) {
@@ -5193,7 +5205,7 @@ function fromRef_(user, p) {
     // أمر توريد من عرض سعر العميل: نفس العميل والأصناف والمقاسات والأسعار — والتفاصيل الفنية تتكمل في الأمر
     var qx = U.json(src.extra); doc.notes = 'من عرض السعر ' + src.no + (src.notes ? ' — ' + src.notes : '');
     doc.extra = { fromQuote: src.no, deliveryPlace: qx.deliveryPlace || '', priceType: 'PIECE', taxable: qx.taxIncl === 'YES' };
-    sl.forEach(function (l) { var x = l.extra || {}; lines.push({ desc: l.desc, L: x.L || l.L, W: x.W || l.W, H: x.H || l.H, flute: x.flute || l.flute, style: x.style || l.style || 'S1', printing: x.printing || l.printing, qty: l.qty, price: l.price }); });
+    sl.forEach(function (l) { var x = l.extra || {}; lines.push({ item: l.item || '', desc: l.desc, L: x.L || l.L, W: x.W || l.W, H: x.H || l.H, flute: x.flute || l.flute, style: x.style || l.style || 'S1', printing: x.printing || l.printing, qty: l.qty, price: l.price }); });
   } else if (type === 'SINV' && src) {
     sl.forEach(function (l) { var b = DB.get('Batches', l.batch) || {}; var so = b.soId ? DB.all('DocLines', { docId: b.soId })[U.n(b.soLine) - 1] : null; var sod = b.soId ? DB.get('Docs', b.soId) : null, sx = sod ? U.json(sod.extra) : {}; var pr = so ? U.r(U.n(so.price) - (U.n(so.qty) ? U.n(U.json(so.extra).lineDisc) / U.n(so.qty) : 0), 4) : (U.n(l.price) || (DB.get('Items', l.item) || {}).salePrice), dsc = (l.desc || b.product || (DB.get('Items', l.item) || {}).nameAr || '') + (l.reel ? ' — ' + l.reel : '');
       // تسعير بالطن: سعر القطعة = سعر الطن × وزن القطعة الفعلي (آخر مرحلة) ÷ 1000
@@ -6326,7 +6338,9 @@ var ATT = {
   },
   sub: function (parent, name) { var it = parent.getFoldersByName(name); return it.hasNext() ? it.next() : parent.createFolder(name); },
   upload: function (user, p) {
-    var d = DB.get('Docs', p.docId); if (!d) throw new Error('ERR_NOTFOUND');
+    var d = DB.get('Docs', p.docId);
+    if (!d && /^ITEM:/.test(String(p.docId))) { var it = DB.get('Items', String(p.docId).slice(5)); if (it) d = { id: p.docId, type: 'ITEM', no: it.code }; }   // أرشيف صور الصنف (المكت / النموذج)
+    if (!d) throw new Error('ERR_NOTFOUND');
     var data = String(p.data || '').replace(/^data:[^,]*,/, ''), size = Math.round(data.length * 3 / 4);
     if (!data) throw new Error('ERR_REQUIRED');
     if (size > this.MAX_MB() * 1024 * 1024) throw new Error('ERR_FILE_BIG ' + this.MAX_MB() + 'MB');
@@ -9959,7 +9973,7 @@ var I18N = {
   priority: ['الأولوية', 'Priority'], toll: ['تشغيل لحساب العميل (خامات العميل)', 'Toll (customer materials)'], creditOverride: ['تجاوز حد الائتمان (بموافقة)', 'Credit override (approved)'], direct: ['فاتورة مباشرة (خدمات/مصروف)', 'Direct invoice (services)'],
   whtPct: ['ضريبة الخصم والإضافة (أرباح تجارية وصناعية)', 'Withholding tax (commercial & industrial profits)'], consumeRemain: ['اعتبار المتبقي في تحت التشغيل استهلاك (هالك)', 'Treat WIP remainder as consumed (loss)'], layer: ['الطبقة', 'Layer'], planKg: ['المخطط كجم', 'Planned kg'],
   charges: ['مصاريف وإيرادات إضافية', 'Additional charges'], prodBoard: ['لوحة متابعة الإنتاج', 'Production board'], prodArchive: ['أرشيف الإنتاج (المنتهي والملغي)', 'Production archive'], stageRep: ['مراحل الباتشات (المعلق في كل مرحلة)', 'Batch stages (pending per stage)'], incentivesT: ['حوافز الإنتاج وساعات الخطوط', 'Production incentives'], floorScreen: ['شاشة المرحلة (تسجيل الإنتاج)', 'Shop-floor screen'], sfgStore: ['مخزن نصف التصنيع', 'Semi-finished stock'],
-  custPo: ['رقم أمر الشراء من العميل', 'Customer PO no.'], qContact: ['عناية (اسم المسئول)', 'Attention (contact)'], qPhone: ['رقم واتساب العميل', 'Customer WhatsApp'], qValid: ['صلاحية العرض (يوم)', 'Valid for (days)'], qDeliv: ['التوريد خلال (يوم)', 'Delivery within (days)'], qPay: ['شروط السداد', 'Payment terms'], qTax: ['الضريبة', 'VAT'], qTrans: ['النقل', 'Delivery'], qTol: ['العجز / الزيادة %', 'Qty tolerance %'], deliveryPlace: ['مكان التسليم', 'Delivery place'], starchKg: ['النشا المستهلك كجم', 'Starch used kg'], wasteSheetsKg: ['هالك شيتات كجم', 'Sheet waste kg'], wasteRotaryKg: ['هالك ROTARY كجم', 'Rotary waste kg'], wasteOtherKg: ['هالك آخر كجم', 'Other waste kg'],
+  custPo: ['رقم أمر الشراء من العميل', 'Customer PO no.'], qContact: ['عناية (اسم المسئول)', 'Attention (contact)'], custItems: ['أصناف العملاء (إضافة صنف + صور المكت)', 'Customer items'], qPhone: ['رقم واتساب العميل', 'Customer WhatsApp'], qValid: ['صلاحية العرض (يوم)', 'Valid for (days)'], qDeliv: ['التوريد خلال (يوم)', 'Delivery within (days)'], qPay: ['شروط السداد', 'Payment terms'], qTax: ['الضريبة', 'VAT'], qTrans: ['النقل', 'Delivery'], qTol: ['العجز / الزيادة %', 'Qty tolerance %'], deliveryPlace: ['مكان التسليم', 'Delivery place'], starchKg: ['النشا المستهلك كجم', 'Starch used kg'], wasteSheetsKg: ['هالك شيتات كجم', 'Sheet waste kg'], wasteRotaryKg: ['هالك ROTARY كجم', 'Rotary waste kg'], wasteOtherKg: ['هالك آخر كجم', 'Other waste kg'],
   qcStage: ['مرحلة الفحص', 'Inspected stage'], inspector: ['مراقب الجودة', 'Inspector'], producedQty: ['الكمية المنتجة فعلياً', 'Produced qty'], fluteType: ['نوع السنة (المضلع)', 'Flute type'], regaType: ['نوع الريجة', 'Crease type'], closeType: ['نوع التقفيل', 'Closing type'],
   dailyRep: ['تقارير الإنتاج اليومية', 'Daily production reports'], userPermsT: ['صلاحيات المستخدمين (تنفيذ / اعتماد / اطلاع)', 'User permissions (execute / approve / view)'],
   phase: ['المرحلة', 'Phase'], external: ['تشغيل خارجي', 'Outsourced'], operator: ['المشغل / المشرف', 'Operator'], downHours: ['ساعات توقف', 'Downtime h'], workers: ['عدد العمالة', 'Workers'], kwh: ['كهرباء ك.و.س', 'Electricity kWh'], diesel: ['سولار (لتر)', 'Diesel (L)'], linMeters: ['الطول المتري', 'Linear m'],
@@ -10748,7 +10762,7 @@ function ST(wt) { return { st: wt, r: 'store/' + wt, l: function () { return (ST
 function HD(ar, en) { return { hd: 1, l: function () { return S.lang === 'en' ? en : ar; } }; }
 var MENU = {
   dashboard: [], inbox: [], doccycle: [],
-  sales: [HD('العمليات', 'Operations'), D('QUO'), D('SO'), D('DN'), D('MDN'), D('SINV'), D('SRET'), D('RSALE'), HD('التقارير', 'Reports'), R('soprint', 'soPrint'), R('salesan', 'salesAn'), HD('البيانات الأساسية', 'Master data'), TB('Customers'), TB('Lists')],
+  sales: [HD('العمليات', 'Operations'), D('QUO'), D('SO'), D('DN'), D('MDN'), D('SINV'), D('SRET'), D('RSALE'), HD('التقارير', 'Reports'), R('soprint', 'soPrint'), R('salesan', 'salesAn'), HD('البيانات الأساسية', 'Master data'), TB('Customers'), R('custitems', 'custItems'), TB('Lists')],
   purchasing: [HD('العمليات', 'Operations'), D('PR'), D('PO'), D('GRN'), D('PINV'), D('PRET'), HD('التقارير', 'Reports'), R('puran', 'purAn'), HD('البيانات الأساسية', 'Master data'), TB('Suppliers')],
   planning: [R('batches', 'batches'), R('runs', 'runsT'), R('soprint', 'soPrint'), R('boxstyles', 'boxStylesT'), R('printforms', 'printFormsT'), TB('Flutes'), TB('Lists'), TB('BoxStyles'), TB('MfgTemplates'), TB('MfgTemplateLines')],
   stores: [HD('المخازن', 'Stores'), ST('RAW'), ST('SUP'), ST('PKG'), ST('SPR'), ST('FG'), ST('WST'), ST('WIP'), R('stockimport', 'stockImport'), HD('التقارير', 'Reports'), R('stock', 'stock'), R('reels', 'reels'), TB('Reels'), R('incomplete', 'incomplete'), HD('البيانات الأساسية', 'Master data'), TB('Items'), TB('Classes'), TB('PaperTypes'), TB('Makers'), TB('Warehouses'), TB('Lists')],
@@ -11223,6 +11237,47 @@ var ITEM_GROUPS = [
   { k: 'WST', ar: 'مخزن الدشت والمخلفات', en: 'Waste', types: ['WST'], list: ['code', 'nameAr', 'classCode', 'unit', 'salePrice', 'active'], form: ['code', 'nameAr', 'nameEn', 'type', 'classCode', 'unit', 'wh', 'salePrice', 'active'] },
   { k: 'ALL', ar: 'كل الأصناف', en: 'All items', types: null, list: ['code', 'nameAr', 'type', 'classCode', 'unit', 'customer', 'batch', 'active'], form: null }
 ];
+/* ---------- إضافة سريعة من جوه أي شاشة (صنف عميل / صنف مخزني / عميل / مورد / موظف) من غير ما تروح لصفحة البيانات ----------
+   الكود بيتعمل لوحده لو سبته فاضي (صنف العميل: FG-كود العميل-مسلسل). بعد الحفظ الشاشة بتتملى بالجديد. */
+var QA_FORMS = { Customers: ['code', 'nameAr', 'nameEn', 'salesCode', 'phone', 'address', 'taxNo', 'creditDays', 'classCode'], Suppliers: ['code', 'nameAr', 'phone', 'address', 'taxNo', 'classCode'],
+  Employees: ['code', 'name', 'job', 'dept', 'section', 'phone', 'nid', 'hireDate', 'basic', 'allow', 'insSalary', 'shift'] };
+function quickAdd(tn, preset, cb) {
+  var def = S.meta.tables[tn]; if (!def) return; preset = preset || {};
+  var byK = {}; def.fields.forEach(function (f) { byK[f.k] = f; });
+  var grp = tn === 'Items' ? ITEM_GROUPS.filter(function (g) { return g.types && preset.type && g.types.indexOf(preset.type) >= 0; })[0] : null;
+  var keys = grp ? grp.form : tn === 'Items' ? ['code', 'nameAr', 'type', 'classCode', 'unit', 'purUnit', 'conv', 'wh', 'minQty', 'reorder', 'stdCost'] : (QA_FORMS[tn] || def.fields.map(function (f) { return f.k; }));
+  var fields = keys.map(function (k) { return byK[k]; }).filter(function (f) { return f && !f.hidden && f.k !== 'active'; });
+  var body = document.createElement('div'); body.className = 'grid g2';
+  fields.forEach(function (f, i) {
+    var d = document.createElement('div'); d.className = 'fld' + (f.req && f.k !== def.key ? ' req' : '');
+    d.innerHTML = (f.t === 'bool' ? '' : '<label>' + esc(fieldLabel(f)) + (f.k === def.key ? ' <span class="small muted">(' + tt('سيبه فاضي = تلقائي', 'leave empty = auto') + ')</span>' : '') + '</label>') + inputFor(f, preset[f.k] === undefined ? '' : preset[f.k], 'qa_' + i);
+    if (f.k === def.key) { var kin = $('input', d); if (kin) kin.placeholder = tt('تلقائي', 'auto'); }
+    if (grp && f.k === 'type') { var sel = $('select', d); if (sel) $$('option', sel).forEach(function (o) { if (o.value && grp.types.indexOf(o.value) < 0) o.remove(); }); }
+    body.appendChild(d);
+  });
+  var title = tt('إضافة ', 'Add ') + (grp ? (S.lang === 'en' ? grp.en : grp.ar) : L(def));
+  var m = modal(title, body, [{ t: t('cancel') }, { t: t('save'), cls: 'p', fn: function (bg) {
+    var row = readForm(bg, fields); for (var k in preset) if (row[k] === undefined || row[k] === '') row[k] = preset[k];
+    if (row.active === undefined) row.active = true;
+    api('table.save', { t: tn, row: row }).then(function (r) {
+      toast(t('saved') + ' — ' + (r[def.key] || ''), 'ok'); bg.remove();
+      return reloadMeta().then(function () {
+        if (cb) cb(r);
+        if (tn === 'Items' && (r.type === 'FG' || r.type === 'TRD')) itemArchive(r);   // ارفق صورة المكت / النموذج
+      });
+    }).catch(fail); return false; } }], { w: 760 });
+  $$('[data-ac]', m).forEach(function (inp) { var rt = inp.dataset.ac; attachAC(inp, function () { return optList(rt); }); });
+}
+/* أرشيف صور الصنف: المكت / النموذج / صورة الكرتونة (بيتحفظوا مع الصنف) */
+function itemArchive(it) {
+  var box = document.createElement('div');
+  modal('📎 ' + tt('أرشيف الصنف — ', 'Item archive — ') + (it.code || '') + ' ' + (it.nameAr || ''), box, [{ t: tt('تمام', 'Done'), cls: 'p' }], { w: 700 });
+  box.innerHTML = '<p class="small muted">' + tt('ارفع صورة المكت أو النموذج أو الكرتونة — بتفضل محفوظة مع الصنف وتقدر تفتحها من أي أمر بيع.', 'Upload the die-line / sample / carton photo — kept with the item.') + '</p><div class="card" id="iaBox"></div>';
+  attPanel($('#iaBox', box), { id: 'ITEM:' + it.code });
+  if (it.code) box.insertAdjacentHTML('beforeend', '<div class="toolbar" style="margin-top:8px"><button class="btn ok" id="iaPr">💰 ' + tt('تسعير الصنف ده (الخامات والسعر) ← عرض سعر للعميل', 'Price this item → customer quotation') + '</button><button class="btn" id="iaQ">📤 ' + tt('عرض سعر مباشر', 'Direct quotation') + '</button></div>'), $('#iaPr', box).onclick = function () { var bg = box.closest('.modal-bg') || box.closest('.overlay'); if (bg) bg.remove(); go('pricing/item=' + encodeURIComponent(it.code)); },
+    $('#iaQ', box).onclick = function () { var bg = box.closest('.modal-bg') || box.closest('.overlay'); if (bg) bg.remove(); S.prefill = { doc: { type: 'QUO', date: today(), party: it.customer || '', partyType: 'CUST', extra: {} }, lines: [{ item: it.code, desc: it.nameAr || '', L: it.L || '', W: it.W || '', H: it.H || '', flute: it.flute || '', style: it.style || '', printing: it.printing || '', price: it.salePrice || '' }] }; go('new/QUO'); };
+}
+function qaBtn(attr, title) { return '<button type="button" class="btn sm ghost" ' + attr + ' title="' + esc(title || tt('إضافة جديد', 'Add new')) + '" style="padding:2px 8px;font-weight:800">＋</button>'; }
 ROUTES.table = function (c, tn) {
   var def = S.meta.tables[tn]; if (!def) { c.innerHTML = '<div class="empty">?</div>'; return; }
   setTitle(L(def));
@@ -11282,6 +11337,7 @@ ROUTES.table = function (c, tn) {
     btns.push({ t: t('save'), cls: 'p', fn: function (bg) {
       var row = readForm(bg, fields); if (tn === 'Users') { var p = $('#uPass', bg).value; if (p) row.password = p; }
       api('table.save', { t: tn, row: row }).then(function () { toast(t('saved'), 'ok'); bg.remove(); load(true); }).catch(fail); return false; } });
+    if (tn === 'Items' && !isNew && (r.type === 'FG' || r.type === 'TRD')) btns.splice(1, 0, { t: '📎 ' + tt('أرشيف الصنف (صور المكت / النموذج)', 'Item archive'), fn: function () { itemArchive(r); return false; } });
     var m = modal((isNew ? t('add') : t('edit')) + ' — ' + (tn === 'Items' && IG && IG.types ? (S.lang === 'en' ? IG.en : IG.ar) : L(def)), body, btns);
     $$('[data-ac]', m).forEach(function (inp) { var rt = inp.dataset.ac; attachAC(inp, function () { return optList(rt); }); });
   }
@@ -11304,6 +11360,8 @@ ROUTES.table = function (c, tn) {
   load();
 };
 
+/* أصناف العملاء من قسم المبيعات: نفس شاشة الأصناف على تبويب المنتج التام (الإضافة بكود تلقائي + المقاسات + أرشيف الصور) */
+ROUTES.custitems = function (c) { LS.set('itemsTab', 'FG'); ROUTES.table(c, 'Items'); };
 /* ---------------- Documents list ---------------- */
 var DOC_COLS_EXTRA = { SO: ['dueDate'], PROD: ['shift'], FGR: ['shift'], RCPT: ['cashBank'], PAY: ['cashBank'] };
 ROUTES.docs = function (c, type) {
@@ -11595,7 +11653,7 @@ function docEditor(c, R0) {
     switch (k) {
       case 'date': case 'dueDate': return '<input type="date" class="in" data-h="' + k + '" value="' + esc(v) + '"' + dis + '>';
       case 'partyType': return selHtml([{ v: 'CUST', l: t('customer') }, { v: 'SUPP', l: t('supplier') }, { v: 'EMP', l: t('emp') }], v || pt, 'data-h="partyType"' + dis, false);
-      case 'party': return '<div style="display:flex;gap:8px;align-items:center"><input class="in" data-h="party" data-acp="1" value="' + esc(v) + '"' + dis + ' style="flex:0 0 105px;min-width:0"><div id="partyNm" style="flex:1;min-width:0;font-size:13px;line-height:1.3"><b>' + esc(partyName(pt, v)) + '</b>' + (pt !== 'SUPP' && pt !== 'EMP' && (mapOf('Customers')[v] || {}).salesCode ? ' <span class="muted">— ' + tt('كود العميل ', 'customer code ') + esc(mapOf('Customers')[v].salesCode) + '</span>' : '') + '</div></div>';
+      case 'party': return '<div style="display:flex;gap:8px;align-items:center"><input class="in" data-h="party" data-acp="1" value="' + esc(v) + '"' + dis + ' style="flex:0 0 105px;min-width:0">' + (ed ? qaBtn('data-qaparty="1"', tt('إضافة عميل / مورد جديد', 'Add a new party')) : '') + '<div id="partyNm" style="flex:1;min-width:0;font-size:13px;line-height:1.3"><b>' + esc(partyName(pt, v)) + '</b>' + (pt !== 'SUPP' && pt !== 'EMP' && (mapOf('Customers')[v] || {}).salesCode ? ' <span class="muted">— ' + tt('كود العميل ', 'customer code ') + esc(mapOf('Customers')[v].salesCode) + '</span>' : '') + '</div></div>';
       case 'batch': return '<input class="in" data-h="batch" data-acb="1" value="' + esc(v) + '"' + dis + '>';
       case 'wh': case 'wh2': {
         /* أذون التحويل المحددة (صرف بكر / مرتجع / خامات مساعدة...): المخزن من/إلى بيظهر منه النوع المسموح بس */
@@ -11673,6 +11731,7 @@ function docEditor(c, R0) {
   /* أمر النقل / نقل الورديات: اختيار العربية بيملا السائق */
   var vhSel = $('[data-x="vehicle"]', c), drIn = $('[data-x="driver"]', c);
   if (vhSel && drIn && ed) vhSel.addEventListener('change', function () { var vh = mapOf('Vehicles')[vhSel.value] || {}; drIn.value = vh.driver || (vh.driverEmp ? nameOf('Employees', vh.driverEmp) : ''); });
+  var qaP = $('[data-qaparty]', c); if (qaP) qaP.onclick = function () { var tn = pt === 'SUPP' ? 'Suppliers' : pt === 'EMP' ? 'Employees' : 'Customers'; quickAdd(tn, {}, function (r) { var pin = $('[data-acp]', c); if (pin) { pin.value = r[S.meta.tables[tn].key]; pin.dispatchEvent(new Event('change', { bubbles: true })); } }); };
   var pIn = $('[data-acp]', c); if (pIn && ed) { attachAC(pIn, partyOpts, function () {}); pIn.addEventListener('change', function () { var cr0 = pt !== 'SUPP' && pt !== 'EMP' ? mapOf('Customers')[pIn.value] : null; $('#partyNm').innerHTML = '<b>' + esc(partyName(pt, pIn.value)) + '</b>' + (cr0 && cr0.salesCode ? ' <span class="muted">— ' + tt('كود العميل ', 'customer code ') + esc(cr0.salesCode) + '</span>' : ''); if (type === 'SO') { var cu = mapOf('Customers')[pIn.value] || {}; var en0 = $('[data-x="engineer"]', c), cd0 = $('[data-x="creditDays"]', c); if (en0 && !en0.value) en0.value = cu.salesRep || ''; if (cd0 && !cd0.value) cd0.value = cu.creditDays || ''; var pt0 = $('[data-h="payTerms"]', c); if (pt0 && !pt0.value && cu.payTerms) pt0.value = cu.payTerms; } }); }
   /* صرف البكر: الباتش في الرأس بس — لما يتختار، الطبقات والمخطط كجم والجرام والمقاس بيتملوا من أمر الشغل */
   var PLANREQ = null, PLANREQS = {}, HDR_B = d.batch || '';
@@ -11895,6 +11954,8 @@ function docEditor(c, R0) {
         else cell = '<input class="in' + (df.t === 'num' ? ' num' : '') + '" ' + (df.t === 'num' ? 'type="number" step="any"' : df.t === 'date' ? 'type="date"' : df.t === 'time' ? 'type="time"' : '') + ' data-l="' + k + '" data-i="' + i + '" value="' + esc(v) + '" ' + st + dis + (df.ac ? ' data-lac="' + df.ac + '"' : '') + '>';
         if (mkLock) cell = cell.replace('<select', '<select disabled title="' + tt('نفس المورد اللي في رأس الإذن', 'Same as the header supplier') + '"');
         if (k === 'item' && v && type !== 'SO') { var itx = mapOf('Items')[v] || {}; cell += '<div class="small muted" style="max-width:320px;white-space:normal">' + esc(itx.code ? nameOf('Items', v) : (l.desc || '')) + (itx.type === 'REEL' && (n(itx.width) || n(itx.gsm)) ? ' — <b style="color:var(--text)">' + tt('مقاس ', 'W ') + fmt(itx.width) + tt(' سم × جرام ', ' cm × ') + fmt(itx.gsm) + (S.lang === 'en' ? ' gsm' : '') + '</b>' : '') + '</div>'; }
+        /* ＋ إضافة صنف من جوه المستند (أمر البيع / عرض السعر: صنف عميل بالمقاسات — باقي المستندات: صنف مخزني) */
+        if (k === 'item' && ed && !RCV && ['RET', 'ISS'].indexOf(type) < 0) cell += qaBtn('data-qaitem="' + i + '"', type === 'SO' || type === 'QUO' ? tt('إضافة صنف عميل جديد (بالمقاسات + صورة المكت)', 'Add a new customer item') : tt('إضافة صنف جديد', 'Add a new item')) + (v && mapOf('Items')[v] && ['FG', 'TRD'].indexOf(mapOf('Items')[v].type) >= 0 ? ' <button type="button" class="btn sm ghost" data-qaarc="' + esc(v) + '" title="' + tt('أرشيف الصنف (صور المكت / النموذج)', 'Item archive') + '">📎</button>' : '');
         /* تكويد صنف البكر من نوع الورق + المقاس + الجرام في التوريد */
         if (k === 'item' && ed && !RCV && dt.stock === 'IN' && cols.indexOf('reel') >= 0) cell += '<button class="btn sm ghost" data-rcode="' + i + '" title="' + tt('كود صنف من نوع الورق والمقاس والجرام', 'Item code from paper/width/gsm') + '">＋ ' + tt('كود بكر', 'Reel code') + '</button>';
         if (k === 'reel' && ed && dt.stock !== 'IN') cell += reelHint(l, i);
@@ -11945,10 +12006,19 @@ function docEditor(c, R0) {
         if (type === 'SO' && (el.dataset.l === 'qty' || el.dataset.l === 'perPallet') && n(l.perPallet) > 0) { l.palletCount = Math.ceil(n(l.qty) / n(l.perPallet)); var pc = $('[data-l="palletCount"][data-i="' + el.dataset.i + '"]', T); if (pc) pc.value = l.palletCount; }
         if (type === 'FGR' && (el.dataset.l === 'sentQty' || el.dataset.l === 'wasteQty')) { var wq = n(l.wasteQty), sq = n(l.sentQty); l.qty = Math.max(0, sq - wq); var qi = $('[data-l="qty"][data-i="' + el.dataset.i + '"]', T); if (qi) qi.value = l.qty; var wr = $('[data-l="wasteReason"][data-i="' + el.dataset.i + '"]', T); if (wr) { wr.style.borderColor = wq > 0 && !String(l.wasteReason || '').trim() ? 'var(--bad,#dc2626)' : ''; wr.placeholder = wq > 0 ? tt('اكتب السبب — لازم', 'Reason required') : ''; } el.classList.toggle('red', el.dataset.l === 'wasteQty' && wq > sq); calc(); } var uc = $('[data-uconv="' + el.dataset.i + '"]', T); if (uc && el.dataset.l === 'qty') { var iu = mapOf('Items')[l.item] || {}; uc.textContent = '= ' + fmt(n(l.qty) * unitFactor(iu, l.unit)) + ' ' + (iu.unit || ''); } if (['qty', 'estWt', 'price', 'taxPct', 'debit', 'credit', 'lineDisc', 'inQty', 'goodQty', 'sampleN', 'sampleKg', 'unitWt'].indexOf(el.dataset.l) >= 0) calc(); });
     });
+    $$('[data-qaitem]', T).forEach(function (b) { b.onclick = function () {
+      var l = lines[+b.dataset.qaitem], cust = (($('[data-h="party"]', c) || {}).value || d.party || '').trim(), fg = type === 'SO' || type === 'QUO';
+      if (fg && !cust) { toast(tt('اختار العميل الأول', 'Pick the customer first'), 'warn'); return; }
+      var pre = fg ? { type: 'FG', unit: 'كرتونة', customer: cust, nameAr: l.desc || '', L: l.L || '', W: l.W || '', H: l.H || '', flute: l.flute || '', style: l.style || '', printing: l.printing || '', colors: l.printColor || '', salePrice: l.price || '' } : {};
+      quickAdd('Items', pre, function (r) { if (fg) soFillItem(l, r.code); else { l.item = r.code; if (!l.desc) l.desc = r.nameAr || ''; if (!l.unit && r.unit) l.unit = r.unit; } drawLines(); calc(); });
+    }; });
+    $$('[data-qaarc]', T).forEach(function (b) { b.onclick = function () { itemArchive(mapOf('Items')[b.dataset.qaarc] || { code: b.dataset.qaarc }); }; });
+    if (type === 'QUO' && ed) $$('[data-l="item"]', T).forEach(function (el) { el.addEventListener('change', function () { var l = lines[+el.dataset.i], it = mapOf('Items')[el.value]; if (it) { soFillItem(l, el.value); setTimeout(function () { drawLines(); calc(); }, 0); } }); });
     if (type === 'SO' && ed) $$('[data-soitem]', T).forEach(function (el) { attachAC(el, function () { var pc = (($('[data-h="party"]', c) || {}).value || d.party || '').trim(); return M('Items').filter(function (x) { return x.type === 'FG' && !x.batch && String(x.customer || '') === String(pc) && x.active !== false && x.active !== 'FALSE'; }).map(function (x) { return { v: x.code, l: x.code + ' — ' + (x.nameAr || '') + (n(x.L) ? ' (' + fmt(x.L) + '×' + fmt(x.W) + '×' + fmt(x.H) + ')' : '') }; }); }, function (o) { var l = lines[+el.dataset.i]; soFillItem(l, o.v); setTimeout(drawLines, 0); calc(); }); });
     $$('[data-lac]', T).forEach(function (el) {
       if (!ed) return; var kind = el.dataset.lac, l = lines[+el.dataset.i];
-      if (kind === 'item') attachAC(el, itemOpts);
+      if (kind === 'item' && type === 'QUO') attachAC(el, function () { var pc = (($('[data-h="party"]', c) || {}).value || d.party || '').trim(); return M('Items').filter(function (x) { return (x.type === 'FG' || x.type === 'TRD') && !x.batch && (!pc || String(x.customer || '') === String(pc)) && x.active !== false && x.active !== 'FALSE'; }).map(function (x) { return { v: x.code, l: x.code + ' — ' + (x.nameAr || '') + (n(x.L) ? ' (' + fmt(x.L) + '×' + fmt(x.W) + '×' + fmt(x.H) + ')' : '') }; }); }, function (o) { soFillItem(l, o.v); setTimeout(function () { drawLines(); calc(); }, 0); });
+      else if (kind === 'item') attachAC(el, itemOpts);
       if (kind === 'paper') attachAC(el, paperSpecOpts);
       if (kind === 'reel') attachAC(el, function () { return dt.stock === 'IN' ? [] : reelOpts(l, +el.dataset.i); }, function (o) { if (o.r) { resWarn(o.r, l); var wcx = ($('[data-h="wh"]', c) || {}).value; l.item = o.r.item; if (!l.qty || dt.stock !== 'IN') l.qty = wcx && o.r.byWh && o.r.byWh[wcx] !== undefined ? o.r.byWh[wcx] : o.r.balance; l.unit = 'كجم'; if (!l.desc || type !== 'ISS') l.desc = o.r.itemName; else if (l.desc.indexOf(o.r.itemName) < 0) l.desc = l.desc.split(' — ')[0] + ' — ' + o.r.itemName; if (o.r.owner && o.r.owner !== 'QP') l.owner = o.r.owner; setTimeout(drawLines, 0); calc(); } });
       if (kind === 'batch') loadBatches().then(function (bs) { attachAC(el, function () { return bs.map(function (b) { return { v: b.batch, l: b.batch + ' — ' + nameOf('Customers', b.customer) }; }); }); });
@@ -14825,6 +14895,7 @@ ROUTES.hractions = function (c) {
     '<div class="fld"><label id="haDl">' + tt('أيام', 'Days') + '</label><input type="number" step="0.25" class="in" id="haDy"></div><div class="fld"><label id="haMl">' + t('amount') + '</label><input type="number" class="in" id="haM"></div>' +
     '<div class="fld" style="grid-column:span 4"><label>' + t('desc') + '</label><input class="in" id="haX"></div></div><p class="small muted" id="haH"></p><div class="toolbar" style="margin-top:6px"><button class="btn p" id="haS">' + t('save') + '</button><span class="sp"></span><a class="btn sm" href="#/penalties">' + tt('جزاء حسب اللائحة', 'Penalty by regulation') + '</a></div></div><div class="card" id="haList"></div>';
   attachAC($('#haE'), hrEmpOpts);
+  (function () { var e0 = $('#haE'); if (!e0) return; e0.insertAdjacentHTML('afterend', qaBtn('id="haQa"', tt('إضافة موظف جديد', 'Add a new employee'))); $('#haQa').onclick = function () { quickAdd('Employees', {}, function (r) { e0.value = r.code; e0.dispatchEvent(new Event('change', { bubbles: true })); }); }; })();
   var help = { ADVANCE: tt('اكتب مبلغ السلفة وعدد الأقساط، والقسط بيتخصم لوحده من المسير كل شهر لحد ما تخلص. «بيان السلف» في التقارير بيوريك الباقي على كل موظف.', 'Amount and number of installments — deducted automatically each payroll.'), LEAVE: tt('الأيام بتتحسب من «من / إلى» أو من خانة الأيام. المرضي بيتخصم منه 25% والبدون أجر بيتخصم كله من المرتب.', 'Days from from/to or the days box.'), PENALTY: tt('اكتب أيام الخصم (من الأجر الأساسي اليومي) أو مبلغ. الأفضل تسجل الجزاء من شاشة «الجزاءات حسب اللائحة» عشان التكرار يتحسب.', 'Days of basic daily wage or an amount.'),
     LATE: tt('خصم التأخيرات: اكتب المبلغ، أو عدد الأيام (بيتحسب من الأجر الشامل اليومي)', 'Lateness deduction: amount, or days × daily wage'), PERMIT: tt('خصم التصاريح: المبلغ أو الأيام', 'Permission deduction: amount or days'), SICK_DED: tt('خصم المرضي: المبلغ أو الأيام', 'Sick deduction: amount or days'),
     CASH_DED: tt('خصم نقدي من صافي المرتب (زي السلفة)', 'Cash deduction from net pay'), PURCH_DED: tt('مشتريات الموظف من الشركة — بتتخصم من صافي المرتب', 'Employee purchases — deducted from net pay'),
@@ -15717,6 +15788,7 @@ ROUTES.pricing = function (c, arg) {
   PRC.ctx = null;   // كل مرة تفتح التسعير بيجيب القائمة من جديد — علشان الورق/الأسعار اللي اتضافت تظهر على طول
   prCtx().then(function () {
     if (arg === 'new') return prEditor(c, null);
+    if (/^item=/.test(arg || '')) { var it = mapOf('Items')[decodeURIComponent(arg.slice(5))]; return prEditor(c, null, it); }   // تسعير صنف عميل متسجل (من شاشة الأصناف / الإضافة السريعة)
     if (arg) return api('quote.get', { id: arg }).then(function (q) { prEditor(c, q); });
     return api('quote.list', {}).then(function (rows) { prList(c, rows); });
   }).catch(fail);
@@ -15734,9 +15806,10 @@ function prList(c, rows) {
   bindRows(c, rows, function (x) { go('pricing/' + x.id); });
 }
 
-function prEditor(c, q) {
+function prEditor(c, q, fromItem) {
   var C = PRC.ctx, en = S.lang === 'en', saved = q ? q.id : '', locked = q && q.soId;
   var cfg = q ? q.cfg : { mode: 'SHEET', sheetStyle: 'S5', style: 'S1', flute: 'B', tongue: 3, extra: 0, qty: 1000, outs: 1, gsmFactor: C.gsmFactor || 1.02, wm: 2, priceWastePct: 0, wastePct: 0, convTon: C.convTon, vatPct: C.vatPct, addedValue: C.avTon, extrasCharged: true };
+  if (!q && fromItem) { cfg.item = fromItem.code; cfg.customer = fromItem.customer || ''; cfg.product = fromItem.nameAr || ''; ['L', 'W', 'H'].forEach(function (k) { if (n(fromItem[k])) cfg[k] = n(fromItem[k]); }); if (fromItem.flute) cfg.flute = fromItem.flute; if (fromItem.style) cfg.style = fromItem.style; cfg.mode = n(fromItem.H) > 0 ? 'BOX' : 'SHEET'; cfg.stPrint = cfg.mode === 'BOX'; cfg.stFin = cfg.mode === 'BOX'; }
   if (!(n(cfg.wm) >= 2)) { cfg.wm = 2; cfg.priceWastePct = 0; cfg._wManual = false; }   // العروض القديمة بتتحسب بطريقة الهالك الجديدة لما تتفتح
   if (cfg.stPrint === undefined) cfg.stPrint = n(cfg.H) > 0; if (cfg.stFin === undefined) cfg.stFin = n(cfg.H) > 0;
   var nameOpts = Object.keys(C.prices).map(function (k) { var p = C.prices[k]; return { v: k, l: p.nameAr + ' ' + p.gsm + 'g' + ' [' + k + ']' }; }).sort(function (a, b) { return n(a.v) - n(b.v) || String(a.v).localeCompare(String(b.v)); });
@@ -15784,6 +15857,7 @@ function prEditor(c, q) {
       inp('priceManual', tt('سعر يدوي للقطعة قبل الضريبة (اختياري)', 'Manual unit price before VAT (optional)')) + '</div>' + inp('notes', tt('ملاحظات', 'Notes'), 'text'));
     h += '<div id="prRes"></div><div class="toolbar" style="position:sticky;bottom:0;background:var(--bg);padding:8px 0;z-index:5">' +
       (locked ? '' : '<button class="btn p" id="prSave">💾 ' + t('save') + '</button>') + (saved ? '<button class="btn" id="prPrint">🖨 ' + t('print') + '</button>' : '') +
+      (saved ? '<button class="btn ok" id="prQuo">📤 ' + tt('عرض سعر للعميل (واتساب / طباعة)', 'Customer quotation (WhatsApp / print)') + '</button>' : '') +
       (saved && !locked ? '<button class="btn" id="prSO">🧾 ' + tt('عمل أمر بيع', 'Create sales order') + '</button><select class="in" id="prSt" style="width:auto">' + ['DRAFT', 'SENT', 'REJECTED'].map(function (s) { return '<option value="' + s + '"' + (q.status === s ? ' selected' : '') + '>' + ({ DRAFT: tt('مسودة', 'Draft'), SENT: tt('اتبعت للعميل', 'Sent'), REJECTED: tt('مرفوض', 'Rejected') })[s] + '</option>'; }).join('') + '</select>' : '') +
       (saved && !locked ? '<span class="sp"></span><button class="btn ghost red" id="prDel">' + t('del') + '</button>' : '') + '</div>';
     c.innerHTML = h; bind(); calcNow();
@@ -15818,6 +15892,7 @@ function prEditor(c, q) {
     var sv = $('#prSave', c); if (sv) sv.onclick = function () { save(); };
     var pp = $('#prPrint', c); if (pp) pp.onclick = function () { prPrint(q.id, cfg, PlanCalc.price(cfg, C)); };
     var so = $('#prSO', c); if (so) so.onclick = function () { toSO(); };
+    var qb = $('#prQuo', c); if (qb) qb.onclick = function () { toQuo(); };
     var st = $('#prSt', c); if (st) st.onchange = function () { save(st.value); };
     var dl = $('#prDel', c); if (dl) dl.onclick = function () { modal(t('del'), '<p>' + tt('تمسح العرض ', 'Delete quote ') + esc(saved) + '؟</p>', [{ t: t('cancel') }, { t: t('del'), cls: 'p', fn: function () { api('quote.del', { id: saved }).then(function () { toast(t('saved'), 'ok'); go('pricing'); }).catch(fail); } }], { w: 380 }); };
   }
@@ -15889,6 +15964,13 @@ function prEditor(c, q) {
     cfg.mode = n(cfg.H) > 0 ? 'BOX' : 'SHEET';
     if (!cfg.customer) return toast(tt('اختار العميل', 'Choose customer'), 'err');
     api('quote.save', { id: saved || '', cfg: cfg, status: status || (q && q.status) || 'DRAFT' }).then(function (r) { toast(t('saved'), 'ok'); if (!saved) go('pricing/' + r.id); else api('quote.get', { id: saved }).then(function (x) { q = x; cfg = x.cfg; draw(); }); }).catch(fail);
+  }
+  /* عرض سعر للعميل من التسعير: بنفس الصنف والمقاسات وسعر القطعة ← بيتبعت واتساب ويتطبع من مستند عرض السعر */
+  function toQuo() {
+    var r = PlanCalc.price(cfg, C);
+    S.prefill = { doc: { type: 'QUO', date: today(), party: cfg.customer, partyType: 'CUST', extra: { fromPricing: saved }, notes: '' },
+      lines: [{ item: cfg.item || '', desc: cfg.product || (cfg.mode === 'BOX' ? tt('صندوق ', 'Box ') : tt('شيت ', 'Sheet ')) + cfg.L + '×' + cfg.W + (cfg.mode === 'BOX' ? '×' + cfg.H : ''), L: cfg.L, W: cfg.W, H: cfg.mode === 'BOX' ? cfg.H : '', flute: cfg.flute, style: cfg.style || '', qty: cfg.qty, price: U2(r.priceUnit) }] };
+    go('new/QUO');
   }
   function toSO() {
     var r = PlanCalc.price(cfg, C);
