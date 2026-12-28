@@ -2528,6 +2528,7 @@ var WF = {
     if ((doc.status === 'DRAFT' || doc.status === 'REJECTED' || doc.status === 'RETURNED') && (doc.createdBy === user.username || user.isAdmin)) out.push('cancel');
     if (doc.status === 'EXECUTED' && AUTH.has(user, 'finance,cfo')) out.push('price');
     if (this.canReopen(user, doc)) out.push('reopen');
+    if (this.canUnapprove(user, doc)) out.push('unapprove');
     return out;
   },
   /** الحالة اللي بتتحسب منها المرحلة الجاية: «راجع للتعديل» في دورة مافيهاش خطوة منه = بيبدأ من الأول (زي المسودة) */
@@ -2540,6 +2541,48 @@ var WF = {
     if (doc.status === 'POSTED' && doc.type === 'FGR') return false;   // توريد المنتج التام المرحّل بيحمّل تكلفة الباتش
     var ow = this.owner(doc.type, 'reopen');
     return ow ? this.ownerOk(user, ow) : !!user.isAdmin;
+  },
+  /** آخر مرحلة اتعملت على المستند (من سجل الاعتمادات) */
+  lastStep_: function (doc) {
+    var ap = DB.all('Approvals', { docId: doc.id }).filter(function (a) { return a.to === doc.status && a.from && a.from !== a.to && ['edit', 'print', 'unapprove', 'reopen', 'cancel', 'reject', 'return'].indexOf(a.action) < 0; });
+    ap.sort(function (a, b) { return String(a.at) < String(b.at) ? -1 : 1; });
+    return ap[ap.length - 1] || null;
+  },
+  /** فيه شغل اتعمل على المستند بعد اعتماده؟ (مستند متعمل منه، حركة على الباتش، خطة اتشغل عليها …) — ساعتها فك الاعتماد للأدمن بس */
+  workAfter_: function (doc) {
+    var no = doc.no, dn = DB.all('Docs', function (x) { return x.id !== doc.id && x.ref === no && x.status !== 'CANCELLED' && x.status !== 'REJECTED'; });
+    if (dn.length) return 'اتعمل منه ' + dn[0].no;
+    if (doc.type === 'SO') {
+      var bs = DB.all('Batches', { soId: doc.id }).map(function (b) { return b.batch; });
+      for (var i = 0; i < bs.length; i++) {
+        var pl = DB.get('Plans', bs[i]) || {};
+        if (pl.status && pl.status !== 'DRAFT') return 'محضر التخطيط ' + bs[i] + ' اتعتمد';
+        if (pl.plannedBy) return 'التخطيط اشتغل على ' + bs[i];
+        var bd = DB.all('Docs', function (x) { return x.batch === bs[i] && x.type !== 'SO' && x.status !== 'CANCELLED' && x.status !== 'REJECTED'; });
+        if (bd.length) return 'في مستند على الباتش ' + bd[0].no;
+        if (DB.all('Stock', { batch: bs[i] }).length) return 'في حركة مخزنية على الباتش ' + bs[i];
+      }
+    }
+    return '';
+  },
+  /** فك اعتمادي: المسئول اللي عمل آخر مرحلة يرجّع المستند للمرحلة اللي قبلها (علشان اللي قبله يعدّل) — بشرط مفيش شغل اتعمل عليه بعدها */
+  canUnapprove: function (user, doc) {
+    if (!doc || !doc.id || ['DRAFT', 'RETURNED', 'REJECTED', 'CANCELLED'].indexOf(doc.status) >= 0 || this.REOPEN_NO.indexOf(doc.type) >= 0) return false;
+    var ls = this.lastStep_(doc); if (!ls) return false;
+    var mine = ls.by === user.username || user.isAdmin;
+    if (!mine) { var prev = {}; for (var k in doc) prev[k] = doc[k]; prev.status = ls.from; try { mine = this.actions(user, prev).indexOf(ls.action) >= 0; } catch (e) { mine = false; } }
+    return mine && !this.workAfter_(doc);
+  },
+  unapprove_: function (user, d, lines) {
+    var ls = this.lastStep_(d); if (!ls) throw new Error('ERR_ACTION');
+    var w = this.workAfter_(d); if (w) throw new Error('ERR_WORK_AFTER ' + w);
+    if (ls.action === 'post' || (d.status === 'POSTED' && DB.all('GL', { docId: d.id }).length)) { DB.removeWhere('GL', { docId: d.id }); if (d.jv) DB.update('Docs', d.id, { jv: '' }); }
+    var dt = this.type(d.type);
+    if (dt.stock && DB.all('Stock', { docId: d.id }).length && ['execute', 'approve'].indexOf(ls.action) >= 0) INV.reverse(d, lines);
+    if (d.type === 'SO' && d.status === 'APPROVED') DB.all('Batches', { soId: d.id }).forEach(function (b) {   // الباتش والمحضر لسه ما اتشغلش عليهم ← يتشالوا ويتعملوا تاني مع الاعتماد
+      DB.remove('Plans', b.batch); DB.all('Items', function (x) { return x.batch === b.batch && x.type === 'FG'; }).forEach(function (x) { DB.remove('Items', x.code); }); DB.remove('Batches', b.batch);
+    });
+    return ls.from;
   },
   /** يلغي آثار المستند (القيد + الحركة المخزنية) ويرجعه «راجع للتعديل» علشان يتعدل ويمشي في الدورة من الأول */
   reopen_: function (user, d, lines) {
@@ -2788,6 +2831,7 @@ var WF = {
     else if (action === 'return') { if (!note) throw new Error('ERR_NOTE_REQ'); to = 'RETURNED'; if ((from === 'EXECUTED' || from === 'REVIEWED') && dt.stock) INV.reverse(d, lines); }
     else if (action === 'cancel') { to = 'CANCELLED'; }
     else if (action === 'reopen') { if (!note) throw new Error('ERR_NOTE_REQ'); to = 'RETURNED'; this.reopen_(user, d, lines); }
+    else if (action === 'unapprove') { if (!this.canUnapprove(user, d)) throw new Error('ERR_PERM'); if (!note) throw new Error('ERR_NOTE_REQ'); to = this.unapprove_(user, d, lines); }
     else if (action === 'price') { this.price(user, d, lines, payload || {}); return this.get(user, id); }
     else {
       var cs = this.curStep(d), st = this.flow(d.type).filter(function (s) { return s.s === cs && s.act === action; })[0];
@@ -2800,7 +2844,7 @@ var WF = {
     if (to === 'POSTED') { patch.postedBy = user.username; patch.postedAt = U.now(); }
     DB.update('Docs', id, patch);
     DB.insert('Approvals', { id: U.uid(), docId: id, docType: d.type, docNo: d.no, from: from, to: to, action: action, by: user.username, role: user.roles.join(','), at: U.now(), note: note || '' });
-    if (action !== 'reject' && action !== 'cancel' && action !== 'return' && action !== 'reopen') HOOKS.after(user, DB.get('Docs', id), lines, action, to);
+    if (action !== 'reject' && action !== 'cancel' && action !== 'return' && action !== 'reopen' && action !== 'unapprove') HOOKS.after(user, DB.get('Docs', id), lines, action, to);
     audit_(user.username, 'DOC_' + action.toUpperCase(), d.type, id, { from: from, to: to, note: note });
     return this.get(user, id);
   },
@@ -5193,7 +5237,7 @@ function fromRef_(user, p) {
     var batches = p.batches || (p.batch ? [p.batch] : []);
     batches.forEach(function (bn) {
       var b = DB.get('Batches', bn); if (!b) return;
-      doc.party = b.customer; doc.partyType = 'CUST'; doc.batch = batches.length === 1 ? bn : ''; doc.ref = b.soNo; doc.refType = 'SO';
+      doc.party = b.customer; doc.partyType = 'CUST'; doc.batch = batches.length === 1 ? bn : ''; doc.ref = b.soNo; doc.refType = 'SO'; if (type === 'DN' && b.soId) { var sod0 = DB.get('Docs', b.soId); if (sod0 && U.json(sod0.extra).deliveryPlace && !doc.extra.deliveryPlace) doc.extra.deliveryPlace = U.json(sod0.extra).deliveryPlace; }   // مكان التسليم من أمر التوريد
       var fgs = SALES.fgItems(bn), fgw = WF.defaultWh('FG');
       // إذن صرف المنتج التام: الوزن = العدد × وزن الكرتونة الفعلي (آخر مرحلة) — وبيتعدل
       var uw = 0; if (type === 'DN') { try { uw = U.n(STAGES.progress(bn).lastWt); } catch (e) {} }
@@ -9364,7 +9408,8 @@ var TRANS = {
       .sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); }).slice(0, 200)
       .map(function (d) {
         var ls = DB.all('DocLines', { docId: d.id }), c = C[d.party] || {};
-        return { id: d.id, no: d.no, date: String(d.date).substring(0, 10), party: d.party, partyName: c.nameAr || '', address: c.address || '', batch: d.batch || (ls[0] || {}).batch || '',
+        var dx = U.json(d.extra), bt = DB.get('Batches', d.batch || (ls[0] || {}).batch || '') || {}, so = bt.soId ? DB.get('Docs', bt.soId) : null, place = dx.deliveryPlace || (so ? U.json(so.extra).deliveryPlace : '') || '';   // مكان التسليم من الإذن / أمر التوريد، وإلا عنوان العميل
+        return { id: d.id, no: d.no, date: String(d.date).substring(0, 10), party: d.party, partyName: c.nameAr || '', address: place || c.address || '', deliveryPlace: place, batch: d.batch || (ls[0] || {}).batch || '',
           qty: U.r(U.sum(ls, 'qty'), 2), weight: U.r(U.sum(ls, 'weight'), 1) };
       });
   },
@@ -9955,7 +10000,7 @@ var I18N = {
   tb: ['ميزان المراجعة', 'Trial balance'], ledger: ['دفتر الأستاذ / كشف حساب', 'Ledger / statement'], statements: ['القوائم المالية', 'Financial statements'], aging: ['أعمار الديون', 'Aging'],
   controls: ['تقرير الرقابة والمراجعة', 'Controls & audit exceptions'], printsT: ['سجل طباعة المستندات', 'Document print log'], reconcile: ['مطابقة الأرصدة', 'Balance reconciliation'], pipeline: ['العمليات المتأخرة بين الإدارات', 'Inter-department delays'],
   incomplete: ['المستندات غير المكتملة', 'Incomplete documents'], shifts: ['تحليل الورديات', 'Shift analysis'], salesAn: ['تحليل المبيعات', 'Sales analysis'], purAn: ['تحليل المشتريات', 'Purchase analysis'],
-  batchCosts: ['تكاليف الباتشات', 'Batch costs'], wasteBalT: ['ميزان البكر والهالك', 'Reel balance & waste'], pricingT: ['تسعير المنتج التام', 'Product pricing'], profitT: ['ربحية الباتشات', 'Batch profitability'], tonCostsT: ['تكلفة التشغيل للطن', 'Conversion cost / ton'], custAvT: ['القيمة المضافة وفئات العملاء', 'Customer added value & tiers'], return: ['رجوع للتعديل', 'Return for correction'], reopen: ['🔓 فك الاعتماد للتعديل', 'Reopen for editing'], runsT: ['ربط الباتشات (تشغيلة مربوطة)', 'Combined runs'], screenPermsT: ['صلاحيات الشاشات', 'Screen permissions'], audit: ['سجل المراجعة (Audit log)', 'Audit log'], gateReg: ['سجل البوابة (الأمن)', 'Gate register'], newGate: ['تسجيل حركة بوابة', 'New gate entry'],
+  batchCosts: ['تكاليف الباتشات', 'Batch costs'], wasteBalT: ['ميزان البكر والهالك', 'Reel balance & waste'], pricingT: ['تسعير المنتج التام', 'Product pricing'], profitT: ['ربحية الباتشات', 'Batch profitability'], tonCostsT: ['تكلفة التشغيل للطن', 'Conversion cost / ton'], custAvT: ['القيمة المضافة وفئات العملاء', 'Customer added value & tiers'], return: ['رجوع للتعديل', 'Return for correction'], reopen: ['🔓 فك الاعتماد للتعديل', 'Reopen for editing'], unapprove: ['↩ فك اعتمادي (رجوع للمرحلة اللي قبلها)', 'Undo my approval (back one stage)'], runsT: ['ربط الباتشات (تشغيلة مربوطة)', 'Combined runs'], screenPermsT: ['صلاحيات الشاشات', 'Screen permissions'], audit: ['سجل المراجعة (Audit log)', 'Audit log'], gateReg: ['سجل البوابة (الأمن)', 'Gate register'], newGate: ['تسجيل حركة بوابة', 'New gate entry'],
   pendingGate: ['حركات مخزنية تنتظر تسجيل الأمن', 'Movements awaiting gate record'], dir: ['الاتجاه', 'Direction'], IN: ['دخول', 'In'], OUT: ['خروج', 'Out'], vehicle: ['رقم السيارة', 'Vehicle'], driver: ['السائق', 'Driver'],
   weightIn: ['وزن دخول', 'Weight in'], weightOut: ['وزن خروج', 'Weight out'], hrActions: ['شئون العاملين', 'HR actions'], attendance: ['الحضور بالورديات', 'Attendance by shift'], payroll: ['مسير الرواتب', 'Payroll'],
   period: ['الفترة', 'Period'], run: ['تشغيل', 'Run'], emp: ['الموظف', 'Employee'], timeIn: ['حضور', 'In'], timeOut: ['انصراف', 'Out'], hours: ['ساعات', 'Hours'],
@@ -10056,7 +10101,7 @@ var ERRS = {
   ERR_REEL_EXISTS: ['كود البكرة موجود ورصيده قائم', 'Reel code already in stock'], ERR_QTY: ['الكمية غير صحيحة', 'Invalid quantity'], ERR_CASHBANK: ['اختر الخزينة/البنك', 'Choose cash/bank'],
   ERR_OLDPASS: ['كلمة المرور الحالية غير صحيحة', 'Current password is wrong'], ERR_SHORTPASS: ['كلمة المرور 6 أحرف على الأقل', 'Password must be at least 6 characters'], ERR_REQUIRED: ['حقل مطلوب', 'Required field'],
   ERR_ACCOUNT: ['حساب غير موجود', 'Account not found'], ERR_NOT_LEAF: ['الحساب ليس حساباً فرعياً', 'Not a posting account'], ERR_CC_REQ: ['الحساب يتطلب مركز تكلفة', 'Account requires a cost center'], ERR_GLMAP: ['ربط حساب ناقص في التوجيه المحاسبي', 'Missing account mapping'],
-  ERR_CASH_LOW: ['رصيد الخزينة/البنك لا يكفي', 'Insufficient cash/bank balance'], ERR_BEFORE_OPEN: ['التاريخ قبل بداية الفترة (الأرصدة الافتتاحية)', 'Date is before the opening date'], ERR_CONFIRM: ['اكتب كلمة التأكيد كما هي', 'Type the confirmation word exactly'], ERR_MOVIMP_HEADER: ['شيت «الحركات» مافيهوش صف العناوين (النوع / كود البكر …)', 'Movements sheet header not found'], ERR_MOVIMP_OPEN_HEADER: ['شيت «الرصيد» لازم يبقى فيه: الشركة / الصنف / المقاس / الجرام / كود الصنف / الكمية / كود البكر / تاريخ التوريد', 'Balance sheet header is missing columns'], ERR_MOVIMP: ['في مشاكل في الملف — اعمل معاينة', 'The file has problems — preview first'],
+  ERR_CASH_LOW: ['رصيد الخزينة/البنك لا يكفي', 'Insufficient cash/bank balance'], ERR_BEFORE_OPEN: ['التاريخ قبل بداية الفترة (الأرصدة الافتتاحية)', 'Date is before the opening date'], ERR_CONFIRM: ['اكتب كلمة التأكيد كما هي', 'Type the confirmation word exactly'], ERR_WORK_AFTER: ['مينفعش فك الاعتماد — اتشغل على المستند بعده (فك الاعتماد في الحالة دي للأدمن بس)', 'Work was done after this approval — only admin can reopen'], ERR_MOVIMP_HEADER: ['شيت «الحركات» مافيهوش صف العناوين (النوع / كود البكر …)', 'Movements sheet header not found'], ERR_MOVIMP_OPEN_HEADER: ['شيت «الرصيد» لازم يبقى فيه: الشركة / الصنف / المقاس / الجرام / كود الصنف / الكمية / كود البكر / تاريخ التوريد', 'Balance sheet header is missing columns'], ERR_MOVIMP: ['في مشاكل في الملف — اعمل معاينة', 'The file has problems — preview first'],
   ERR_ACTION: ['إجراء غير مسموح في هذه الحالة', 'Action not allowed now'], ERR_PAYROLL_POSTED: ['المسير مرحل بالفعل', 'Payroll already posted'], ERR_FP_SQL: ['شغّل ملف التحديث 011 في Supabase الأول', 'Run update 011 in Supabase first'], ERR_PAYROLL_NOT_POSTED: ['المسير لسه ماترحّلش — صرف الرواتب بيكون بعد الترحيل', 'Payroll not posted yet'], ERR_PAYROLL_PAID: ['صرف رواتب الشهر ده متسجل بالفعل', 'Payroll payment already recorded'], ERR_PAYROLL_LOCKED: ['المسير اتعتمد أو اتراجع، رجّعه للتعديل من الدورة المستندية الأول قبل ما تحسبه تاني', 'Payroll already approved or reviewed — return it for correction first'], ERR_TPL_EMPTY: ['النموذج بدون عناصر', 'Template has no lines'],
   ERR_SLOW: ['البرنامج بيرد ببطء دلوقتي (النت شغال) — استنى شوية وافتح الصفحة تاني تتأكد إن العملية خلصت', 'The server is slow right now (you are online) — wait a bit and reopen the page to check'], ERR_BUSY: ['فيه حفظ تاني شغال دلوقتي — جرّب كمان ثواني', 'Another save is running — try again in a few seconds'],
   ERR_OFFLINE_NET: ['مفيش اتصال بالنت — العملية دي محتاجة نت', 'No connection — this needs internet'], ERR_OFFLINE_ACTION: ['الاعتماد/الترحيل محتاج نت — احفظ دلوقتي واعتمد لما النت يرجع', 'Approval/posting needs a connection — save now, approve when online'],
@@ -11472,7 +11517,7 @@ function itemUnits(it) {
   var a = itemAltUnits(it); Object.keys(a).forEach(function (u) { add(u, a[u]); }); return out;
 }
 function unitFactor(it, u) { if (!it || !u || u === it.unit) return 1; if (u === it.purUnit && n(it.conv)) return n(it.conv); return n(itemAltUnits(it)[u]) || 0; }
-var TRANS_LBL = { TRIP: { party: ['العميل', 'Customer'], desc: ['العنوان', 'Address'], qty: ['عدد الكراتين', 'Cartons'], amount: ['نولون على العميل', 'Freight on customer'] },
+var TRANS_LBL = { TRIP: { party: ['العميل', 'Customer'], desc: ['مكان التسليم / العنوان', 'Delivery place / address'], qty: ['عدد الكراتين', 'Cartons'], amount: ['نولون على العميل', 'Freight on customer'] },
   STRN: { desc: ['الوصف', 'Description'], qty: ['عدد النقلات', 'Trips'], price: ['سعر النقلة', 'Trip price'], workers: ['عدد العمال', 'Workers'] } };
 function lineLabel(c) { var trl = (TRANS_LBL[CUR_DT] || {})[c]; if (trl) return S.lang === 'en' ? trl[1] : trl[0]; if (CUR_DT === 'FGR' && c === 'qty') return tt('الصافي (يدخل المخزن التام)', 'Net (to FG stock)'); if (CUR_RCV && CUR_DT === 'GRN' && c === 'qty') return tt('الوزن الفعلي (المخزن)', 'Actual weight (store)'); if (CUR_DT === 'ISS' && c === 'batch') return tt('الباتش', 'Batch'); var d = LINE_DEF[c] || {}; if (d.lbl) return S.lang === 'en' ? d.lbl[1] : d.lbl[0]; return t(d.l || c); }
 var BATCHES = null;
@@ -11505,7 +11550,7 @@ function hdrFields(type) {
 }
 function extraFields(type) {
   return { QUO: [['qContact', 'text'], ['qPhone', 'text'], ['qValid', 'num'], ['qDeliv', 'num'], ['qPay', 'text'], ['qTax', 'sel', [['NO', 'غير شاملة الضريبة', 'Excl. VAT'], ['YES', 'شاملة الضريبة', 'Incl. VAT']]], ['qTrans', 'sel', [['YES', 'السعر شامل النقل', 'Incl. delivery'], ['NO', 'غير شامل النقل', 'Excl. delivery']]], ['qTol', 'num'], ['deliveryPlace', 'text']],
-    DN: [['saleKind', 'sel', [['FG', 'منتج تام', 'Finished goods'], ['SECOND', 'كرتونة درجة تانية', 'Second-grade cartons']]]], SO: [['engineer', 'text'], ['custPo', 'text'], ['deliveryPlace', 'text'], ['creditDays', 'num'], ['priority', 'sel', [['N', 'عادي', 'Normal'], ['H', 'هام', 'High'], ['U', 'عاجل', 'Urgent']]], ['taxable', 'bool'], ['priceType', 'sel', [['PIECE', 'تسعير بالقطعة', 'Price per piece'], ['TON_CUST', 'تشغيل بالطن — ورق العميل', 'Toll per ton — customer paper'], ['TON_QP', 'تشغيل بالطن — ورق كويك', 'Per ton — Quick Pack paper']]], ['creditOverride', 'bool']], PINV: [['direct', 'bool'], ['whtPct', 'wht']], SINV: [['whtPct', 'wht']], SUBINV: [['whtPct', 'wht']], MNTINV: [['whtPct', 'wht']],
+    DN: [['saleKind', 'sel', [['FG', 'منتج تام', 'Finished goods'], ['SECOND', 'كرتونة درجة تانية', 'Second-grade cartons']]], ['deliveryPlace', 'text']], SO: [['engineer', 'text'], ['custPo', 'text'], ['deliveryPlace', 'text'], ['creditDays', 'num'], ['priority', 'sel', [['N', 'عادي', 'Normal'], ['H', 'هام', 'High'], ['U', 'عاجل', 'Urgent']]], ['taxable', 'bool'], ['priceType', 'sel', [['PIECE', 'تسعير بالقطعة', 'Price per piece'], ['TON_CUST', 'تشغيل بالطن — ورق العميل', 'Toll per ton — customer paper'], ['TON_QP', 'تشغيل بالطن — ورق كويك', 'Per ton — Quick Pack paper']]], ['creditOverride', 'bool']], PINV: [['direct', 'bool'], ['whtPct', 'wht']], SINV: [['whtPct', 'wht']], SUBINV: [['whtPct', 'wht']], MNTINV: [['whtPct', 'wht']],
     RSALE: [['scope', 'sel', [['EXT', 'بيع خارجي', 'External'], ['INT', 'خاص المصنع', 'Internal / related']]], ['whtPct', 'wht']], RCPT: [['method', 'sel', [['CASH', 'نقدي', 'Cash'], ['CHEQUE', 'شيك', 'Cheque'], ['TRANSFER', 'تحويل بنكي', 'Bank transfer']]], ['chequeNo', 'text'], ['chequeBank', 'text'], ['chequeDue', 'date'], ['account', 'acc']],
     PAY: [['method', 'sel', [['CASH', 'نقدي', 'Cash'], ['CHEQUE', 'شيك', 'Cheque'], ['TRANSFER', 'تحويل بنكي', 'Bank transfer']]], ['chequeNo', 'text'], ['chequeBank', 'text'], ['chequeDue', 'date'], ['account', 'acc']],
     CTRF: [['toCashBank', 'cb'], ['fees', 'num'], ['chequeRef', 'chq']], CHQBNC: [['chequeRef', 'chq']],
@@ -12129,7 +12174,7 @@ function docEditor(c, R0) {
       api('trans.dnPick', { id: d.id || '' }).then(function (L0) {
         if (!L0.length) { toast(tt('مفيش أذون صرف منفذة لسه ما اتحملتش على أمر نقل', 'No delivery notes waiting for a trip'), 'warn'); return; }
         var have = lines.map(function (l) { return l.ref; });
-        modal(tt('أذون صرف المنتج التام', 'Delivery notes'), '<div class="tbl-wrap"><table class="t"><thead><tr><th></th><th>' + t('no') + '</th><th>' + t('date') + '</th><th>' + t('customer') + '</th><th>' + tt('العنوان', 'Address') + '</th><th class="n">' + t('qty') + '</th><th class="n">' + tt('الوزن كجم', 'Weight kg') + '</th></tr></thead><tbody>' +
+        modal(tt('أذون صرف المنتج التام', 'Delivery notes'), '<div class="tbl-wrap"><table class="t"><thead><tr><th></th><th>' + t('no') + '</th><th>' + t('date') + '</th><th>' + t('customer') + '</th><th>' + tt('مكان التسليم', 'Delivery place') + '</th><th class="n">' + t('qty') + '</th><th class="n">' + tt('الوزن كجم', 'Weight kg') + '</th></tr></thead><tbody>' +
           L0.map(function (x, i) { var on = have.indexOf(x.no) >= 0; return '<tr><td><input type="checkbox" data-dn="' + i + '"' + (on ? ' checked disabled' : '') + '></td><td><b>' + esc(x.no) + '</b></td><td>' + esc(x.date) + '</td><td>' + esc(x.party + ' — ' + x.partyName) + '</td><td class="small">' + esc(x.address) + '</td><td class="n">' + fmt(x.qty) + '</td><td class="n">' + fmt(x.weight, 1) + '</td></tr>'; }).join('') + '</tbody></table></div>',
           [{ t: t('cancel') }, { t: tt('إضافة', 'Add'), cls: 'p', fn: function (bg) {
             lines = lines.filter(function (l) { return l.party || l.ref || l.desc || n(l.weight); });
@@ -12267,7 +12312,7 @@ function docEditor(c, R0) {
     var tb = $('.toolbar', c); if (tb) tb.insertAdjacentHTML('afterend', hb);
   })();
   /* action bar */
-  var bar = $('#actBar', c), BTN = { submit: 'p', mgmtApprove: 'ok', finApprove: 'ok', execute: 'p', review: 'ok', post: 'ok', approve: 'ok', reject: 'bad', cancel: '', price: 'warn', reopen: 'warn' };
+  var bar = $('#actBar', c), BTN = { submit: 'p', mgmtApprove: 'ok', finApprove: 'ok', execute: 'p', review: 'ok', post: 'ok', approve: 'ok', reject: 'bad', cancel: '', price: 'warn', reopen: 'warn', unapprove: 'warn' };
   function addBtn(label, cls, fn) { var b = document.createElement('button'); b.className = 'btn ' + (cls || ''); b.textContent = label; b.onclick = fn; bar.appendChild(b); }
   if (ed) addBtn(t('save'), 'p', function () { save().then(function (r) { toast(t('saved'), 'ok'); go('doc/' + r.doc.id); }).catch(fail); });
   /* المستند المتحفظ: زرار «حفظ» مستخبي لحد ما تغيّر حاجة (الخطوة اتعملت خلاص) — أول تعديل بيرجّعه */
@@ -12287,7 +12332,8 @@ function docEditor(c, R0) {
           '<p class="small muted">' + tt('الحد المسموح ', 'Limit ') + m[4] + '% (STG_MAX_WASTE_PCT). ' + tt('لو في باقي على البكر رجعه المخزن بإذن مرتجع (بالوزن من الميزان) وبعدين اعتمد. لو الهالك ده فعلاً حصل، أكّد واعتمد.', 'If reels have paper left, return it first (weighed). If the waste is real, confirm.') + '</p>',
           [{ t: t('cancel') }, { t: '↩ ' + tt('اعمل مرتجع للباقي', 'Return the rest'), cls: 'p', fn: function () { go('new/RET' + (bt ? '?batch=' + encodeURIComponent(bt) : '')); } }, { t: tt('الهالك فعلي — اعتمد', 'Waste is real — approve'), cls: 'bad', fn: function () { run(note, { confirmWaste: true }); } }], { w: 560 });
       }); }
-      if (a === 'reopen') ask(t(a) + ' — ' + docName(type) + ' ' + (d.no || ''), tt('سبب فك الاعتماد (المراجعة والاعتماد والترحيل بيتلغوا، والقيد والحركة المخزنية بيتشالوا لحد ما يتعدل ويتعتمد تاني)', 'Reason (approvals, posting, journal and stock effect are undone until it is approved again)'), run);
+      if (a === 'unapprove') ask(t(a) + ' — ' + docName(type) + ' ' + (d.no || ''), tt('السبب (المستند هيرجع للمرحلة اللي قبل اعتمادك علشان اللي قبلك يعدّل)', 'Reason (the document goes back one stage)'), run);
+      else if (a === 'reopen') ask(t(a) + ' — ' + docName(type) + ' ' + (d.no || ''), tt('سبب فك الاعتماد (المراجعة والاعتماد والترحيل بيتلغوا، والقيد والحركة المخزنية بيتشالوا لحد ما يتعدل ويتعتمد تاني)', 'Reason (approvals, posting, journal and stock effect are undone until it is approved again)'), run);
       else if (a === 'reject' || a === 'cancel' || a === 'return') ask(t(a), t('reason'), run);
       else if (a === 'execute' && type === 'TRIP') tripExecDialog(d, function (ex) { run('', { exec: ex }); });
       else confirmBox(t(a) + ' — ' + docName(type) + ' ' + (d.no || ''), function () { run(''); });
@@ -12506,6 +12552,7 @@ function printDoc(d, lines, orient, mode, approvals, pdf) {
   var chs = (d.extra && d.extra.charges) || [];
   if (chs.length) h += '<table class="pf-price" style="width:70%;margin-inline-start:auto"><thead><tr><th>' + t('charges') + '</th><th>' + t('amount') + '</th><th>' + t('tax') + '</th><th></th></tr></thead><tbody>' + chs.map(function (ch) { return '<tr><td>' + esc(ch.desc || ch.type) + '</td><td>' + money(ch.amount) + '</td><td>' + money(ch.tax || 0) + '</td><td>' + esc(ch.inInv === false ? (S.lang === 'en' ? 'to ' : 'على ') + nameOf('Suppliers', ch.party) : '') + '</td></tr>'; }).join('') + '</tbody></table>';
   if (n(d.net)) h += '<table class="pf-price" style="width:50%;margin-inline-start:auto"><tr><th>' + t('total') + '</th><td>' + money(d.total) + '</td></tr><tr><th>' + t('tax') + '</th><td>' + money(d.tax) + '</td></tr><tr><th>' + t('net') + '</th><td><b>' + money(d.net) + '</b></td></tr></table>';
+  if (d.extra && d.extra.deliveryPlace) h += '<p style="font-size:15px"><b>📍 ' + tt('مكان التسليم: ', 'Delivery place: ') + '</b>' + esc(d.extra.deliveryPlace) + '</p>';
   if (d.notes) h += '<p class="pf-notes">' + esc(d.notes) + '</p>';
   var sig = { SO: ['المبيعات', 'الإدارة', 'المالية'], PO: ['المشتريات', 'الإدارة', 'المالية'], GRN: ['أمين المخزن', 'الأمن', 'المراجعة المالية', 'المدير المالي'], DN: ['أمين المخزن', 'الأمن', 'المستلم', 'المراجعة المالية'], ISS: ['أمين المخزن', 'المستلم (الإنتاج)', 'التخطيط'] }[d.type] || ['المعد', 'المراجع', 'المعتمد'];
   var sigOwn = typeof epkSigHas === 'function' && epkSigHas(d.type); if (sigOwn) sig = epkSigList(d.type, sig).slice();   // التوقيعات من «تنسيق الطباعة» لو المدير غيّرها
