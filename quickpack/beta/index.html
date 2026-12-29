@@ -13422,7 +13422,7 @@ function planEditor(c, G) {
     '<div class="fld"><label>' + t('qty') + '</label>' + num('qty') + '</div><div class="fld"><label>' + t('style') + '</label>' + selHtml(styleOpts, p.style, 'data-p="style"' + (ed ? '' : ' disabled')) + '</div>' +
     '<div class="fld"><label>' + t('flute') + '</label>' + selHtml(fluteOpts, p.flute, 'data-p="flute"' + (ed ? '' : ' disabled')) + '</div></div></div>';
   // الطبقات
-  h += '<div class="grid g2"><div class="card"><h3>' + t('actLayers') + '</h3><div class="tbl-wrap"><table class="t edit"><thead><tr><th>' + t('layer') + '</th><th>' + t('paper') + '</th><th>' + t('gsm') + '</th><th>' + tt('عرض البكرة', 'Reel width') + '</th><th class="n">' + t('used') + '</th></tr></thead><tbody>';
+  h += '<div class="grid g2"><div class="card"><h3>' + t('actLayers') + (ed ? '<span class="sp"></span><label class="small" style="font-weight:400" title="' + tt('عادةً بيظهر بس الورق اللي في المخزن ويكفي الطبقة (بنفس الجرام وعرض البكرة)', 'By default only paper in stock that covers the layer is listed') + '"><input type="checkbox" id="pAllPaper"> ' + tt('كل الخامات', 'All papers') + '</label>' : '') + '</h3><div class="tbl-wrap"><table class="t edit"><thead><tr><th>' + t('layer') + '</th><th>' + t('paper') + '</th><th>' + t('gsm') + '</th><th>' + tt('عرض البكرة', 'Reel width') + '</th><th class="n">' + t('used') + '</th></tr></thead><tbody>';
   LAYERS.forEach(function (Ly) {
     var req = p['req' + Ly[0]] || SL['req' + Ly[0]] || '';
     var lnm = layerNames(p.flute), hideL = lnm.single && (Ly[0] === 'Med' || Ly[0] === 'Fl2') && !n(p['g' + Ly[0]]) && !p['p' + Ly[0]];   // سنة واحدة: الحشو والسنة التانية مش بيظهروا (إلا لو متسجل فيهم ورق)
@@ -13476,6 +13476,37 @@ function planEditor(c, G) {
   ['strips', 'hits'].forEach(function (k) { var el = $('[data-p="' + k + '"]', c); el.addEventListener('focus', function () { $('#hitsAuto').checked = false; }); });
   var fSel = $('[data-p="flute"]', c); if (fSel) fSel.addEventListener('change', function () { var ln = layerNames(fSel.value); $$('[data-lyl]', c).forEach(function (e) { e.textContent = ln[e.dataset.lyl]; }); $$('[data-lyr]', c).forEach(function (tr) { var k = tr.dataset.lyr, g = $('[data-p="g' + k + '"]', tr), pp = $('[data-p="p' + k + '"]', tr); tr.style.display = ln.single && (k === 'Med' || k === 'Fl2') && !n(g && g.value) && !(pp && pp.value) ? 'none' : ''; }); });
   var r0 = recalc();
+  /* قائمة الخامات في الطبقات: بيظهر بس الورق اللي في مخازن الخام ويكفي الطبقة (نفس الجرام وعرض البكرة، مش محجوز لباتش تاني)
+     وجنبه الكمية المتاحة — والخامة المختارة بتفضل ظاهرة. «كل الخامات» بيرجّع القايمة كلها (لو هتشتري خامة مش موجودة) */
+  if (ed) {
+    var STK = null, isEn = S.lang === 'en';
+    var paperAvail = function (pt, g, w) {
+      return (STK || []).reduce(function (a, x) { return a + (String(x.paperType) === String(pt) && (!g || n(x.gsm) === g) && (!w || n(x.width) === w) ? x.kg : 0); }, 0);
+    };
+    var filterPapers = function () {
+      if (!STK) return;
+      var r = G.calc || r0, all = $('#pAllPaper') && $('#pAllPaper').checked;
+      LAYERS.forEach(function (Ly) {
+        var k = Ly[0], sel = $('[data-p="p' + k + '"]', c); if (!sel) return;
+        var g = n(($('[data-p="g' + k + '"]', c) || {}).value), w = n(($('[data-p="rw' + k + '"]', c) || {}).value) || n(r.rollWidth), need = n(r['u' + k]) * 1000;
+        Array.prototype.forEach.call(sel.options, function (o) {
+          if (!o.value) return;
+          if (o.dataset.l0 === undefined) o.dataset.l0 = o.text;
+          var kg = paperAvail(o.value, g, w), ok = kg > 0.5 && kg + 0.5 >= need;
+          o.hidden = !all && !ok && o.value !== sel.value;
+          o.text = o.dataset.l0 + (kg > 0.5 ? ' — ' + (isEn ? 'in stock ' : 'متاح ') + fmt(kg, 0) + (isEn ? ' kg' : ' كجم') : (all ? (isEn ? ' — none in stock' : ' — مش في المخزن') : ''));
+        });
+      });
+    };
+    api('stock.reels', {}).then(function (rs) {
+      var wh = mapOf('Warehouses');
+      STK = rs.filter(function (x) { var ty = (wh[x.wh] || {}).type; return (ty === 'RAW' || ty === 'CONS') && (!x.res || x.res === p.batch) && (!x.owner || x.owner === 'QP' || (x.owner === 'CUST' && String(x.ownerParty) === String(p.customer))); })
+        .map(function (x) { return { paperType: x.paperType, gsm: n(x.gsm), width: n(x.width), kg: n((x.byWh || {})[x.wh]) || n(x.balance) }; });
+      filterPapers();
+    }).catch(function () {});
+    $('#pAllPaper').onchange = filterPapers;
+    $$('[data-p]', c).forEach(function (el) { if (/^(g|rw|p)(Face|Fl1|Med|Fl2|Back)$|^(rollWidth|strips|qty|L|W|H|flute|style)$/.test(el.dataset.p)) el.addEventListener('change', function () { setTimeout(filterPapers, 0); }); });
+  }
   // availability
   $('#availBox').innerHTML = table([{ l: t('layer'), k: 'layerAr', f: function (r) { return esc(layerNames(p.flute)[r.layer] || r.layer); } }, { l: t('paper'), k: 'paperType', f: function (r) { return esc(nameOf('PaperTypes', r.paperType)) + ' ' + r.gsm + 'g / ' + r.width; } },
     { l: t('need'), k: 'kg', n: 1, f: function (r) { return fmt(r.kg, 1); } }, { l: t('avail'), k: 'availKg', n: 1, f: function (r) { return fmt(r.availKg, 1) + ' <span class="muted small">(' + r.available.length + ')</span>'; } },
@@ -13600,7 +13631,7 @@ function woHtml2027(p, b, form, prog) {
   var td = function (v, cl, at) { return '<td' + (cl ? ' class="' + cl + '"' : '') + (at || '') + '>' + v + '</td>'; };
   // الجزء العلوي بنفس اتجاه استمارة التخطيط الأصلية (من الشمال لليمين: الطول المتري ... حرف الفلوت، الكمية ... اسم العميل)
   var h = '<table class="wo" dir="ltr"><tr><td colspan="6" class="hb big" style="text-align:start">' + esc(typeof epkCoName === 'function' ? epkCoName(S.meta.settings.COMPANY_NAME) : S.meta.settings.COMPANY_NAME) + ' &nbsp;&nbsp; ' + esc(F.dept || 'إدارة التخطيط والمتابعة') + '</td><td class="h">كود امر الشغل ربط</td><td class="h" colspan="2">كود امر الشغل</td></tr>' +
-    '<tr><td class="b">' + esc(cu.salesCode || p.customer || '') + '</td><td class="h">كود العميل</td><td class="b">' + (lineH ? fmt(lineH, 2) : '') + '</td><td class="h" colspan="2">الوقت المخطط لانتهاء الاوردر</td><td class="b">' + esc(String(b.dueDate || p.dueDate || p.date || b.date || '').substring(0, 10)) + '</td><td class="b">' + esc(b.linked || '') + '</td><td colspan="2" class="hb big" style="font-size:26px">' + esc(p.batch) + '</td></tr></table>';
+    '<tr><td class="b">' + esc(cu.salesCode || p.customer || '') + '</td><td class="h">كود العميل</td><td class="b">' + esc(String(b.dueDate || p.dueDate || p.date || b.date || '').substring(0, 10)) + '</td><td class="h">تاريخ التسليم</td><td class="b" title="' + esc('الطول المتري ' + fmt(p.linMeters) + ' م ÷ سرعة الخط ' + fmt(b.lineSpeed) + ' م/دقيقة') + '">' + (b.lineMin ? Math.floor(b.lineMin / 60) + ':' + ('0' + (b.lineMin % 60)).slice(-2) + ' ساعة' : '') + '</td><td class="h">الوقت المخطط على الخط</td><td class="b">' + esc(b.linked || '') + '</td><td colspan="2" class="hb big" style="font-size:26px">' + esc(p.batch) + '</td></tr></table>';
   h += '<table class="wo" dir="ltr" style="margin-top:4px"><tr><td class="h">الطول المترى</td><td class="h">عرض التشغيل</td><td class="h">عرض البكرة</td><td class="h">التريم</td><td class="h">نسبة التريم</td><td class="h">وزن التريم</td><td rowspan="2" class="hb" style="font-size:30px;width:70px">' + esc(p.flute || '') + '</td></tr>' +
     '<tr class="b">' + td(fmt(n(p.linMeters) / 1000, 3)) + td(fmt(p.opWidth, 1)) + td(fmt(p.rollWidth)) + td(fmt(p.scrap, 1)) + td(fmt(p.scrapPct, 1) + '%') + td(fmt(n(p.wasteWt) * 1000, 2)) + '</tr></table>';
   h += '<table class="wo" dir="ltr" style="margin-top:4px"><tr><td class="h" rowspan="2">الكمية المخططة</td><td class="h" rowspan="2">عدد الضربات</td><td class="h" rowspan="2">عدد الشرائح</td><td class="h" colspan="2">أبعاد الشيت</td><td class="h" colspan="4">المقاسات</td><td class="h" rowspan="2">رقم امر التوريد</td><td class="h" rowspan="2">إسم الصنف</td><td class="h" rowspan="2">إسم العميل</td></tr>' +
@@ -13613,11 +13644,14 @@ function woHtml2027(p, b, form, prog) {
     row('نوع الورق', function (k) { return esc(nameOf('PaperTypes', p['p' + k])); }) + row('كود البكره', function (k) { return '<span style="font-size:10px">' + esc((rr[k] || []).join(' ')) + '</span>'; }) +
     row('العرض', function (k) { return fmt(p['rwU' + k] || p.rollWidth); }) + row('وزن م2 (الجرام)', function (k) { return fmt(p['g' + k]); }) + row('وزن البكر بكجم', function (k) { return fmt(n(p['u' + k]) * 1000, 0); }) + '</table>';
   var totK = ['Face', 'Fl1', 'Med', 'Fl2', 'Back'].reduce(function (a, k) { return a + n(p['u' + k]) * 1000; }, 0);
-  h += '<table class="wo" style="margin-top:4px"><tr><td class="h">وزن المتر المربع</td><td class="b">' + fmt(p.gsmTotal, 1) + '</td><td class="h">نوع الريجه</td><td class="b" style="background:#fce4d6">' + esc(p.rega || '') + '</td><td class="hb" style="background:#e4dfec">' + fmt(totK, 0) + '</td><td class="h">نوع الصندوق</td><td class="b">' + esc(L(sty) || K.label) + '</td></tr>' +
-    '<tr><td class="h">وزن حسابي</td><td class="b">' + fmt(p.cartonWt, 3) + '</td><td class="h">وزن فعلي</td><td>' + (n(p.actCartonWt) ? fmt(p.actCartonWt, 3) : '') + '</td><td class="small" colspan="3">' + tt('إجمالي البكر كجم', 'Total reels kg') + '</td></tr></table>';
+  /* تحت الخامات: كل بيان جنب اسمه في شبكة واحدة (الأوزان، نوع الصندوق والريجة، الطباعة)، والرسمة تحتها بعرض الصفحة */
+  var kv = function (lbl, v, st) { return '<td class="h" style="width:12%">' + lbl + '</td><td class="b" style="width:13%' + (st ? ';' + st : '') + '">' + v + '</td>'; }, plain = String(p.printing || '') === 'لا' || !p.colors;
+  h += '<table class="wo" style="margin-top:4px;table-layout:fixed">' +
+    '<tr>' + kv('وزن المتر المربع (جم)', fmt(p.gsmTotal, 1)) + kv('الوزن الحسابي (كجم)', fmt(p.cartonWt, 3)) + kv('الوزن الفعلي (كجم)', n(p.actCartonWt) ? fmt(p.actCartonWt, 3) : '') + kv('إجمالي البكر (كجم)', fmt(totK, 0), 'background:#e4dfec') + '</tr>' +
+    '<tr>' + kv('نوع الصندوق', esc(L(sty) || K.label)) + kv('نوع الريجة', esc(p.rega || '-'), p.rega ? 'background:#fce4d6' : '') + kv('الطباعة', plain ? 'سادة' : 'مطبوع حسب التصميم') + kv('عدد الألوان', esc(p.colors || (plain ? '0' : ''))) + '</tr>' +
+    '<tr>' + kv('رقم الاكلشيه', esc(p.cliche || '-')) + kv('رقم القالب', esc(p.die || '-')) + kv('الشعار', esc(p.logo || 'لا')) + kv('عدد الطبقات', n(p.layers) ? fmt(p.layers) : '-') + '</tr></table>';
   var ww = woWarn(p);
-  h += '<div style="display:flex;gap:4px;margin-top:4px"><table class="wo" style="flex:0 0 32%"><tr><td class="h">الالوان</td><td class="b">' + esc(p.colors || (String(p.printing || '') === 'لا' ? '0' : '')) + '</td></tr><tr><td class="h">رقم الاكلشيه</td><td>' + esc(p.cliche || '0') + '</td></tr><tr><td class="h">رقم القالب</td><td>' + esc(p.die || '0') + '</td></tr><tr><td class="h">الشعار</td><td>' + esc(p.logo || 'لا') + '</td></tr><tr><td colspan="2" class="b">' + esc(String(p.printing || '') === 'لا' ? 'سادة' : 'مطبوع حسب التصميم') + '</td></tr></table>' +
-    '<div class="wodraw" style="flex:1;border:1.5px solid #333;padding:3px;text-align:center"><div style="max-width:560px;margin:auto">' + boxSVG(p) + '</div>' + (ww.length ? '<div style="color:#c00;font-weight:800">⚠️ ' + ww.map(esc).join(' — ') + '</div>' : '') + '</div></div>';
+  h += '<div class="wodraw" style="margin-top:4px;border:1.5px solid #333;padding:3px;text-align:center"><div style="max-width:520px;margin:auto">' + boxSVG(p) + '</div>' + (ww.length ? '<div style="color:#c00;font-weight:800">⚠️ ' + ww.map(esc).join(' — ') + '</div>' : '') + '</div>';
   var subs0 = []; try { subs0 = typeof b.subs === 'string' ? JSON.parse(b.subs || '[]') : (b.subs || []); } catch (e) {}
   if (subs0.length) h += '<table class="wo" style="margin-top:4px"><tr><td class="hb" colspan="4">الأوامر الفرعية (نفس المقاسات والخامات)</td></tr>' + subs0.map(function (x) { return '<tr><td class="b">' + esc(x.sub) + '</td><td>' + esc(x.printColor || '') + '</td><td>' + esc(x.logo || '') + '</td><td class="b">' + fmt(x.qty) + '</td></tr>'; }).join('') + '</table>';
   h += '<table class="wo" style="margin-top:4px"><tr><td class="h" style="width:40px;writing-mode:vertical-rl">ملاحظات</td><td style="height:56px;font-weight:800">' + esc(F.notesText || '') + (p.notes ? '<br>' + esc(p.notes) : '') + (b.soNotes && b.soNotes !== p.notes ? '<br>' + tt('ملاحظات أمر التوريد: ', 'Supply order notes: ') + esc(b.soNotes) : '') + '</td></tr></table>';
