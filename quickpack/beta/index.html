@@ -8059,7 +8059,31 @@ var DAILY = {
     var b = DB.get('Batches', batch) || {}, p = DB.get('Plans', batch) || {}, c = DB.get('Customers', b.customer) || {};
     return (cache[batch] = { soNo: b.soNo || '', customer: b.customer || '', customerName: c.nameAr || b.customer || '', product: b.product || p.product || '', flute: p.flute || '', L: U.n(p.L), W: U.n(p.W), H: U.n(p.H),
       sheetL: U.n(p.totalLen), sheetW: U.n(p.totalWid), strips: U.n(p.strips), rollWidth: U.n(p.rollWidth), opWidth: U.n(p.opWidth), planLm: U.n(p.linMeters), qty: U.n(p.prodQty) || U.n(b.qty),
-      colors: p.colors || '', cliche: p.cliche || '', die: p.die || '', finishing: p.finishing || '', dueDate: String(b.dueDate || '').substring(0, 10), status: b.status || '', lineSeq: U.n(p.lineSeq) });
+      colors: p.colors || '', cliche: p.cliche || '', die: p.die || '', finishing: p.finishing || '', dueDate: String(b.dueDate || '').substring(0, 10), status: b.status || '', lineSeq: U.n(p.lineSeq),
+      layers: U.n(p.layers) || ['gFace', 'gFl1', 'gMed', 'gFl2', 'gBack'].filter(function (k) { return U.n(p[k]) > 0; }).length || '', gsmTotal: U.n(p.gsmTotal), planWt: U.n(p.cartonWt) });
+  },
+  /**
+   * تقرير الخط (الكوريجتور) زي ورقة المصنع — الإدخال الأساسي بس، والباقي بيتحسب من المحضر:
+   *  بيتكتب: من / إلى، الطول المتري، السليم، وزن الشيت الفعلي، هالك شيت (عدد)، هالك قشرة كجم، هالك حصيرة كجم
+   *  من المحضر: عدد الطبقات، عرض البكر، التريم (سم = عرض البكرة − عرض التشغيل، وكجم = الطول المتري × التريم × جرام المتر)، وزن الشيت المخطط
+   *  عدد الضربات = الطول المتري ÷ طول الشيت (ولو الطول المتري مش مكتوب: (السليم + هالك الشيت) ÷ الأوت)
+   */
+  corr_: function (r, e, i, issuedW) {
+    var gq = U.n(e.goodQty), ws = U.n(e.wasteSheets), lm = U.n(e.runMeters), outs = U.n(e.strips) || i.strips;
+    var rw = U.n(e.reelWidth) || issuedW || i.rollWidth, opW = i.opWidth * (outs && i.strips ? outs / i.strips : 1), trim = rw && opW ? U.r(Math.max(0, rw - opW), 1) : 0;
+    r.layers = i.layers; r.planWt = U.r(i.planWt, 3); r.rollWidth = rw; r.strips = outs; r.trimCm = trim;
+    r.hits = lm && i.sheetL ? Math.round(lm * 100 / i.sheetL) : (outs ? Math.round((gq + ws) / outs) : 0);
+    r.wSheets = ws; r.wSheetsKg = U.r(ws * (U.n(e.unitWt) || i.planWt), 1); r.wPeelKg = U.n(e.wastePeelKg); r.wMatKg = U.n(e.wasteMatKg);
+    r.trimKg = lm && trim && i.gsmTotal ? U.r(lm * trim * i.gsmTotal / 100000, 1) : 0;
+    r.wTypedKg = U.r(r.wSheetsKg + r.wPeelKg + r.wMatKg + r.trimKg, 1);
+    return r;
+  },
+  /** عرض البكر الفعلي للتشغيلة: أعرض بكرة اتصرفت ليها من المخزن (إذن الصرف) — المخازن هي اللي بتسجل البكر */
+  reelWidth_: function (tag, cache) {
+    var k = 'rw|' + tag; if (cache[k] !== undefined) return cache[k];
+    var w = 0, its = cache.items || (cache.items = DB.map('Items'));
+    DB.all('Stock', function (s) { return s.batch === tag && s.reel && s.docType === 'ISS' && U.n(s.qtyIn) > 0; }).forEach(function (s) { w = Math.max(w, U.n((its[s.item] || {}).width)); });
+    return (cache[k] = w);
   },
   /** التقرير اليومي لكل قسم: سطر لكل أمر شغل في كل تقرير مرحلة */
   report: function (f) {
@@ -8074,7 +8098,7 @@ var DAILY = {
       return true;
     }).forEach(function (d) {
       var dx = U.json(d.extra), m = d.machine || dx.machine || '';
-      docs[d.id] = { id: d.id, no: d.no, date: String(d.date || '').substring(0, 10), shift: d.shift || '', machine: m, phase: dx.phase || 'CORR', status: d.status, operator: dx.operator || '',
+      docs[d.id] = { tag: dx.runTag || d.batch || '', id: d.id, no: d.no, date: String(d.date || '').substring(0, 10), shift: d.shift || '', machine: m, phase: dx.phase || 'CORR', status: d.status, operator: dx.operator || '',
         hours: U.n(dx.hours), downHours: U.n(dx.downHours), workers: U.n(dx.workers), kwh: U.n(dx.kwh), diesel: U.n(dx.diesel), linMeters: U.n(dx.linMeters),
         starchKg: U.n(dx.starchKg), wasteSheetsKg: U.n(dx.wasteSheetsKg), wasteRotaryKg: U.n(dx.wasteRotaryKg), wasteOtherKg: U.n(dx.wasteOtherKg), external: !!dx.external, notes: d.notes || '' };
       (Array.isArray(dx.stops) ? dx.stops : []).forEach(function (s) {
@@ -8091,13 +8115,15 @@ var DAILY = {
         timeFrom: e.timeFrom || '', timeTo: e.timeTo || '', runMin: self.minutes_(e.timeFrom, e.timeTo), runMeters: U.n(e.runMeters), ups: U.n(e.ups),
         inQty: inQ, goodQty: gq, wasteQty: wq, wastePct: inQ ? U.r(wq / inQ * 100, 2) : U.n(e.wastePct), unitWtBefore: U.n(e.unitWtBefore), unitWt: U.n(e.unitWt),
         goodKg: U.n(e.goodKg), allocKg: U.n(e.allocKg), wasteKg: U.n(e.wasteKg), notes: e.notes || '' });
+      if (d.phase === 'CORR') self.corr_(out[out.length - 1], e, i, self.reelWidth_(d.tag || l.batch, cache));
     });
     out.sort(function (a, b) { return String(a.date).localeCompare(String(b.date)) || String(a.shift).localeCompare(String(b.shift)) || String(a.machine).localeCompare(String(b.machine)) || String(a.timeFrom).localeCompare(String(b.timeFrom)) || a.line - b.line; });
     var agg = function (rows, hd, st) {
       var o = { orders: rows.length, inQty: U.sum(rows, 'inQty'), goodQty: U.sum(rows, 'goodQty'), wasteQty: U.sum(rows, 'wasteQty'), goodKg: U.r(U.sum(rows, 'goodKg'), 1), wasteKg: U.r(U.sum(rows, 'wasteKg'), 1),
         runMeters: U.r(U.sum(rows, 'runMeters'), 1), hours: U.r(U.sum(hd, 'hours'), 2), downHours: U.r(U.sum(hd, 'downHours'), 2), kwh: U.r(U.sum(hd, 'kwh'), 1), starchKg: U.r(U.sum(hd, 'starchKg'), 1),
         wasteSheetsKg: U.r(U.sum(hd, 'wasteSheetsKg'), 1), wasteRotaryKg: U.r(U.sum(hd, 'wasteRotaryKg'), 1), wasteOtherKg: U.r(U.sum(hd, 'wasteOtherKg'), 1), linMeters: U.r(U.sum(hd, 'linMeters'), 1),
-        stopMin: U.sum(st, 'min'), stops: st.length };
+        stopMin: U.sum(st, 'min'), stops: st.length,
+        wSheets: U.sum(rows, 'wSheets'), wSheetsKg: U.r(U.sum(rows, 'wSheetsKg') + U.sum(hd, 'wasteSheetsKg'), 1), wPeelKg: U.r(U.sum(rows, 'wPeelKg'), 1), wMatKg: U.r(U.sum(rows, 'wMatKg'), 1), trimKg: U.r(U.sum(rows, 'trimKg'), 1), hits: U.sum(rows, 'hits') };
       o.wastePct = o.inQty ? U.r(o.wasteQty / o.inQty * 100, 2) : 0;
       o.avail = o.hours + o.downHours ? U.r(o.hours / (o.hours + o.downHours) * 100, 1) : 0;
       o.perHour = o.hours ? U.r(o.goodQty / o.hours, 1) : 0;
@@ -11719,6 +11745,10 @@ var LINE_DEF = {
   timeFrom: { k: 'timeFrom', t: 'time', w: 95, lbl: ['من الساعة', 'From'] }, timeTo: { k: 'timeTo', t: 'time', w: 95, lbl: ['إلى الساعة', 'To'] },
   runMeters: { k: 'runMeters', t: 'num', w: 90, lbl: ['الطول المتري', 'Linear m'] }, unitWtBefore: { k: 'unitWtBefore', t: 'num', w: 100, lbl: ['وزن الشيت قبل كجم', 'Sheet wt before kg'] },
   ups: { k: 'ups', t: 'num', w: 80, lbl: ['عدد في الفورمة', 'Ups per die'] },
+  /* تقرير الخط (الكوريجتور): أنواع الهالك لكل أمر زي ورقة المصنع — والتريم بيتحسب من المحضر */
+  wasteSheets: { k: 'wasteSheets', t: 'num', w: 90, lbl: ['هالك شيت (عدد)', 'Waste sheets (pcs)'] }, wastePeelKg: { k: 'wastePeelKg', t: 'num', w: 95, lbl: ['هالك قشرة كجم', 'Peel waste kg'] },
+  wasteMatKg: { k: 'wasteMatKg', t: 'num', w: 95, lbl: ['هالك حصيرة كجم', 'Mat waste kg'] },
+  reelWidth: { k: 'reelWidth', t: 'num', w: 90, lbl: ['عرض البكر', 'Reel width'] }, strips: { k: 'strips', t: 'num', w: 70, lbl: ['عدد الأوت', 'Outs'] },
   /* فحص الجودة */
   check: { k: 'check', w: 360, lbl: ['بند الفحص', 'Check'] }, ok: { k: 'ok', w: 130, opts: [['', '', ''], ['OK', '✔ مطابق', '✔ OK'], ['NG', '✖ غير مطابق', '✖ Not OK'], ['NA', 'لا ينطبق', 'N/A']], lbl: ['النتيجة', 'Result'] },
   note: { k: 'note', w: 200, lbl: ['ملاحظات', 'Notes'] },
@@ -11729,10 +11759,11 @@ var LINE_DEF = {
 /* أعمدة تقرير المرحلة حسب المرحلة: خط المضلع (الطول المتري)، الطباعة والتشطيب (الوزن قبل)، التشطيب (عدد في الفورمة للتكسير) */
 function stgCols(cols, ph) {
   var o = cols.slice(), at = o.indexOf('batch') + 1, add = ['timeFrom', 'timeTo'];
-  if (!ph || ph === 'CORR') add.push('runMeters');
+  if (!ph || ph === 'CORR') add.push('reelWidth', 'strips', 'runMeters');
   o.splice.apply(o, [at, 0].concat(add));
   if (ph !== 'CORR') { var u = o.indexOf('unitWt'); if (u >= 0) o.splice(u, 0, 'unitWtBefore'); }
   if (!ph || ph === 'FIN') { var nt = o.indexOf('notes'); o.splice(nt < 0 ? o.length : nt, 0, 'ups'); }
+  if (!ph || ph === 'CORR') { var nw = o.indexOf('notes'); o.splice(nw < 0 ? o.length : nw, 0, 'wasteSheets', 'wastePeelKg', 'wasteMatKg'); }
   return o;
 }
 function qcLines(stage) { var q = ((S.meta.qcChecks || {})[stage] || {}).items || []; return q.map(function (x) { return { check: x, ok: '', note: '' }; }); }
@@ -12944,7 +12975,7 @@ function stgWire(c, d, lines, calc, drawLines) {
   if (ph && d.id && d.extra.phase) { ph.disabled = true; ph.title = tt('المرحلة متحددة من الباتش — لمرحلة تانية افتحها من صفحة الباتش', 'Phase is set by the batch'); }
   function refresh(force) {
     var phx = ph ? ph.value : d.extra.phase, run = c.querySelector('.stg-run'); if (run) run.style.display = phx === 'CORR' ? '' : 'none';
-    ['starchKg', 'wasteSheetsKg', 'wasteRotaryKg', 'wasteOtherKg', 'linMeters'].forEach(function (k) { var e = $('[data-x="' + k + '"]', c); if (e && e.closest('.fld')) e.closest('.fld').style.display = phx === 'CORR' ? '' : 'none'; });
+    ['starchKg', 'wasteSheetsKg', 'wasteRotaryKg', 'wasteOtherKg', 'linMeters'].forEach(function (k) { var e = $('[data-x="' + k + '"]', c); if (e && e.closest('.fld')) e.closest('.fld').style.display = phx === 'CORR' && (!/^waste|^starch/.test(k) || n(d.extra[k])) ? '' : 'none'; });
     if (phx === 'CORR') { calc(); return; }
     Promise.all(lines.filter(function (l) { return l.batch; }).map(function (l) {
       return api('stg.avail', { batch: l.batch, phase: phx }).then(function (r) { l.avail = r.avail; if (force || !n(l.inQty)) l.inQty = r.avail || ''; if (!r.avail) toast(tt('مفيش حاجة مستلمة للباتش ', 'Nothing received for ') + l.batch + tt(' في المرحلة دي — اعتمد تقرير المرحلة اللي قبلها الأول', ' — approve the previous phase first'), 'err'); });
@@ -14938,10 +14969,13 @@ ROUTES.dailyrep = function (c, arg) {
     { l: tt('أمر الشغل', 'Job'), k: 'batch' }, { l: tt('العميل', 'Customer'), k: 'customerName', f: cust }, { l: tt('الصنف', 'Item'), k: 'product' }];
   var tm = [{ l: tt('من', 'From'), k: 'timeFrom' }, { l: tt('إلى', 'To'), k: 'timeTo' }];
   var COLS = {
-    CORR: base.concat([{ l: tt('التضليع', 'Flute'), k: 'flute' }, { l: tt('مقاس الشيت', 'Sheet'), k: 'sheetL', f: sheet }, { l: tt('عرض البكرة', 'Reel'), k: 'rollWidth', n: 1 }, { l: tt('الأوت', 'Outs'), k: 'strips', n: 1 }], tm, [
-      { l: tt('الطول المتري', 'Lin. m'), k: 'runMeters', n: 1, f: function (r) { return f2(r.runMeters); } }, { l: tt('العدد', 'Qty'), k: 'goodQty', n: 1, f: function (r) { return fmt(r.goodQty); } },
-      { l: tt('وزن الشيت', 'Sheet wt'), k: 'unitWt', n: 1, f: function (r) { return f2(r.unitWt, 3); } }, { l: tt('الوزن كجم', 'Kg'), k: 'goodKg', n: 1, f: function (r) { return f2(r.goodKg, 1); } },
-      { l: tt('هالك عدد', 'Waste pcs'), k: 'wasteQty', n: 1, f: function (r) { return f2(r.wasteQty); } }, { l: tt('هالك كجم', 'Waste kg'), k: 'wasteKg', n: 1, f: function (r) { return f2(r.wasteKg, 1); } }, { l: tt('ملاحظات', 'Notes'), k: 'notes' }]),
+    /* تقرير الخط (الكوريجتور) زي ورقة المصنع: بيتكتب الأساسي بس (من/إلى، عرض البكر، الأوت، الطول المتري، السليم، وزن الشيت، الهالك)، والباقي من المحضر */
+    CORR: base.concat([{ l: tt('الطبقات', 'Layers'), k: 'layers', n: 1, f: function (r) { return esc([r.flute, r.layers].filter(Boolean).join(' / ')); } }, { l: tt('عرض البكر', 'Reel'), k: 'rollWidth', n: 1 }, { l: tt('الأوت', 'Outs'), k: 'strips', n: 1 }], tm, [
+      { l: tt('الطول المتري', 'Lin. m'), k: 'runMeters', n: 1, f: function (r) { return f2(r.runMeters); } }, { l: tt('الضربات', 'Hits'), k: 'hits', n: 1, f: function (r) { return f2(r.hits); } }, { l: tt('السليم', 'Good'), k: 'goodQty', n: 1, f: function (r) { return fmt(r.goodQty); } },
+      { l: tt('وزن الشيت مخطط / فعلي', 'Sheet wt plan / actual'), k: 'unitWt', n: 1, f: function (r) { return f2(r.planWt, 3) + ' / ' + f2(r.unitWt, 3); } },
+      { l: tt('هالك شيت', 'Waste sheets'), k: 'wSheets', n: 1, f: function (r) { return f2(r.wSheets); } }, { l: tt('هالك قشرة كجم', 'Peel kg'), k: 'wPeelKg', n: 1, f: function (r) { return f2(r.wPeelKg, 1); } },
+      { l: tt('هالك حصيرة كجم', 'Mat kg'), k: 'wMatKg', n: 1, f: function (r) { return f2(r.wMatKg, 1); } }, { l: tt('التريم سم / كجم', 'Trim cm / kg'), k: 'trimKg', n: 1, f: function (r) { return r.trimCm || r.trimKg ? f2(r.trimCm, 1) + ' / ' + f2(r.trimKg, 1) : ''; } },
+      { l: tt('الهالك كجم (الميزان)', 'Waste kg (balance)'), k: 'wasteKg', n: 1, f: function (r) { return f2(r.wasteKg, 1); } }, { l: tt('ملاحظات', 'Notes'), k: 'notes' }]),
     PRINT: base.concat([{ l: tt('مقاس الشيت', 'Sheet'), k: 'sheetL', f: sheet }, { l: tt('الألوان', 'Colors'), k: 'colors' }], tm, [
       { l: tt('الوارد', 'In'), k: 'inQty', n: 1, f: function (r) { return fmt(r.inQty); } }, { l: tt('السليم', 'Good'), k: 'goodQty', n: 1, f: function (r) { return fmt(r.goodQty); } },
       { l: tt('الهالك', 'Waste'), k: 'wasteQty', n: 1, f: function (r) { return f2(r.wasteQty); } }, { l: tt('هالك %', 'Waste %'), k: 'wastePct', n: 1, f: function (r) { return f2(r.wastePct, 2); } },
@@ -14954,7 +14988,9 @@ ROUTES.dailyrep = function (c, arg) {
   function kpis(p) {
     var k = function (l, v) { return '<div class="kpi"><div class="l">' + l + '</div><div class="v">' + v + '</div></div>'; };
     var h = '<div class="grid g4" style="margin:8px 0">' + k(tt('أوامر', 'Orders'), fmt(p.orders)) + k(tt('السليم', 'Good'), fmt(p.goodQty)) + k(tt('هالك %', 'Waste %'), fmt(p.wastePct, 2) + '%') + k(tt('ساعات تشغيل / توقف', 'Run / down h'), fmt(p.hours, 1) + ' / ' + fmt(p.downHours, 1));
-    if (p.phase === 'CORR') h += k(tt('الطول المتري', 'Lin. m'), fmt(p.runMeters || p.linMeters)) + k(tt('متر / دقيقة', 'm/min'), fmt(p.mPerMin, 1)) + k(tt('النشا كجم', 'Starch kg'), fmt(p.starchKg)) + k(tt('هالك (شيتات / روتاري / أخرى) كجم', 'Waste kg (sheets / rotary / other)'), fmt(p.wasteSheetsKg) + ' / ' + fmt(p.wasteRotaryKg) + ' / ' + fmt(p.wasteOtherKg));
+    if (p.phase === 'CORR') h += k(tt('الطول المتري', 'Lin. m'), fmt(p.runMeters || p.linMeters)) + k(tt('متر / دقيقة', 'm/min'), fmt(p.mPerMin, 1)) + k(tt('الضربات', 'Hits'), fmt(p.hits)) +
+      k(tt('الهالك كجم: شيت / قشرة / حصيرة / تريم', 'Waste kg: sheets / peel / mat / trim'), fmt(p.wSheetsKg, 1) + ' / ' + fmt(p.wPeelKg, 1) + ' / ' + fmt(p.wMatKg, 1) + ' / ' + fmt(p.trimKg, 1)) +
+      (n(p.wasteRotaryKg) || n(p.wasteOtherKg) ? k(tt('هالك روتاري / أخرى كجم (تقارير قديمة)', 'Rotary / other kg (old reports)'), fmt(p.wasteRotaryKg) + ' / ' + fmt(p.wasteOtherKg)) : '');
     else h += k(tt('إنتاج / ساعة', 'Pcs / h'), fmt(p.perHour)) + k(tt('الإتاحة %', 'Availability %'), fmt(p.avail, 1) + '%') + k(tt('التوقفات', 'Stops'), fmt(p.stops) + ' — ' + fmt(p.stopMin) + tt(' دقيقة', ' min'));
     return h + '</div>';
   }
@@ -14964,7 +15000,7 @@ ROUTES.dailyrep = function (c, arg) {
     var h = '', title = TABS.filter(function (x) { return x[0] === tab; })[0][1];
     if (tab === 'CORR' || tab === 'PRINT' || tab === 'FIN') {
       var p = r.phases.filter(function (x) { return x.phase === tab; })[0], rows = r.rows.filter(function (x) { return x.phase === tab; });
-      h = head(title, r) + kpis(p) + table(COLS[tab], rows, { h: 'none', foot: { goodQty: fmt(sum(rows, 'goodQty')), inQty: fmt(sum(rows, 'inQty')), wasteQty: fmt(sum(rows, 'wasteQty')), goodKg: fmt(sum(rows, 'goodKg'), 1), wasteKg: fmt(sum(rows, 'wasteKg'), 1), runMeters: fmt(sum(rows, 'runMeters')) } });
+      h = head(title, r) + kpis(p) + table(COLS[tab], rows, { h: 'none', foot: { goodQty: fmt(sum(rows, 'goodQty')), inQty: fmt(sum(rows, 'inQty')), wasteQty: fmt(sum(rows, 'wasteQty')), goodKg: fmt(sum(rows, 'goodKg'), 1), wasteKg: fmt(sum(rows, 'wasteKg'), 1), runMeters: fmt(sum(rows, 'runMeters')), hits: fmt(sum(rows, 'hits')), wSheets: fmt(sum(rows, 'wSheets')), wPeelKg: fmt(sum(rows, 'wPeelKg'), 1), wMatKg: fmt(sum(rows, 'wMatKg'), 1), trimKg: fmt(sum(rows, 'trimKg'), 1) } });
       if (p.machines.length > 1) h += '<h3 style="margin-top:10px">' + t('machine') + '</h3>' + table([{ l: t('machine'), k: 'machine', f: function (x) { return mName(x.machine); } }, { l: tt('أوامر', 'Orders'), k: 'orders', n: 1 }, { l: tt('السليم', 'Good'), k: 'goodQty', n: 1, f: function (x) { return fmt(x.goodQty); } }, { l: tt('هالك %', 'Waste %'), k: 'wastePct', n: 1 }, { l: tt('ساعات', 'Hours'), k: 'hours', n: 1 }, { l: tt('توقف', 'Down'), k: 'downHours', n: 1 }, { l: tt('دقائق التوقفات', 'Stop min'), k: 'stopMin', n: 1 }], p.machines, { h: 'none' });
       var st = r.stops.filter(function (x) { return x.phase === tab; });
       if (st.length) h += '<h3 style="margin-top:10px">' + tt('التوقفات', 'Stoppages') + '</h3>' + stopsTbl(st);
