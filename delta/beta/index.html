@@ -2945,19 +2945,23 @@ Object.assign(I18N.ar,{villages:'تقرير القرى والجمعيات',label
 const VIL_DOC=['SAL','SRT','DLV','SRN'];
 const isAssocC=c=>{if(String(c.custType)==='assoc')return true;const ws=String(ST.B.settings.assoc_words||'جمعي').split(/[,،]/).map(w=>normAr(w)).filter(Boolean);const n=normAr(c.nameAr);return ws.some(w=>n.indexOf(w)>=0);};
 const vilNm=v=>{const x=(ST.B.lk.Villages||[]).find(z=>String(z.code)===String(v));return x?rn(x):(v||'');};
+const vilLab=v=>rn(v)+(v.center?' — '+v.center:'');
 async function vilQuickAdd(){const n=prompt('اسم القرية الجديدة');if(!n||!n.trim())return;const r=await call('saveDir','Villages',{nameAr:n.trim()},true);ST.B.lk=r.lk;toast(t('saved')+' — '+r.code,'o');
  const sel=$('#dh [data-k=village]');if(sel){sel.innerHTML=opts(ST.B.lk.Villages||[],r.code);sel.value=r.code;ssSync(sel);sel.dispatchEvent(new Event('change',{bubbles:true}));}}
 function vilDocUI(){const d=D.doc;if(!d||VIL_DOC.indexOf(d.type)<0)return;const sel=$('#dh [data-k=village]');if(!sel||sel._v9)return;sel._v9=1;
  const fld=sel.closest('.fld');if(fld&&editable()&&can('dir:Villages')){const a=document.createElement('a');a.href='#';a.textContent='➕ قرية جديدة';a.style.cssText='font-size:12px;display:inline-block;margin-top:3px';a.onclick=e=>{e.preventDefault();vilQuickAdd();};fld.appendChild(a);}
  /* القرى اللي اتباع فيها للعميل ده قبل كده بتظهر الأول في القايمة */
  const ps=$('#dh [data-k=party]');const reorder=async()=>{if(!ps||!ps.value||!VILH.ready)return;const used=VILH.by[ps.value]||{};const L=(ST.B.lk.Villages||[]).slice().sort((x,y)=>(used[y.code]||0)-(used[x.code]||0));
-  const cur=sel.value;sel.innerHTML=`<option value=""></option>`+L.map(v=>`<option value="${esc(v.code)}" data-h="${used[v.code]?'اتباع فيها قبل كده':''}" ${String(v.code)===String(cur)?'selected':''}>${esc(rn(v))}</option>`).join('');ssSync(sel);};
+  const cur=sel.value;sel.innerHTML=`<option value=""></option>`+L.map(v=>`<option value="${esc(v.code)}" data-h="${used[v.code]?'اتباع فيها قبل كده':''}" ${String(v.code)===String(cur)?'selected':''}>${esc(vilLab(v))}</option>`).join('');ssSync(sel);};
+ /* القرية بالمركز بتاعها (فيه قرى بنفس الاسم في مراكز مختلفة) */
+ {const cur=sel.value;sel.innerHTML=`<option value=""></option>`+(ST.B.lk.Villages||[]).map(v=>`<option value="${esc(v.code)}" ${String(v.code)===String(cur)?'selected':''}>${esc(vilLab(v))}</option>`).join('');ssSync(sel);}
  if(ps)ps.addEventListener('change',reorder);vilHist().then(reorder);}
 const VILH={ready:false,by:{}};
 async function vilHist(){if(VILH.ready||VILH.loading)return;VILH.loading=true;try{for(const tp of ['SAL','SRT']){if(!canPage('docs:'+tp))continue;const rows=await call('listDocs',tp,{limit:100000});rows.forEach(d=>{if(!d.village||!d.party)return;const o=VILH.by[d.party]||(VILH.by[d.party]={});o[d.village]=(o[d.village]||0)+1;});}VILH.ready=true;}catch(e){}finally{VILH.loading=false;}}
 const VILV={from:'',to:'',view:'assoc',assoc:true,q:'',docs:null};
+const vilCtr=v=>{const x=(ST.B.lk.Villages||[]).find(z=>String(z.code)===String(v));return x&&(x.center||x.gov)?[x.gov,x.center].filter(Boolean).join(' — '):'';};
 async function pageVillages(){if(!VILV.from){VILV.from='2025-01-01';VILV.to=today();}
- $('#main').innerHTML=`<div class="card"><div class="bar"><h2>🏘️ ${t('villages')}</h2>${can('dir:Villages')?`<button onclick="go('dir:Villages')">📚 دليل القرى (${(ST.B.lk.Villages||[]).length})</button>`:''}${isAdmin()?`<button onclick="vilImport()">📥 ملء القرى من بيانات المبيعات القديمة</button>`:''}</div><div id="vilR"></div><div id="vilB"></div></div>`;await vilLoad();}
+ $('#main').innerHTML=`<div class="card"><div class="bar"><h2>🏘️ ${t('villages')}</h2>${can('dir:Villages')?`<button onclick="go('dir:Villages')">📚 دليل القرى (${(ST.B.lk.Villages||[]).length})</button>`:''}${isAdmin()?`<button onclick="vilImport()">📥 ملء القرى من بيانات المبيعات القديمة</button><button onclick="vilUpDlg()">📤 رفع ملف القرى (المحافظة / المركز / القرية)</button>`:''}</div><div id="vilR"></div><div id="vilB"></div></div>`;await vilLoad();}
 async function vilImport(){const b=$('#vilR');b.innerHTML='<p class="mu">⏳ بيقرا ملاحظات فواتير البيع والمرتجع القديمة…</p>';let r;try{r=await call('villagesImport',false);}catch(e){b.innerHTML=`<p style="color:var(--err)">${esc(e.message||e)}</p>`;return;}
  b.innerHTML=`<div class="card" style="margin:10px 0"><h3 style="margin-top:0">📥 ملء القرى من بيانات المبيعات القديمة</h3>
   <p>هيتضاف <b>${r.add}</b> قرية جديدة لدليل القرى، وهيتربط <b>${r.link}</b> فاتورة/إذن بقريتها. ${r.skippedDocs?`و<b>${r.skippedDocs}</b> مستند ملاحظته مش اسم قرية (هيفضل من غير قرية):`:''}</p>
@@ -2966,24 +2970,58 @@ async function vilImport(){const b=$('#vilR');b.innerHTML='<p class="mu">⏳ ب�
   ${r.add||r.link?`<div class="bar" style="margin-top:10px"><button class="pri" onclick="vilImportDo()">✅ نفّذ</button></div>`:'<p style="color:var(--ok)">✔ كله متربط بالفعل.</p>'}</div>`;}
 async function vilImportDo(){if(!confirm('متأكد؟'))return;const b=$('#vilR');b.innerHTML='<p class="mu">⏳ جاري الملء والربط…</p>';let r;try{r=await call('villagesImport',true);}catch(e){b.innerHTML=`<p style="color:var(--err)">${esc(e.message||e)}</p>`;return;}
  ST.B.lk=r.lk;VILH.ready=false;b.innerHTML=`<p style="color:var(--ok)">✔ اتضاف ${r.add} قرية واتربط ${r.link} مستند.</p>`;VILV.docs=null;vilLoad();}
+/* رفع ملف القرى: كل قرية تحت مركزها ومحافظتها وجمعيتها — بيكمّل الفاضي ويضيف الناقص بس */
+const VUP={rows:null,pick:{},name:''};
+function vilUpDlg(){VUP.rows=null;VUP.pick={};modal(`<h3>📤 رفع ملف القرى</h3>
+ <p class="mu">ملف Excel فيه أعمدة: <b>المحافظة</b> • <b>المركز</b> • <b>القرية</b> (أو الاسم الموحّد) • <b>العميل / الجمعية</b>. القرى الموجودة بيتكمّل لها المركز والمحافظة والجمعية لو فاضيين، والناقص بيتضاف. مفيش حاجة بتتمسح ولا بيتكتب فوق بيانات متسجلة.</p>
+ <div class="grid"><div class="fld"><label>الملف</label><input type="file" id="vupF" accept=".xlsx,.xls,.csv"></div></div>
+ <div id="vupR" style="margin-top:10px"></div>
+ <div class="bar" style="margin-top:14px"><button class="pri" onclick="vilUpRead()">🔍 معاينة</button><button onclick="closeModal()">${t('close')}</button></div>`);}
+function vilUpParse(A){const nh=x=>normAr(x).replace(/\s+/g,'');let hi=-1,c={};
+ for(let i=0;i<Math.min(A.length,15)&&hi<0;i++){const H=(A[i]||[]).map(nh);const f=ws=>H.findIndex(h=>ws.some(w=>h.indexOf(w)>=0));
+  const g=f(['المحافظه']),m=f(['المركز']),n=f(['الاسمالموحد','القريه','اسمالقريه']),n2=n<0?f(['الاسم']):n,a=f(['العميل','الجمعيه']);
+  if(m>=0&&n2>=0){hi=i;c={g,m,n:n2,a};}}
+ if(hi<0)throw new Error('مش لاقي أعمدة «المركز» و«القرية / الاسم» في أول الملف');
+ const v=(r,j)=>j>=0?String(r[j]==null?'':r[j]).trim():'';
+ return A.slice(hi+1).map(r=>({gov:v(r,c.g),center:v(r,c.m),name:v(r,c.n),assoc:v(r,c.a)})).filter(r=>r.name);}
+async function vilUpRead(){const f=$('#vupF').files[0];if(!f){toast('اختار الملف الأول','e');return;}
+ try{let A;if(/\.csv$/i.test(f.name))A=parseCSV(await f.text());else{await loadXLSX();const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});A=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:''});}
+  VUP.rows=vilUpParse(A);VUP.name=f.name;}catch(e){$('#vupR').innerHTML=`<p style="color:var(--err)">${esc(e.message||e)}</p>`;return;}
+ vilUpPrev();}
+async function vilUpPrev(){const b=$('#vupR');b.innerHTML='<p class="mu">⏳ بيقارن الملف بدليل القرى…</p>';let r;
+ try{r=await call('villagesUpload',VUP.rows,VUP.pick,false);}catch(e){b.innerHTML=`<p style="color:var(--err)">${esc(e.message||e)}</p>`;return;}
+ const li=(L,f)=>L.length?`<p style="font-size:12.5px;line-height:1.9">${L.map(f).join(' ، ')}</p>`:'';
+ b.innerHTML=`<div class="card" style="margin:0">
+  <p>في الملف <b>${r.rows}</b> قرية — دليل القرى فيه دلوقتي <b>${r.villages}</b> قرية.</p>
+  <p>✏️ هيتكمّل المركز والمحافظة لـ <b>${r.fill}</b> قرية موجودة • ➕ هيتضاف <b>${r.add}</b> قرية جديدة • ✔ <b>${r.same}</b> متسجلة كاملة خلاص${r.dupFile?` • ${r.dupFile} صف متكرر في الملف (هيتساب)`:''}</p>
+  ${r.multi.length?`<h4>نفس الاسم في أكتر من مركز</h4><p class="mu">القرية الموجودة (وفواتيرها) تتربط بأنهي مركز؟ والتانية هتتضاف جديدة.</p>${r.multi.map(m=>`<div class="fld"><label>${esc(m.name)} (${esc(m.code)} — عليها ${m.docs} فاتورة/إذن)</label><select onchange="VUP.pick['m:${esc(m.key)}']=this.value;vilUpPrev()">${m.opts.map(o=>`<option value="${o.i}" ${o.i===m.sel?'selected':''}>${esc(o.gov+' — '+o.center)}</option>`).join('')}</select></div>`).join('')}`:''}
+  ${r.maybe.length?`<h4>ممكن تكون نفس قرية موجودة بكتابة تانية</h4><p class="mu">لو هي نفسها اختارها، ولو لأ سيبها «قرية جديدة».</p>${r.maybe.map(m=>`<div class="fld"><label>${esc(m.name)} — ${esc(m.center)}</label><select onchange="VUP.pick['n:${m.i}']=this.value;vilUpPrev()"><option value="">➕ قرية جديدة</option>${m.cand.map(c=>`<option value="${esc(c.code)}" ${c.code===m.sel?'selected':''}>نفس «${esc(c.name)}» (${esc(c.code)})</option>`).join('')}</select></div>`).join('')}`:''}
+  ${r.add?`<details><summary>القرى اللي هتتضاف (${r.add})</summary>${li(r.addList,x=>esc(x.name)+' ('+esc(x.center)+')')}</details>`:''}
+  ${r.fill?`<details><summary>القرى اللي هيتكمّل مركزها (${r.fill})</summary>${li(r.fillList,x=>esc(x.name)+' ← '+esc(x.center))}</details>`:''}
+  ${r.untouched.length?`<details><summary>قرى في الدليل مش في الملف وهتفضل من غير مركز (${r.untouched.length})</summary>${li(r.untouched,x=>esc(x.name))}</details>`:''}
+  ${r.fill||r.add?`<div class="bar" style="margin-top:10px"><button class="pri" onclick="vilUpDo()">✅ نفّذ الرفع</button></div>`:'<p style="color:var(--ok)">✔ كل قرى الملف متسجلة بمركزها خلاص.</p>'}</div>`;}
+async function vilUpDo(){if(!confirm('متأكد؟ هيتكمّل المركز والمحافظة للقرى الموجودة وتتضاف الناقصة.'))return;const b=$('#vupR');b.innerHTML='<p class="mu">⏳ جاري الرفع…</p>';let r;
+ try{r=await call('villagesUpload',VUP.rows,VUP.pick,true);}catch(e){b.innerHTML=`<p style="color:var(--err)">${esc(e.message||e)}</p>`;return;}
+ ST.B.lk=r.lk;b.innerHTML=`<p style="color:var(--ok)">✔ اتكمّل المركز والمحافظة لـ ${r.fill} قرية واتضاف ${r.add} قرية جديدة. الدليل فيه دلوقتي ${(ST.B.lk.Villages||[]).length} قرية.</p>`;
+ if(ST.page==='villages'){VILV.view='center';vilDraw();}}
 async function vilLoad(){const b=$('#vilB');b.innerHTML='<p class="mu">⏳ بيحمّل المبيعات…</p>';const L=[];
  try{for(const tp of ['SAL','SRT']){if(!canPage('docs:'+tp))continue;const rows=await call('listDocs',tp,{status:'approved',from:VILV.from,to:VILV.to,limit:100000});rows.forEach(d=>L.push({tp,party:String(d.party||''),village:String(d.village||''),v:(+d.net||+d.total||0)*(tp==='SAL'?1:-1)}));}}catch(e){toast(e.message||e,'e');}
  VILV.docs=L;vilDraw();}
 function vilDraw(){const b=$('#vilB');if(!b||!VILV.docs)return;const C={};ST.B.lk.Customers.forEach(c=>C[c.code]=c);const q=normAr(VILV.q);
  const L=VILV.docs.filter(x=>{const c=C[x.party];if(VILV.assoc&&!(c&&isAssocC(c)))return false;if(q&&normAr((c?c.nameAr:x.party)+' '+vilNm(x.village)).indexOf(q)<0)return false;return true;});
- const byA=VILV.view==='assoc';const g={};L.forEach(x=>{const k1=byA?x.party:x.village,k2=byA?x.village:x.party;const a=g[k1]||(g[k1]={v:0,n:0,s:{}});a.v+=x.v;if(x.tp==='SAL')a.n++;const s2=a.s[k2]||(a.s[k2]={v:0,n:0});s2.v+=x.v;if(x.tp==='SAL')s2.n++;});
- const nm1=k=>byA?(C[k]?rn(C[k]):k||'—'):(k?vilNm(k):'بدون قرية'),nm2=k=>byA?(k?vilNm(k):'بدون قرية'):(C[k]?rn(C[k]):k||'—');
+ const byA=VILV.view==='assoc',byC=VILV.view==='center';const g={};L.forEach(x=>{const k1=byC?vilCtr(x.village):byA?x.party:x.village,k2=byC?x.village:byA?x.village:x.party;const a=g[k1]||(g[k1]={v:0,n:0,s:{}});a.v+=x.v;if(x.tp==='SAL')a.n++;const s2=a.s[k2]||(a.s[k2]={v:0,n:0});s2.v+=x.v;if(x.tp==='SAL')s2.n++;});
+ const nm1=k=>byC?(k||'بدون مركز'):byA?(C[k]?rn(C[k]):k||'—'):(k?vilNm(k):'بدون قرية'),nm2=k=>byC||byA?(k?vilNm(k):'بدون قرية'):(C[k]?rn(C[k]):k||'—');
  let tv=0,tn=0;const keys=Object.keys(g).sort((a,c)=>g[c].v-g[a].v);
  const body=keys.map(k=>{const a=g[k];tv+=a.v;tn+=a.n;const subs=Object.keys(a.s).sort((x,y)=>a.s[y].v-a.s[x].v);
-  return `<tr class="b" style="background:var(--bg)"><td>${byA?'🏢':'🏘️'} ${esc(nm1(k))}</td><td class="n">${subs.length} ${byA?'قرية':'جمعية'}</td><td class="n">${a.n}</td><td class="n">${fmt(a.v)}</td></tr>`+
+  return `<tr class="b" style="background:var(--bg)"><td>${byC?'📍':byA?'🏢':'🏘️'} ${esc(nm1(k))}</td><td class="n">${subs.length} ${byA||byC?'قرية':'جمعية'}</td><td class="n">${a.n}</td><td class="n">${fmt(a.v)}</td></tr>`+
    subs.map(k2=>`<tr><td style="padding-inline-start:28px">${esc(nm2(k2))}</td><td></td><td class="n">${a.s[k2].n}</td><td class="n">${fmt(a.s[k2].v)}</td></tr>`).join('');}).join('');
  b.innerHTML=`<div class="grid" style="align-items:end;margin-top:10px"><div class="fld"><label>${t('from')}</label><input type="date" id="vilF" value="${esc(VILV.from)}"></div><div class="fld"><label>${t('to')}</label><input type="date" id="vilT" value="${esc(VILV.to)}"></div>
-  <div class="fld"><label>العرض</label><select onchange="VILV.view=this.value;vilDraw()"><option value="assoc" ${byA?'selected':''}>الجمعيات وقراها</option><option value="vil" ${byA?'':'selected'}>القرى والجمعيات فيها</option></select></div>
+  <div class="fld"><label>العرض</label><select onchange="VILV.view=this.value;vilDraw()"><option value="assoc" ${byA?'selected':''}>الجمعيات وقراها</option><option value="vil" ${VILV.view==='vil'?'selected':''}>القرى والجمعيات فيها</option><option value="center" ${byC?'selected':''}>المحافظة والمركز ← القرى</option></select></div>
   <div class="fld"><label>بحث</label><input id="vilQ" value="${esc(VILV.q)}" placeholder="جمعية أو قرية" oninput="VILV.q=this.value;clearTimeout(window._vq);window._vq=setTimeout(()=>{vilDraw();const e=$('#vilQ');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}},300)"></div>
   <div class="fld"><label>الجمعيات بس</label><input type="checkbox" ${VILV.assoc?'checked':''} onchange="VILV.assoc=this.checked;vilDraw()"></div></div>
   <div class="bar" style="margin-top:10px"><button class="pri" onclick="VILV.from=$('#vilF').value;VILV.to=$('#vilT').value;vilLoad()">🔄 عرض</button>${expBar('vilTbl',t('villages')+' ('+VILV.from+' → '+VILV.to+')')}</div>
   <p class="mu" style="margin:6px 0">صافي المبيعات = فواتير البيع المعتمدة ناقص المرتجعات في الفترة، والقرية من خانة «القرية» في كل فاتورة.</p>
-  <div class="tbl"><table id="vilTbl"><thead><tr><th>${byA?'الجمعية / العميل ← القرية':'القرية ← الجمعية / العميل'}</th><th class="n">العدد</th><th class="n">عدد الفواتير</th><th class="n">صافي المبيعات</th></tr></thead>
+  <div class="tbl"><table id="vilTbl"><thead><tr><th>${byC?'المحافظة / المركز ← القرية':byA?'الجمعية / العميل ← القرية':'القرية ← الجمعية / العميل'}</th><th class="n">العدد</th><th class="n">عدد الفواتير</th><th class="n">صافي المبيعات</th></tr></thead>
   <tbody>${body||`<tr><td class="mu" colspan="4">${t('noData')}</td></tr>`}</tbody><tfoot><tr><td colspan="2">الإجمالي</td><td class="n">${tn}</td><td class="n">${fmt(tv)}</td></tr></tfoot></table></div>`;}
 
 /* ---------- استدعاء إذن مخزني في الفاتورة ---------- */
