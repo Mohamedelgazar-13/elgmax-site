@@ -1879,6 +1879,8 @@ var DOCTYPES = {
   SINV: { ar: 'فاتورة مبيعات', en: 'Sales invoice', mod: 'sales', prefix: 'SI-', flow: 'FIN', party: 'CUST', creator: 'finance', gl: 'SINV', lines: 'INV' },
   SRET: { ar: 'مرتجع مبيعات (من العميل)', en: 'Sales return', mod: 'sales', prefix: 'SR-', flow: 'STORE', party: 'CUST', creator: 'store', stock: 'IN', whTo: 'FG', gl: 'SRET', needGate: 'IN', lines: 'INV' },
   MDN:  { ar: 'إذن صرف بيع بكر / مستلزمات / مخلفات للعميل', en: 'Materials / waste delivery (sale)', mod: 'sales', prefix: 'MD-', flow: 'STORE', party: 'CUST', creator: 'store', stock: 'OUT', whFrom: 'RAW', gl: 'MDN', needGate: 'OUT', lines: 'INV' },
+  /* شكوى عميل: بتتسجل من المبيعات أو الجودة، والجودة/مدير الإنتاج يقفلها بعد الإجراء (ممكن تترفق صور الشكوى) — وبتترجع في تقرير الشكاوى والمرتجعات */
+  CMP:  { ar: 'شكوى عميل', en: 'Customer complaint', mod: 'sales', prefix: 'CM-', flow: 'SIMPLE', party: 'CUST', creator: 'sales,quality,production,planning', approver: 'quality,prodMgr,mgmt', lines: 'NONE' },
   RSALE:{ ar: 'فاتورة بيع خامات / بكر / مخلفات', en: 'Materials / waste sale', mod: 'sales', prefix: 'RS-', flow: 'STORE', party: 'CUST', creator: 'store', stock: 'OUT', whFrom: 'RAW', gl: 'RSALE', needGate: 'OUT', lines: 'INV' },
   /* ===== المشتريات ===== */
   PR:   { ar: 'طلب شراء', en: 'Purchase request', mod: 'purchasing', prefix: 'PR-', flow: 'SIMPLE', approver: 'purchasing,mgmt', creator: 'planning,store,production,maintenance,purchasing', lines: 'STK' },
@@ -1931,6 +1933,10 @@ var DOCTYPES = {
 };
 
 /* نموذج فحص الجودة (QC): بنود الفحص لكل مرحلة — زي ورقة «تقرير جودة مراحل الإنتاج» */
+/* أنواع شكاوى العملاء والمرحلة المسئولة (تقرير الشكاوى بيجمّع عليهم) */
+var CMP_TYPES = [['SIZE', 'مقاسات غلط', 'Wrong dimensions'], ['PRINT', 'عيب طباعة', 'Print defect'], ['CLOSE', 'عيب تقفيل (لصق / دبوس)', 'Closing defect'], ['PLY', 'انفصال طبقات / ضعف الكرتون', 'Delamination / weak board'],
+  ['WARP', 'تقوس', 'Warping'], ['CREASE', 'شق في الريجة / التكسير', 'Crease / die-cut crack'], ['QTY', 'كمية ناقصة', 'Short quantity'], ['LATE', 'تأخير تسليم', 'Late delivery'], ['DMG', 'تلف في النقل', 'Transport damage'], ['OTHER', 'أخرى', 'Other']];
+var CMP_STAGES = [['CORR', 'الكوروجيتور (خط المضلع)', 'Corrugator'], ['PRINT', 'الطباعة', 'Printing'], ['DIE', 'التكسير', 'Die-cutting'], ['CLOSE', 'التقفيل', 'Closing'], ['PLAN', 'التخطيط', 'Planning'], ['STORE', 'المخازن', 'Stores'], ['TRANS', 'النقل', 'Transport'], ['SALES', 'المبيعات', 'Sales'], ['RAW', 'الخامات / المورد', 'Raw materials / supplier']];
 var QC_CHECKS = {
   CORR:  { ar: 'الكوروجيتور (خط المضلع)', en: 'Corrugator', items: ['التأكد من المقاسات ونوع السنة', 'التأكد من صلاحية الشيت', 'التأكد من الخامات المطلوبة', 'التأكد من عدم وجود انفصال بين الطبقات', 'التأكد من عدم وجود تقوس', 'عدم وجود شق بالريجة'] },
   PRINT: { ar: 'الطباعة', en: 'Printing', items: ['التأكد من مطابقة البيانات', 'التأكد من مطابقة مقاسات الصندوق', 'التأكد من جودة الطباعة', 'التأكد من جودة القص والفورمة', 'التأكد من صلاحية الصندوق'] },
@@ -4618,7 +4624,7 @@ var REP = {
       var age = U.days(since || b.date), lim = sla[SLAK[st]] || 0, due = b.dueDate ? U.days(U.today(), b.dueDate) : null;
       rows.push({ batch: b.batch, soNo: b.soNo || '', customer: b.customer, customerName: cn, product: b.product || '', qty: U.n(b.qty), status: b.status, stage: st, stageAr: NAMES[st][0], stageEn: NAMES[st][1], idx: ORDER.indexOf(st),
         waiting: U.r(waiting, 2), since: String(since || '').substring(0, 10), age: age, late: age > lim, dueDate: String(b.dueDate || '').substring(0, 10), overdue: due !== null && due < 0,
-        fgQty: U.n(b.fgQty), deliveredQty: U.n(b.deliveredQty), also: also, phases: g ? g.phases.map(function (x) { return { phase: x.phase, ar: x.ar, goodQty: x.goodQty, waiting: x.waiting, balance: x.balance, reports: x.reports }; }) : [] });
+        fgQty: U.n(b.fgQty), deliveredQty: U.n(b.deliveredQty), also: also, phases: g ? g.phases.map(function (x) { return { phase: x.phase, ar: x.ar, goodQty: x.goodQty, wasteQty: x.wasteQty, wastePct: x.wastePct, over: !!x.over, waiting: x.waiting, balance: x.balance, reports: x.reports }; }) : [] });
     });
     rows.sort(function (a, b) { return a.idx - b.idx || (b.late - a.late) || (b.age - a.age); });
     var SHORT = { PLAN: ['تخطيط', 'Plan'], ISSUE: ['صرف بكر', 'Issue'], CORR: ['خط الإنتاج', 'Corrugator'], PRINT: ['طباعة', 'Print'], FIN: ['تشطيب', 'Finish'], FGR: ['توريد للتام', 'To FG'], DELIVER: ['تسليم', 'Deliver'], INVOICE: ['فاتورة', 'Invoice'], CLOSE: ['إقفال', 'Close'] };
@@ -5092,6 +5098,7 @@ function route_(user, a, p) {
     case 'rep.waiting': return DAILY.waiting(p);
     case 'rep.lineSchedule': return DAILY.lineSchedule();
     case 'rep.qc': return DAILY.qc(p);
+    case 'rep.complaints': return DAILY.complaints(p);
     case 'plan.lineSeq': return DAILY.setLineSeq(user, p);
     case 'rep.sales': return REP.salesAnalysis(p);
     case 'rep.purchases': return REP.purchaseAnalysis(p);
@@ -5142,7 +5149,7 @@ function meta_(user) {
   DB.all('Settings').forEach(function (r) { if (/^(INCENT_|WASTE_TOL_|PRICE_KWH|PRICE_DIESEL|MACH_HOUR_)/.test(String(r.key))) pub[r.key] = r.value; });
   var tables = {}; for (var t in TABLES) if (!TABLES[t].sys) tables[t] = { ar: TABLES[t].ar, en: TABLES[t].en, key: TABLES[t].key, mod: TABLES[t].mod, fields: TABLES[t].fields, edit: AUTH.has(user, TABLE_EDIT[t] || 'admin') || (t === 'Items' && AUTH.has(user, 'sales')) };   // المبيعات بتضيف أصناف العملاء
   return { app: APP, user: user, modules: AUTH.modules(user), roles: ROLES, MODULES: MODULES, tables: tables, doctypes: DOCTYPES, flows: FLOWS, stageOwners: WF.owners(), status: STATUS, linesets: LINESETS,
-    perm: { areas: AUTH.PERM_AREAS, roleArea: AUTH.ROLE_AREA, modAreas: AUTH.MOD_AREAS, roleUsers: AUTH.ROLE_USERS }, qcChecks: QC_CHECKS,
+    perm: { areas: AUTH.PERM_AREAS, roleArea: AUTH.ROLE_AREA, modAreas: AUTH.MOD_AREAS, roleUsers: AUTH.ROLE_USERS }, qcChecks: QC_CHECKS, cmpTypes: CMP_TYPES, cmpStages: CMP_STAGES,
     classTypes: CLASS_TYPES, itemTypes: ITEM_TYPES, whTypes: WH_TYPES, owners: OWNERS, hrActions: HR.ACTIONS, settings: pub, masters: masters, today: U.today() };
 }
 function tableList_(user, t, p) {
@@ -8191,6 +8198,29 @@ var DAILY = {
     return this.lineSchedule();
   },
   /** تقرير الجودة: نماذج فحص الجودة في الفترة */
+  /**
+   * شكاوى العملاء والمرتجعات في فترة: كل شكوى بنوعها والمرحلة المسئولة وحالتها (مفتوحة لحد ما تتعتمد = اتقفلت بعد الإجراء)،
+   * ومرتجعات المبيعات (من العميل) في نفس الفترة — وملخص بالنوع والمرحلة والعميل
+   */
+  complaints: function (f) {
+    f = f || {}; var rg = this.range_({ from: f.from || '2000-01-01', to: f.to || U.today() }), cache = {}, self = this, cu = DB.map('Customers');
+    var lbl = function (L, k) { var x = L.filter(function (y) { return y[0] === k; })[0]; return x ? x[1] : (k || ''); };
+    var inR = function (d) { var dt = String(d.date || '').substring(0, 10); return dt >= rg[0] && dt <= rg[1] && d.status !== 'CANCELLED' && (!f.customer || String(d.party) === String(f.customer)); };
+    var rows = DB.all('Docs', function (d) { return d.type === 'CMP' && inR(d); }).map(function (d) {
+      var dx = U.json(d.extra), i = d.batch ? self.info_(d.batch, cache) : {}, open = d.status !== 'APPROVED';
+      return { id: d.id, no: d.no, date: String(d.date || '').substring(0, 10), status: d.status, open: open, customer: d.party || '', customerName: (cu[d.party] || {}).nameAr || d.party || '', batch: d.batch || '', product: i.product || '',
+        cmpType: dx.cmpType || '', typeAr: lbl(CMP_TYPES, dx.cmpType), cmpStage: dx.cmpStage || '', stageAr: lbl(CMP_STAGES, dx.cmpStage), qtyAffected: U.n(dx.qtyAffected), cmpAction: dx.cmpAction || '', cmpResult: dx.cmpResult || '', retNo: dx.retNo || '', notes: d.notes || '',
+        days: open ? U.days(d.date) : 0 };
+    }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)) || String(b.no).localeCompare(String(a.no)); });
+    var rets = DB.all('Docs', function (d) { return d.type === 'SRET' && inR(d); }).map(function (d) {
+      var ls = DB.all('DocLines', { docId: d.id });
+      return { id: d.id, no: d.no, date: String(d.date || '').substring(0, 10), status: d.status, customer: d.party || '', customerName: (cu[d.party] || {}).nameAr || d.party || '', batch: d.batch || '', qty: U.sum(ls, 'qty'), total: U.n(d.total), notes: d.notes || '',
+        complaint: (rows.filter(function (c) { return c.retNo && c.retNo === d.no; })[0] || {}).no || '' };
+    }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+    var grp = function (k, nm) { var m = {}; rows.forEach(function (r) { var x = m[r[k]] = m[r[k]] || { key: r[k], name: r[nm] || r[k] || '-', count: 0, open: 0, qty: 0 }; x.count++; if (r.open) x.open++; x.qty += r.qtyAffected; }); return Object.keys(m).map(function (z) { return m[z]; }).sort(function (a, b) { return b.count - a.count; }); };
+    return { from: rg[0], to: rg[1], rows: rows, returns: rets, open: rows.filter(function (r) { return r.open; }).length, byType: grp('cmpType', 'typeAr'), byStage: grp('cmpStage', 'stageAr'), byCustomer: grp('customer', 'customerName'),
+      retQty: U.sum(rets, 'qty'), retTotal: U.r(U.sum(rets, 'total'), 2) };
+  },
   qc: function (f) {
     f = f || {}; var rg = this.range_(f), cache = {}, self = this, docs = {}, out = [];
     DB.all('Docs', function (d) { var dt = String(d.date || '').substring(0, 10); return d.type === 'QC' && d.status !== 'CANCELLED' && dt >= rg[0] && dt <= rg[1] && (!f.shift || d.shift === f.shift); }).forEach(function (d) { docs[d.id] = d; });
@@ -10250,6 +10280,8 @@ var I18N = {
   whtPct: ['ضريبة الخصم والإضافة (أرباح تجارية وصناعية)', 'Withholding tax (commercial & industrial profits)'], consumeRemain: ['اعتبار المتبقي في تحت التشغيل استهلاك (هالك)', 'Treat WIP remainder as consumed (loss)'], layer: ['الطبقة', 'Layer'], planKg: ['المخطط كجم', 'Planned kg'],
   charges: ['مصاريف وإيرادات إضافية', 'Additional charges'], prodBoard: ['لوحة متابعة الإنتاج', 'Production board'], prodArchive: ['أرشيف الإنتاج (المنتهي والملغي)', 'Production archive'], stageRep: ['مراحل الباتشات (المعلق في كل مرحلة)', 'Batch stages (pending per stage)'], incentivesT: ['حوافز الإنتاج وساعات الخطوط', 'Production incentives'], floorScreen: ['شاشة المرحلة (تسجيل الإنتاج)', 'Shop-floor screen'], sfgStore: ['مخزن نصف التصنيع', 'Semi-finished stock'],
   custPo: ['رقم أمر الشراء من العميل', 'Customer PO no.'], qContact: ['عناية (اسم المسئول)', 'Attention (contact)'], currency: ['العملة', 'Currency'], fxRate: ['سعر الصرف (جنيه لكل 1 من العملة)', 'Exchange rate (EGP per 1)'], ERR_FX_RATE: ['اكتب سعر الصرف للعملة', 'Enter the exchange rate'], ERR_QUO_NOT_APPROVED: ['عرض السعر لازم يتعتمد الأول', 'Approve the quotation first'], custItems: ['أصناف العملاء (إضافة صنف + صور المكت)', 'Customer items'], qPhone: ['رقم واتساب العميل', 'Customer WhatsApp'], qValid: ['صلاحية العرض (يوم)', 'Valid for (days)'], qDeliv: ['التوريد خلال (يوم)', 'Delivery within (days)'], qPay: ['شروط السداد', 'Payment terms'], qTax: ['الضريبة', 'VAT'], qTrans: ['النقل', 'Delivery'], qTol: ['العجز / الزيادة %', 'Qty tolerance %'], deliveryPlace: ['مكان التسليم', 'Delivery place'], starchKg: ['النشا المستهلك كجم', 'Starch used kg'], wasteSheetsKg: ['هالك شيتات كجم', 'Sheet waste kg'], wasteRotaryKg: ['هالك ROTARY كجم', 'Rotary waste kg'], wasteOtherKg: ['هالك آخر كجم', 'Other waste kg'],
+  cmpType: ['نوع الشكوى', 'Complaint type'], cmpStage: ['المرحلة المسئولة', 'Responsible stage'], qtyAffected: ['الكمية المعيبة / المشتكى منها', 'Affected qty'], cmpAction: ['الإجراء المتخذ', 'Action taken'],
+  cmpResult: ['نتيجة الشكوى', 'Outcome'], retNo: ['رقم المرتجع (لو فيه)', 'Return no. (if any)'], complaintsRep: ['شكاوى العملاء والمرتجعات', 'Customer complaints & returns'],
   qcStage: ['مرحلة الفحص', 'Inspected stage'], inspector: ['مراقب الجودة', 'Inspector'], producedQty: ['الكمية المنتجة فعلياً', 'Produced qty'], fluteType: ['نوع السنة (المضلع)', 'Flute type'], regaType: ['نوع الريجة', 'Crease type'], closeType: ['نوع التقفيل', 'Closing type'],
   dailyRep: ['تقارير الإنتاج اليومية', 'Daily production reports'], userPermsT: ['صلاحيات المستخدمين (تنفيذ / اعتماد / اطلاع)', 'User permissions (execute / approve / view)'],
   phase: ['المرحلة', 'Phase'], external: ['تشغيل خارجي', 'Outsourced'], operator: ['المشغل / المشرف', 'Operator'], downHours: ['ساعات توقف', 'Downtime h'], workers: ['عدد العمالة', 'Workers'], kwh: ['كهرباء ك.و.س', 'Electricity kWh'], diesel: ['سولار (لتر)', 'Diesel (L)'], linMeters: ['الطول المتري', 'Linear m'],
@@ -11038,18 +11070,18 @@ function ST(wt) { return { st: wt, r: 'store/' + wt, l: function () { return (ST
 function HD(ar, en) { return { hd: 1, l: function () { return S.lang === 'en' ? en : ar; } }; }
 var MENU = {
   dashboard: [], inbox: [], doccycle: [],
-  sales: [HD('العمليات', 'Operations'), D('QUO'), D('SO'), D('DN'), D('MDN'), D('SINV'), D('SRET'), D('RSALE'), HD('التقارير', 'Reports'), R('soprint', 'soPrint'), R('salesan', 'salesAn'), HD('البيانات الأساسية', 'Master data'), TB('Customers'), R('custitems', 'custItems'), TB('Lists')],
+  sales: [HD('العمليات', 'Operations'), D('QUO'), D('SO'), D('DN'), D('MDN'), D('SINV'), D('SRET'), D('CMP'), D('RSALE'), HD('التقارير', 'Reports'), R('complaints', 'complaintsRep'), R('soprint', 'soPrint'), R('salesan', 'salesAn'), HD('البيانات الأساسية', 'Master data'), TB('Customers'), R('custitems', 'custItems'), TB('Lists')],
   purchasing: [HD('العمليات', 'Operations'), D('PR'), D('PO'), D('GRN'), D('PINV'), D('PRET'), HD('التقارير', 'Reports'), R('puran', 'purAn'), HD('البيانات الأساسية', 'Master data'), TB('Suppliers')],
   planning: [R('batches', 'batches'), R('runs', 'runsT'), R('soprint', 'soPrint'), R('boxstyles', 'boxStylesT'), R('printforms', 'printFormsT'), TB('Flutes'), TB('Lists'), TB('BoxStyles'), TB('MfgTemplates'), TB('MfgTemplateLines')],
   stores: [HD('المخازن', 'Stores'), ST('RAW'), ST('SUP'), ST('PKG'), ST('SPR'), ST('FG'), ST('WST'), ST('WIP'), R('stockimport', 'stockImport'), HD('التقارير', 'Reports'), R('stock', 'stock'), R('reels', 'reels'), TB('Reels'), R('incomplete', 'incomplete'), HD('البيانات الأساسية', 'Master data'), TB('Items'), TB('Classes'), TB('PaperTypes'), TB('Makers'), TB('Warehouses'), TB('Lists')],
-  production: [R('prodboard', 'prodBoard'), R('stagerep', 'stageRep'), R('prodarchive', 'prodArchive'), R('floor', 'floorScreen'), R('sfg', 'sfgStore'), R('dailyrep', 'dailyRep'), R('incentives', 'incentivesT'), R('batches', 'batches'), R('wastebal', 'wasteBalT'), D('STG'), D('QC'), D('PROD'), D('WCHK'), D('CHG'), D('FGR'), D('WSTR'), D('SUBOUT'), D('SUBIN'), D('SUBINV'), D('BCLOSE'), TB('Stages'), TB('Machines'), TB('Shifts')],
+  production: [R('prodboard', 'prodBoard'), R('stagerep', 'stageRep'), R('prodarchive', 'prodArchive'), R('floor', 'floorScreen'), R('sfg', 'sfgStore'), R('dailyrep', 'dailyRep'), R('complaints', 'complaintsRep'), R('incentives', 'incentivesT'), R('batches', 'batches'), R('wastebal', 'wasteBalT'), D('STG'), D('QC'), D('CMP'), D('PROD'), D('WCHK'), D('CHG'), D('FGR'), D('WSTR'), D('SUBOUT'), D('SUBIN'), D('SUBINV'), D('BCLOSE'), TB('Stages'), TB('Machines'), TB('Shifts')],
   security: [R('gate', 'gateReg')],
   finance: [R('treasury', 'treasury'), R('cheques', 'cheques'), R('bankrec', 'bankRec'), D('CTRF'), D('CHQBNC'), R('opening', 'openingT'), R('openingcmp', 'openCmpT'), D('OBGL'), R('analysis', 'analysisT'), D('SINV'), D('PINV'), D('RCPT'), D('PAY'), D('EXP'), D('JV'), D('BCLOSE'), R('taxinv', 'taxInvT'), R('tb', 'tb'), R('ledger', 'ledger'), R('statements', 'statements'), R('aging', 'aging'), R('prints', 'printsT'), R('controls', 'controls'), R('reconcile', 'reconcile'), TB('Accounts'), TB('GLMap'), TB('CashBanks'), TB('CostCenters'), TB('ChargeTypes')],
   hr: [TB('Employees'), R('incentives', 'incentivesT'), R('hractions', 'hrActions'), R('attendance', 'attendance'), R('payroll', 'payroll'), TB('Departments')],
   maintenance: [D('MNT'), D('MNTINV'), D('SPRI'), TB('Machines')],
   transport: [D('TRIP'), D('STRN'), R('transrep', 'transRep'), TB('Vehicles'), TB('Zones'), TB('ShiftRoutes')],
   pricing: [R('pricing', 'pricingT'), R('profit', 'profitT'), R('toncosts', 'tonCostsT'), R('custav', 'custAvT'), TB('PriceTiers'), TB('PaperPrices'), TB('TonCosts')],
-  reports: [R('analysis', 'analysisT'), R('dailyrep', 'dailyRep'), R('stagerep', 'stageRep'), R('pipeline', 'pipeline'), R('incomplete', 'incomplete'), R('shifts', 'shifts'), R('salesan', 'salesAn'), R('puran', 'purAn'), R('batchcosts', 'batchCosts'), R('wastebal', 'wasteBalT'), R('prints', 'printsT'), R('controls', 'controls'), R('audit', 'audit')],
+  reports: [R('analysis', 'analysisT'), R('dailyrep', 'dailyRep'), R('stagerep', 'stageRep'), R('complaints', 'complaintsRep'), R('pipeline', 'pipeline'), R('incomplete', 'incomplete'), R('shifts', 'shifts'), R('salesan', 'salesAn'), R('puran', 'purAn'), R('batchcosts', 'batchCosts'), R('wastebal', 'wasteBalT'), R('prints', 'printsT'), R('controls', 'controls'), R('audit', 'audit')],
   masters: [TB('Classes'), TB('Customers'), TB('Suppliers'), TB('Items'), TB('Departments'), TB('CostCenters'), TB('Warehouses'), TB('PaperTypes'), TB('Makers'), TB('Lists'), TB('Employees')],
   settings: [R('appearance', 'appearance'), R('menuorder', 'menuOrderT'), R('userperms', 'userPermsT'), R('screenperms', 'screenPermsT'), R('stageowners', 'stageOwnersT'), R('datatools', 'dataTools'), TB('Settings'), TB('Users')]
 };
@@ -11089,7 +11121,7 @@ function itemKind(it) {
 var KIND_LBL = { add: ['➕ الإضافات (البيانات الأساسية)', '➕ Master data'], ops: ['⚙️ العمليات', '⚙️ Operations'], rep: ['📊 التقارير', '📊 Reports'] };
 function visItems(items) {
   var g = { add: [], ops: [], rep: [], seen: {} };
-  items.forEach(function (it) { if (it.hd) return; if ((it.st && !storeAllowed(it.st)) || !screenOk(it.r) || (S.user.perms && /^docs\//.test(it.r) && docLevel(it.r.substring(5)) === 'none')) return; if (g.seen[it.r]) return; g.seen[it.r] = 1; g[itemKind(it)].push(it); });
+  items.forEach(function (it) { if (it.hd) return; if ((/^docs\//.test(it.r) && !(S.meta.doctypes || {})[it.r.substring(5)]) || (it.st && !storeAllowed(it.st)) || !screenOk(it.r) || (S.user.perms && /^docs\//.test(it.r) && docLevel(it.r.substring(5)) === 'none')) return; if (g.seen[it.r]) return; g.seen[it.r] = 1; g[itemKind(it)].push(it); });
   var out = [];
   ['add', 'ops', 'rep'].forEach(function (k) { if (!g[k].length) return; out.push({ hd: 1, kind: k, l: function () { return KIND_LBL[k][S.lang === 'en' ? 1 : 0]; } }); out = out.concat(g[k]); });
   return out;
@@ -11807,7 +11839,7 @@ ROUTES.doc = function (c, id) { api('doc.get', { id: id }).then(function (r) { d
 function hdrFields(type) {
   var dt = S.meta.doctypes[type], F = ['date'];
   if (dt.party === 'ANY') F.push('partyType', 'party'); else if (dt.party) F.push('party');
-  if (dt.batchReq || ['DN', 'SINV', 'WSTR', 'PR', 'SRET'].indexOf(type) >= 0) F.push('batch');
+  if (dt.batchReq || ['DN', 'SINV', 'WSTR', 'PR', 'SRET', 'CMP'].indexOf(type) >= 0) F.push('batch');
   if (dt.stock === 'XFER') F.push('wh', 'wh2'); else if (dt.stock) F.push('wh');
   if (['SO', 'PO', 'SINV', 'PINV', 'RSALE', 'MNT', 'SUBINV', 'MNTINV', 'CBUY'].indexOf(type) >= 0) F.push('payTerms');
   if (['SO', 'PO', 'SINV', 'PINV', 'MNT'].indexOf(type) >= 0) F.push('dueDate');
@@ -11835,7 +11867,9 @@ function extraFields(type) {
       ['actualOut', 'dt', null, null, 'exec'], ['actualIn', 'dt', null, null, 'exec'], ['odoStart', 'num', null, null, 'exec'], ['odoEnd', 'num', null, null, 'exec']],
     STRN: [['vehicle', 'ref', 'Vehicles'], ['period', 'text'], ['whtPct', 'whtT', null, 'whtPctT']],
     QC: [['qcStage', 'sel', Object.keys(S.meta.qcChecks || {}).map(function (k) { var q = S.meta.qcChecks[k]; return [k, q.ar, q.en]; })], ['inspector', 'text'], ['producedQty', 'num'], ['wasteQty', 'num'],
-      ['fluteType', 'text'], ['regaType', 'text'], ['closeType', 'sel', [['', '', ''], ['GLUE', 'لصق', 'Glue'], ['STITCH', 'دبوس', 'Stitch']]]] }[type] || [];
+      ['fluteType', 'text'], ['regaType', 'text'], ['closeType', 'sel', [['', '', ''], ['GLUE', 'لصق', 'Glue'], ['STITCH', 'دبوس', 'Stitch']]]],
+    CMP: [['cmpType', 'sel', [['', '', '']].concat(S.meta.cmpTypes || [])], ['cmpStage', 'sel', [['', '', '']].concat(S.meta.cmpStages || [])], ['qtyAffected', 'num'], ['cmpAction', 'text'],
+      ['cmpResult', 'sel', [['', '', ''], ['RETURN', 'مرتجع من العميل', 'Returned by customer'], ['REWORK', 'إعادة تصنيع', 'Rework / remake'], ['DISC', 'خصم للعميل', 'Discount'], ['REJECT', 'الشكوى مرفوضة', 'Rejected'], ['NONE', 'تنبيه بس', 'Note only']]], ['retNo', 'text']] }[type] || [];
   /* الشراء بعملة أجنبية: العملة + سعر الصرف (الأسعار بتتكتب بعملة المورد والبرنامج بيحوّلها جنيه) */
   if (FX_TYPES[type]) X = X.concat([['currency', 'sel', [['', tt('جنيه مصري (العملة الأساسية)', 'Base currency (EGP)'), 'EGP']].concat(listOpts('CURRENCY').filter(function (o) { return o[0] && o[0] !== 'EGP'; }))], ['fxRate', 'num']]);
   return X;
@@ -13843,8 +13877,15 @@ ROUTES.stagerep = function (c, arg) {
     { l: en ? 'Stage' : 'المرحلة', k: 'stageAr', f: function (r) { return (PIC[r.stage] || '') + ' ' + esc(en ? r.stageEn : r.stageAr); }, raw: function (r) { return en ? r.stageEn : r.stageAr; } },
     { l: en ? 'Pending qty' : 'الكمية المعلقة', k: 'waiting', n: 1, f: function (r) { return fmt(r.waiting); } },
     { l: en ? 'Also pending in' : 'معلق كمان في', k: 'also', f: function (r) { return r.also.map(function (x) { return '<span class="pill warn small">' + esc(x.ar) + ' ' + fmt(x.waiting || x.balance) + '</span>'; }).join(' '); }, raw: function (r) { return r.also.map(function (x) { return x.ar + ' ' + (x.waiting || x.balance); }).join(' / '); } },
+    /* التجميع بالمراحل (زي شاشة التخطيط): سليم وهالك كل مرحلة للأمر، والمورّد للمخزن التام — «—» لو الأمر مش بيعدّي على المرحلة */
+  ].concat(['CORR', 'PRINT', 'FIN'].map(function (ph) {
+    var nm = { CORR: [en ? 'Corrugator' : 'خط الإنتاج'], PRINT: [en ? 'Printing' : 'الطباعة'], FIN: [en ? 'Finishing' : 'التشطيب'] }[ph][0];
+    var get = function (r) { return (r.phases || []).filter(function (x) { return x.phase === ph; })[0]; };
+    return { l: nm + (en ? ' good / waste' : ' سليم / هالك'), k: 'ph' + ph, f: function (r) { var x = get(r); if (!x) return '<span class="muted">—</span>'; if (!x.reports) return '<span class="muted small">' + (en ? 'not yet' : 'لسه') + '</span>'; return fmt(x.goodQty) + ' <span class="small ' + (x.over ? 'red' : 'muted') + '">/ ' + fmt(x.wasteQty) + '</span>'; },
+      raw: function (r) { var x = get(r); return !x ? '' : x.reports ? x.goodQty + ' / ' + x.wasteQty : ''; } };
+  })).concat([{ l: en ? 'To FG' : 'اتورد للتام', k: 'fgQty', n: 1, f: function (r) { return r.fgQty ? fmt(r.fgQty) : ''; } },
     { l: en ? 'Since' : 'من', k: 'since' }, { l: en ? 'Days' : 'أيام', k: 'age', n: 1, f: function (r) { return '<b class="' + (r.late ? 'red' : '') + '">' + fmt(r.age) + '</b>'; } },
-    { l: en ? 'Due' : 'التسليم', k: 'dueDate', f: function (r) { return '<span class="' + (r.overdue ? 'red' : '') + '">' + esc(r.dueDate) + '</span>'; } }];
+    { l: en ? 'Due' : 'التسليم', k: 'dueDate', f: function (r) { return '<span class="' + (r.overdue ? 'red' : '') + '">' + esc(r.dueDate) + '</span>'; } }]);
   function rowsNow() { var late = $('#srLate').checked; return D.rows.filter(function (r) { return (!curSt || r.stage === curSt) && (!late || r.late || r.overdue); }); }
   function where(r) {
     var steps = D.order, idx = r.idx;
@@ -14949,6 +14990,34 @@ ROUTES.incentives = function (c) {
       { l: en ? 'Labour cost on orders' : 'تكلفة العمالة على الأوردرات', k: 'cost', n: 1, f: function (r) { return money(r.cost); } }, { l: en ? 'Incentive (to payroll)' : 'الحافز (للمرتبات)', k: 'incentive', n: 1, f: function (r) { return '<b>' + money(r.incentive) + '</b>'; } }], R, { foot: { hours: fmt(sumBy(R, 'hours'), 1), qty: fmt(sumBy(R, 'qty')), kg: fmt(sumBy(R, 'kg'), 1), cost: money(sumBy(R, 'cost')), incentive: money(sumBy(R, 'incentive')) } });
   }).catch(fail); }
   $('#inGo').onclick = load; load();
+};
+
+/* ---------- شكاوى العملاء والمرتجعات: الشكاوى بنوعها والمرحلة المسئولة وحالتها، ومرتجعات المبيعات في نفس الفترة ---------- */
+ROUTES.complaints = function (c) {
+  var en = S.lang === 'en'; setTitle(t('complaintsRep'));
+  var d0 = new Date(); d0.setDate(1);
+  c.innerHTML = '<div class="card"><div class="toolbar" style="flex-wrap:wrap;gap:6px"><label>' + tt('من', 'From') + ' <input type="date" class="in" id="cpF" style="max-width:150px" value="' + d0.toISOString().substring(0, 10) + '"></label><label>' + tt('إلى', 'To') + ' <input type="date" class="in" id="cpT" style="max-width:150px" value="' + today() + '"></label>' +
+    '<label class="chk small"><input type="checkbox" id="cpOpen"> ' + tt('المفتوحة بس', 'Open only') + '</label><button class="btn p" id="cpGo">' + t('refresh') + '</button><span class="sp"></span>' +
+    (S.meta.doctypes.CMP ? '<button class="btn ok" onclick="go(\'new/CMP\')">+ ' + tt('شكوى جديدة', 'New complaint') + '</button>' : '<span class="small warn">' + tt('تسجيل الشكاوى بيشتغل بعد تحديث السيرفر', 'Logging complaints needs the server update') + '</span>') + '<button class="btn" onclick="go(\'new/SRET\')">+ ' + tt('مرتجع', 'Return') + '</button><button class="btn" id="cpP">🖨 ' + t('print') + '</button></div><div id="cpB"></div></div>';
+  var R = null;
+  var grpT = function (rows, l) { return table([{ l: l, k: 'name' }, { l: tt('عدد الشكاوى', 'Complaints'), k: 'count', n: 1 }, { l: tt('مفتوحة', 'Open'), k: 'open', n: 1, f: function (x) { return x.open ? '<b class="red">' + x.open + '</b>' : '0'; } }, { l: tt('الكمية المعيبة', 'Affected qty'), k: 'qty', n: 1, f: function (x) { return fmt(x.qty); } }], rows, { h: 'none' }); };
+  function draw() {
+    var only = $('#cpOpen').checked, rows = R.rows.filter(function (r) { return !only || r.open; });
+    var k = function (l, v) { return '<div class="kpi"><div class="l">' + l + '</div><div class="v">' + v + '</div></div>'; };
+    var h = '<h3 style="margin:6px 0">' + esc(t('complaintsRep')) + ' — ' + esc(R.from + ' → ' + R.to) + '</h3>' +
+      '<div class="grid g4" style="margin:8px 0">' + k(tt('الشكاوى', 'Complaints'), fmt(R.rows.length)) + k(tt('مفتوحة لسه', 'Still open'), '<span class="' + (R.open ? 'red' : '') + '">' + fmt(R.open) + '</span>') + k(tt('المرتجعات', 'Returns'), fmt(R.returns.length) + ' — ' + fmt(R.retQty) + tt(' قطعة', ' pcs')) + k(tt('قيمة المرتجعات', 'Returns value'), money(R.retTotal)) + '</div>';
+    h += '<h3 style="margin-top:10px">' + tt('الشكاوى', 'Complaints') + '</h3>' + (rows.length ? table([{ l: t('date'), k: 'date' }, { l: tt('الرقم', 'No'), k: 'no', f: function (x) { return '<a href="#/doc/' + esc(x.id) + '">' + esc(x.no) + '</a>'; } }, { l: tt('العميل', 'Customer'), k: 'customerName' }, { l: tt('أمر الشغل', 'Job'), k: 'batch' }, { l: tt('الصنف', 'Item'), k: 'product' },
+      { l: t('cmpType'), k: 'typeAr' }, { l: t('cmpStage'), k: 'stageAr' }, { l: tt('الكمية المعيبة', 'Affected qty'), k: 'qtyAffected', n: 1, f: function (x) { return x.qtyAffected ? fmt(x.qtyAffected) : ''; } }, { l: t('cmpAction'), k: 'cmpAction' },
+      { l: tt('الحالة', 'Status'), k: 'open', f: function (x) { return x.open ? '<span class="pill warn">' + tt('مفتوحة', 'Open') + ' — ' + fmt(x.days) + tt(' يوم', ' d') + '</span>' : '<span class="pill ok">' + tt('اتقفلت', 'Closed') + '</span>'; } }, { l: tt('المرتجع', 'Return'), k: 'retNo' }, { l: tt('الوصف', 'Description'), k: 'notes' }], rows, { h: 'none', foot: { qtyAffected: fmt(sumBy(rows, 'qtyAffected')) } }) : '<div class="empty">' + tt('مفيش شكاوى في الفترة دي', 'No complaints in this period') + '</div>');
+    if (R.rows.length) h += '<div class="grid g3" style="margin-top:10px;align-items:start"><div><h3>' + tt('حسب النوع', 'By type') + '</h3>' + grpT(R.byType, t('cmpType')) + '</div><div><h3>' + tt('حسب المرحلة المسئولة', 'By stage') + '</h3>' + grpT(R.byStage, t('cmpStage')) + '</div><div><h3>' + tt('حسب العميل', 'By customer') + '</h3>' + grpT(R.byCustomer, tt('العميل', 'Customer')) + '</div></div>';
+    h += '<h3 style="margin-top:14px">' + tt('مرتجعات المبيعات (من العملاء)', 'Sales returns') + '</h3>' + (R.returns.length ? table([{ l: t('date'), k: 'date' }, { l: tt('الرقم', 'No'), k: 'no', f: function (x) { return '<a href="#/doc/' + esc(x.id) + '">' + esc(x.no) + '</a>'; } }, { l: tt('العميل', 'Customer'), k: 'customerName' }, { l: tt('أمر الشغل', 'Job'), k: 'batch' },
+      { l: tt('الكمية', 'Qty'), k: 'qty', n: 1, f: function (x) { return fmt(x.qty); } }, { l: tt('القيمة', 'Value'), k: 'total', n: 1, f: function (x) { return money(x.total); } }, { l: tt('الحالة', 'Status'), k: 'status', f: function (x) { return esc(statusName(x.status)); } }, { l: tt('الشكوى', 'Complaint'), k: 'complaint' }, { l: tt('ملاحظات', 'Notes'), k: 'notes' }], R.returns, { h: 'none', foot: { qty: fmt(R.retQty), total: money(R.retTotal) } }) : '<div class="empty">' + tt('مفيش مرتجعات في الفترة دي', 'No returns in this period') + '</div>');
+    $('#cpB').innerHTML = h;
+  }
+  function load() { $('#cpB').innerHTML = '<div class="empty">…</div>'; api('rep.complaints', { from: $('#cpF').value, to: $('#cpT').value }).then(function (r) { R = r; draw(); }).catch(fail); }
+  $('#cpGo').onclick = load; $('#cpOpen').onchange = function () { if (R) draw(); };
+  $('#cpP').onclick = function () { var b = $('#cpB').cloneNode(true); doPrint('<div dir="' + (en ? 'ltr' : 'rtl') + '">' + b.innerHTML + '</div>', 'landscape', 'color', { k: 'report', title: t('complaintsRep') }); };
+  load();
 };
 
 /* ---------- التقارير اليومية لقسم الإنتاج (زي ورق المصنع) — تتطبع بفلتر التاريخ والوردية والماكينة ---------- */
