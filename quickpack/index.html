@@ -6220,11 +6220,19 @@ var ADMIN = {
  *  - وضع "افتتاحي": إذن رصيد افتتاحي لملك الشركة + إذن استلام أمانات لكل عميل
  *  - وضع "جرد": يقارن بالدفتر ويطلع إذن تسوية بالفروق بس
  */
+function U_n_(v) { var x = parseFloat(String(v === null || v === undefined ? '' : v).replace(/,/g, '').replace('٫', '.')); return isNaN(x) ? 0 : x; }
 var STOCKIMP = {
   norm: function (s) {
     return String(s === null || s === undefined ? '' : s).replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, '').toLowerCase();
   },
   COLS: [
+    // ملف تقييم الجرد (عبوة + كيلو): العدد بالوحدة × وزن الوحدة = إجمالي الوزن × سعر الكيلو = القيمة
+    ['packs', /^(العددبالوحده|العددبالعبوه|عددالعبوات|عددالوحدات|العدد)$/],
+    ['packWt', /^(وزنالوحده|وزنالعبوه|وزنالعبوهكجم|وزنالوحدهكجم)$/],
+    ['totalWt', /^(اجماليوزنالوحدات|اجماليالوزن|الوزنالاجمالي|الكميهبالكيلو|الكميهكجم|اجماليالكميه)$/],
+    ['kgPrice', /^(سعرالكيلو|سعرالكيلوجرام|سعرالكجم|سعراللتر)$/],
+    ['value', /^(القيمه|قيمهالجرد|اجماليالقيمه)$/],
+    ['unitName', /^(الوحده|وحدهالقياس|العبوه|نوعالعبوه)$/],
     ['reel', /^(كودالبكر|كودالبكره|رقمالبكره|رقمالبكر|سيريال|serial|reel)/],
     ['code', /^(كودالصنف|الكود|code|itemcode)$/],
     ['width', /^(المقاس|العرض|عرضالبكره|width)$/],
@@ -6249,9 +6257,37 @@ var STOCKIMP = {
         var k = self.norm(h); if (!k) return;
         for (var c = 0; c < self.COLS.length; c++) if (self.COLS[c][1].test(k) && map[self.COLS[c][0]] === undefined) { map[self.COLS[c][0]] = j; hits++; break; }
       });
-      if (map.qty !== undefined && hits >= 2) return { row: i, map: map };
+      if ((map.qty !== undefined || map.totalWt !== undefined || map.packs !== undefined) && hits >= 2) return { row: i, map: map };
     }
     throw new Error('ERR_IMPORT_HEADER');
+  },
+  /** مطابقة اسم صنف مستلزمات من غير كود: نفس الاسم بعد شيل «مواد المساعده / الاحبار / حبر»، أو أقرب اسم (تشابه الحروف).
+   *  الأولوية للصنف اللي وحدته الأساسية كجم/لتر وليه عبوة (المستخدم في الصرف والتكلفة)، ولو وزن العبوة في الملف = عبوة الصنف */
+  supCore: function (s) {
+    var k = this.norm(s).replace(/ء/g, '').replace(/ئ/g, 'ي').replace(/ؤ/g, 'و');
+    ['موادالمساعده', 'الاحبار', 'احبار', 'حبر', 'الخامات', 'قطعالغبار', 'قطعالغيار', 'والصيانه'].forEach(function (p) { if (k.indexOf(p) === 0) k = k.slice(p.length); });
+    return k.replace(/^[-–]+/, '').replace(/شنبر/g, 'شمبر').replace(/ملي/g, 'مم').replace(/استريتش/g, 'استرتش').replace(/اتوماتيك/g, 'اتوماتك').replace(/[-–]/g, '');
+  },
+  supMatch: function (name, packWt, items) {
+    var self = this, k = this.supCore(name); if (!k) return { item: null, sug: [] };
+    var big = function (x) { var a = {}; for (var i = 0; i < x.length - 1; i++) { var b = x.substr(i, 2); a[b] = (a[b] || 0) + 1; } return a; };
+    var dice = function (x, y) { if (x === y) return 1; if (x.length < 2 || y.length < 2) return 0; var A = big(x), B = big(y), n = 0, t = 0, b; for (b in A) { t += A[b]; if (B[b]) n += Math.min(A[b], B[b]); } for (b in B) t += B[b]; return 2 * n / t; };
+    var base = function (u) { return /^(كجم|كيلو|كيلوجرام|kg|لتر)$/i.test(String(u || '').trim()); };
+    var sc = items.filter(function (x) { return ['SUP', 'INK', 'PKG', 'SPR'].indexOf(x.type) >= 0 && x.active !== false && x.active !== 'FALSE'; }).map(function (x) {
+      var c = self.supCore(x.nameAr), sh = Math.min(c.length, k.length), lg = Math.max(c.length, k.length);
+      var s0 = c === k ? 1 : (sh >= 3 && (c.indexOf(k) >= 0 || k.indexOf(c) >= 0)) ? 0.7 + 0.25 * sh / lg : dice(k, c);
+      // أصناف عملها استيراد قديم من غير وحدة (S1، S2 …) آخر اختيار
+      if (/^S\d{1,3}$/.test(String(x.code)) && !String(x.unit || '').trim()) s0 -= 0.5;
+      else if (base(x.unit) && x.purUnit) s0 += 0.04; else if (String(x.unit || '').trim() && !base(x.unit)) s0 -= 0.04;
+      if (packWt && U_n_(x.conv) === U_n_(packWt)) s0 += 0.1;
+      if (x.type === 'SPR') s0 -= 0.06;
+      if (/^S\d/.test(String(x.code))) s0 -= 0.02;   // نسخة «S» من نفس الصنف بعد الكود الأصلي   // قطع الغيار آخر اختيار لملف جرد المستلزمات
+      return { x: x, s: s0, c: c };
+    }).filter(function (o) { return o.s >= 0.5; }).sort(function (a, b) { return b.s - a.s; });
+    if (!sc.length) return { item: null, sug: [] };
+    var top = sc[0], other = sc.filter(function (o) { return o.c !== top.c; })[0];
+    var ok = top.s >= 0.62 && (!other || top.s - other.s >= 0.08);
+    return { item: ok ? top.x : null, exact: top.c === k, sug: sc.slice(0, 3).map(function (o) { return o.x.code + ' ' + o.x.nameAr; }) };
   },
   kindOf: function (map) { return map.reel !== undefined ? 'REEL' : map.batch !== undefined ? 'FG' : 'SUP'; },
   /** قراءة شيت جوجل من رابط */
@@ -6291,11 +6327,12 @@ var STOCKIMP = {
       var r = rows[i] || [];
       if (!r.some(function (v) { return v !== '' && v !== null && v !== undefined && v !== 0; })) continue;
       if (r.some(function (v) { return typeof v === 'string' && /total|الإجمالي|الاجمالي/i.test(v); })) continue;
-      var q = num(cell(r, 'qty')), o = { n: i + 1, qty: q, status: 'ok', msg: '' };
+      var packs = num(cell(r, 'packs')), packWt = num(cell(r, 'packWt')), totW = num(cell(r, 'totalWt'));
+      var q = totW !== null ? totW : (packs !== null && packWt ? packs * packWt : num(cell(r, 'qty'))), o = { n: i + 1, qty: q, status: 'ok', msg: '' };
       var code = String(cell(r, 'code') || '').trim(), name = String(cell(r, 'name') || '').trim();
       if (q === null || q === 0) { if (code || name || cell(r, 'reel')) { o.status = 'skip'; o.msg = 'كمية صفر'; o.code = code; o.itemName = name; out.push(o); skipped++; } continue; }
       if (q < 0) { o.status = 'skip'; o.msg = 'كمية سالبة — مش هتتسجل'; o.code = code; o.itemName = name; o.reel = cell(r, 'reel'); out.push(o); skipped++; continue; }
-      o.price = num(cell(r, 'price')) || '';
+      o.price = num(cell(r, 'kgPrice')) || num(cell(r, 'price')) || '';
       var whCol = self.norm(cell(r, 'wh'));
       if (kind === 'REEL') {
         o.reel = String(cell(r, 'reel') || '').trim();
@@ -6344,15 +6381,37 @@ var STOCKIMP = {
         if (!o.price) o.price = U.n(it2.stdCost) || '';
       } else {
         var grp = String(cell(r, 'group') || cell(r, 'company') || '').trim(), it3 = code ? byCode[code] : null;
-        if (!it3 && name) it3 = items.filter(function (x) { return self.norm(x.nameAr) === self.norm(name); })[0];
+        if (!it3 && name && !code) {
+          var sm = self.supMatch(name, packWt, items);
+          if (sm.item) { it3 = sm.item; if (!sm.exact) o.msg = 'اتطابق بالاسم مع ' + it3.code + ' ' + it3.nameAr + ' — راجعه'; }
+          else { o.status = 'err'; o.code = ''; o.itemName = name; o.msg = 'الصنف مش متعرف في دليل الأصناف — اكتب كوده في عمود «كود الصنف»' + (sm.sug.length ? ' (أقرب أصناف: ' + sm.sug.join('، ') + ')' : ''); out.push(o); continue; }
+        }
+        if (!it3 && code && name) it3 = items.filter(function (x) { return self.norm(x.nameAr) === self.norm(name); })[0];
         if (!it3) {
           if (!code && !name) { o.status = 'err'; o.msg = 'مفيش كود ولا اسم'; out.push(o); continue; }
           var g2 = self.norm(grp), tp = /حبر|احبار/.test(g2) ? 'INK' : /قطع|غيار|صيانه/.test(g2) ? 'SPR' : /تعبئه|تغليف|شرنك|طبالي/.test(g2) ? 'PKG' : 'SUP';
           var c3 = code || ('S' + (Object.keys(newItems).length + 1));
-          it3 = newItems[c3] || (newItems[c3] = { code: c3, nameAr: (name || c3).trim(), type: tp, unit: '', wh: whOf(tp), active: true, _new: 1, group: grp });
+          it3 = newItems[c3] || (newItems[c3] = { code: c3, nameAr: (name || c3).trim(), type: tp, unit: String(cell(r, 'unitName') || '').trim(), wh: whOf(tp), active: true, _new: 1, group: grp });
           o.status = 'new'; o.msg = 'صنف جديد (' + tp + ')';
         }
         o.item = it3.code; o.itemName = it3.nameAr; o.owner = 'QP'; o.wh = whByName[whCol] || it3.wh || whOf(it3.type); o.unit = it3.unit || '';
+        // الكمية والسعر بوحدة الصنف: الملف بالكيلو (العدد × وزن العبوة) وسعر الكيلو — لو وحدة الصنف هي العبوة نفسها نقسم ونضرب في وزنها
+        var conv = U.n(it3.conv), baseU = /^(كجم|كيلو|كيلوجرام|kg|لتر)$/i.test(String(it3.unit || '').trim());
+        if ((packs !== null || packWt) && !baseU && it3.unit && conv > 0) {
+          var kgQ = o.qty; o.qty = packs !== null ? packs : U.r(kgQ / conv, 4);
+          if (o.price !== '' && o.qty) o.price = U.r(o.price * kgQ / o.qty, 4);
+        } else if (packs === null && !packWt && String(cell(r, 'unitName') || '').trim()) {
+          // القالب العادي + عمود «الوحدة»: الكمية والسعر بالوحدة المكتوبة في الملف، ونحولهم لوحدة الصنف بمعامل التحويل
+          var fu = String(cell(r, 'unitName')).trim(), nfu = self.norm(fu), niu = self.norm(it3.unit), npu = self.norm(it3.purUnit);
+          var isB = function (u) { return /^(كجم|كيلو|كيلوجرام|كيلوجرامkg|kg|لتر|ك)$/i.test(u); }, same = function (a, b) { return a && b && (a === b || (isB(a) && isB(b) && /لتر/.test(a) === /لتر/.test(b))); };
+          if (!niu) { o.unit = fu; o.msg = (o.msg ? o.msg + ' — ' : '') + 'الصنف مالوش وحدة في الدليل — اتسجل ب«' + fu + '»'; }
+          else if (same(nfu, niu)) { /* نفس الوحدة */ }
+          else if (conv > 0 && (same(nfu, npu) || (!isB(nfu) && isB(niu) && !npu))) { o.qty = U.r(o.qty * conv, 4); if (o.price !== '') o.price = U.r(o.price / conv, 4); o.msg = (o.msg ? o.msg + ' — ' : '') + fu + ' × ' + conv + ' = ' + o.qty + ' ' + it3.unit; }
+          else if (conv > 0 && isB(nfu) && !isB(niu)) { o.qty = U.r(o.qty / conv, 4); if (o.price !== '') o.price = U.r(o.price * conv, 4); o.msg = (o.msg ? o.msg + ' — ' : '') + 'بالكيلو ÷ ' + conv + ' = ' + o.qty + ' ' + it3.unit; }
+          else { o.status = 'err'; o.msg = 'الوحدة في الملف «' + fu + '» والصنف بـ«' + it3.unit + '»' + (it3.purUnit ? ' أو «' + it3.purUnit + '»' : '') + ' — اكتب الكمية بوحدة منهم'; out.push(o); continue; }
+        } else if (packWt && conv > 1 && Math.abs(conv - packWt) > 0.001 && it3.purUnit) o.msg = (o.msg ? o.msg + ' — ' : '') + 'وزن العبوة في الملف ' + packWt + ' وفي الصنف ' + conv + ' ' + (it3.unit || '');
+        var val = num(cell(r, 'value'));
+        if (val !== null && o.price !== '' && Math.abs(U.n(o.qty) * U.n(o.price) - val) > Math.max(1, val * 0.001)) o.msg = (o.msg ? o.msg + ' — ' : '') + 'القيمة في الملف ' + val + ' والمحسوبة ' + U.r(U.n(o.qty) * U.n(o.price), 2);
         if (!o.price) o.price = U.n(it3.stdCost) || '';
       }
       if (mode === 'COUNT' && o.status !== 'err') {
@@ -6417,7 +6476,8 @@ var STOCKIMP = {
   template: function (kind) {
     if (kind === 'REEL') return [['الشركة', 'الصنف', 'المقاس', 'الجرام', 'كود الصنف', 'الكمية', 'كود البكر', 'تاريخ التوريد', 'السعر']];
     if (kind === 'FG') return [['العميل', 'P', 'الصنف', 'الكمية', 'السعر']];
-    return [['المجموعة', 'كود الصنف', 'اسم الصنف', 'الكمية', 'السعر']];
+    // الكمية والسعر بالوحدة المكتوبة (كجم/لتر أو العبوة: بستلة، برميل، شيكارة...) والبرنامج بيحولها لوحدة الصنف. ملف «تقييم جرد المستلزمات» برضه بيتقبل
+    return [['المجموعة', 'كود الصنف', 'اسم الصنف', 'الوحدة', 'الكمية', 'السعر']];
   }
 };
 
