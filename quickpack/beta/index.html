@@ -12028,14 +12028,22 @@ function loadBatches(force) { if (BATCHES && !force) return Promise.resolve(BATC
 var REELS = null;
 function loadReels(force) { if (REELS && !force) return Promise.resolve(REELS); return api('stock.reels', {}).then(function (r) { REELS = r; return r; }); }
 
+/* أوزان أذون استلام البكر (الفعلي / الكارتة / البسكول) — للفاتورة المستدعاة من إذن واحد أو أكتر */
+function grnWt(ids) {
+  return Promise.all((ids || []).map(function (id) { return api('doc.get', { id: id }).catch(function () { return null; }); })).then(function (RS) {
+    var w = { grn: [], reels: 0, actual: 0, card: 0, scale: 0 }, any = 0;
+    RS.forEach(function (sr) { var sd = (sr && sr.doc) || {}; if (sd.type !== 'GRN') return; any = 1; var sx = typeof sd.extra === 'object' && sd.extra ? sd.extra : {};
+      w.grn.push(sd.no); w.scale += n(sx.scaleKg);
+      (sr.lines || []).forEach(function (l) { if (l.owner && l.owner !== 'QP') return; var lx = l.extra || {}; w.actual += n(l.qty); w.card += n(lx.cardWt || l.cardWt); if (n(l.qty)) w.reels++; }); });
+    if (!any) return null;
+    return { grn: w.grn.join('، '), reels: w.reels, actual: Math.round(w.actual * 1000) / 1000, card: Math.round(w.card * 1000) / 1000, scale: w.scale ? Math.round(w.scale * 1000) / 1000 : '' };
+  });
+}
 ROUTES.new = function (c, arg) { var p = arg.split('?'), type = p[0], q = {}; (p[1] || '').split('&').forEach(function (kv) { var x = kv.split('='); if (x[0]) q[x[0]] = decodeURIComponent(x[1] || ''); });
   if (q.refId || q.batch || q.batches) api('doc.fromRef', { type: type, refId: q.refId, batch: q.batch, phase: q.phase, batches: q.batches ? q.batches.split(',') : null }).then(function (r) {
     /* توريد البكر من أمر الشراء: وزن المورد لكل بكرة بيتحط «وزن الكارتة» جنب الفعلي، ووزن البسكول بيتنقل للرأس — علشان فرق الميزان */
     /* فاتورة المشتريات من إذن استلام البكر: أوزان الإذن (الفعلي في المخزن / الكارتة / البسكول) بتتحفظ مع الفاتورة علشان فرق الميزان */
-    if (type === 'PINV' && q.refId) return api('doc.get', { id: q.refId }).then(function (sr) { var sd = (sr && sr.doc) || {}, sx = typeof sd.extra === 'object' && sd.extra ? sd.extra : {};
-      if (sd.type === 'GRN') { var act = 0, card = 0, cnt = 0; (sr.lines || []).forEach(function (l) { if (l.owner && l.owner !== 'QP') return; var lx = l.extra || {}; act += n(l.qty); card += n(lx.cardWt || l.cardWt); if (n(l.qty)) cnt++; });
-        r.doc.extra = r.doc.extra || {}; r.doc.extra.wt = { grn: sd.no, reels: cnt, actual: Math.round(act * 1000) / 1000, card: Math.round(card * 1000) / 1000, scale: n(sx.scaleKg) || '' }; }
-      return r; }, function () { return r; });
+    if (type === 'PINV' && q.refId) return grnWt([q.refId]).then(function (w) { if (w) { r.doc.extra = r.doc.extra || {}; r.doc.extra.wt = w; } return r; }, function () { return r; });
     if (type === 'GRN' && q.refId) return api('doc.get', { id: q.refId }).then(function (sr) { var sd = (sr && sr.doc) || {}, sx = typeof sd.extra === 'object' && sd.extra ? sd.extra : {};
       if (sd.type === 'PO') { r.doc.extra = r.doc.extra || {}; if (n(sx.scaleKg) && !r.doc.extra.scaleKg) r.doc.extra.scaleKg = sx.scaleKg; var IT = mapOf('Items'); (r.lines || []).forEach(function (l) { if (!n(l.cardWt) && n(l.qty) && (IT[l.item] || {}).paperType) l.cardWt = l.qty; }); }
       return r; }, function () { return r; });
@@ -12482,13 +12490,14 @@ function docEditor(c, R0) {
       var df = function (a, b) { var v = a - b; return '<b class="' + (Math.abs(v) < 0.5 ? 'green' : v < 0 ? 'red' : '') + '">' + (v > 0 ? '+' : '') + fmt(v, 1) + '</b>'; }, inv = sumBy(lines, 'qty');
       h += '<div class="grid g4" style="margin-top:8px"><div class="calc-box"><div class="l">' + tt('الوزن الفعلي (المخزن) — ', 'Actual (store) — ') + esc(w.grn || '') + '</div><div class="v">' + fmt(w.actual, 1) + '</div><div class="small">' + w.reels + tt(' بكرة', ' reels') + '</div></div>' +
         '<div class="calc-box"><div class="l">' + tt('وزن الكارتة (المورد)', 'Card weight (supplier)') + '</div><div class="v">' + (n(w.card) ? fmt(w.card, 1) : '—') + '</div>' + (n(w.card) ? '<div class="small">' + tt('الفعلي − الكارتة ', 'Actual − card ') + df(n(w.actual), n(w.card)) + '</div>' : '') + '</div>' +
-        '<div class="calc-box"><div class="l">' + tt('وزن البسكول', 'Weighbridge') + '</div><div class="v">' + (n(w.scale) ? fmt(w.scale, 1) : '—') + '</div>' + (n(w.scale) ? '<div class="small">' + tt('الفعلي − البسكول ', 'Actual − scale ') + df(n(w.actual), n(w.scale)) + '</div>' : '') + '</div>' +
+        '<div class="calc-box"><div class="l">' + tt('وزن البسكول', 'Weighbridge') + '</div>' + (ed ? '<input class="in" type="number" step="any" id="wtScale" value="' + (n(w.scale) || '') + '" placeholder="' + tt('اكتب وزن البسكول', 'Weighbridge kg') + '" style="width:150px;margin:4px 0">' : '<div class="v">' + (n(w.scale) ? fmt(w.scale, 1) : '—') + '</div>') + (n(w.scale) ? '<div class="small">' + tt('فرق الميزان (الفعلي − البسكول) ', 'Scale diff (actual − scale) ') + df(n(w.actual), n(w.scale)) + '</div>' : '<div class="small muted">' + tt('الإذن مافيهوش وزن بسكول', 'No weighbridge on the receipt') + '</div>') + '</div>' +
         '<div class="calc-box"><div class="l">' + tt('الوزن في الفاتورة', 'Invoiced weight') + '</div><div class="v">' + fmt(inv, 1) + '</div><div class="small">' + tt('الفاتورة − الفعلي ', 'Invoice − actual ') + df(inv, n(w.actual)) + '</div></div></div>';
     }
-    if (type === 'PINV' || !ed) return h;   // الفاتورة: الأسعار جاية من إذن الاستلام — الجدول ده بس للعرض في الإذن
-    var multi = ord.some(function (k) { return G[k].n > 1; });
-    if (!ord.length || !multi) return h;
-    h += '<div class="small" style="margin-top:8px"><b>' + tt('إجمالي كل خامة — اكتب سعر الطن مرة واحدة ويتوزع على كل سطورها:', 'Totals per material — type the ton price once for all its lines:') + '</b></div><div class="tbl-wrap"><table class="t"><thead><tr><th>' + t('item') + '</th><th class="n">' + tt('عدد', 'Count') + '</th><th class="n">' + tt('الوزن كجم', 'Weight kg') + '</th><th>' + tt('سعر الطن', 'Ton price') + '</th><th class="n">' + t('amount') + '</th></tr></thead><tbody>' +
+    setTimeout(function () { var ws = $('#wtScale', c); if (ws) ws.onchange = function () { d.extra.wt.scale = ws.value === '' ? '' : n(ws.value); calc(); }; }, 0);
+    if (!ed || !ord.length) return h;   // الفاتورة: لو الإذن متسعّر الأسعار بتيجي منه، ولو لأ تكتب سعر الطن هنا لكل خامة
+    var unp = lines.filter(function (l) { return l.item && n(l.qty) > 0 && !n(l.price); }).length;
+    if (unp) h += '<div class="small" style="margin-top:8px;padding:6px 10px;border-radius:8px;background:#fef3c7;color:#92400e">' + tt('في ', 'There are ') + unp + tt(' سطر من غير سعر — الإذن ماتسعّرش. اكتب سعر الطن لكل خامة في الجدول ده.', ' lines without price — the receipt was not priced. Type the ton price per material below.') + '</div>';
+    h += '<div class="small" style="margin-top:8px"><b>' + tt('إجمالي كل خامة — سعر الطن مرة واحدة يتوزع على كل بكرها على الوزن الفعلي:', 'Totals per material — type the ton price once for all its lines:') + '</b></div><div class="tbl-wrap"><table class="t"><thead><tr><th>' + t('item') + '</th><th class="n">' + tt('عدد', 'Count') + '</th><th class="n">' + tt('الوزن كجم', 'Weight kg') + '</th><th>' + tt('سعر الطن', 'Ton price') + '</th><th class="n">' + t('amount') + '</th></tr></thead><tbody>' +
       ord.map(function (k) { var g = G[k], ps = Object.keys(g.pr), cur = ps.length === 1 && n(ps[0]) ? Math.round(n(ps[0]) * 1000 * 100) / 100 : '';
         return '<tr><td>' + esc(k) + ' <span class="small">' + esc(nameOf('Items', k) || '') + '</span></td><td class="n">' + g.n + '</td><td class="n">' + fmt(g.kg, 1) + '</td><td>' + (ed ? '<input class="in" type="number" step="any" data-iprice="' + esc(k) + '" value="' + cur + '" placeholder="' + tt('سعر الطن', 'Ton price') + '" style="width:130px">' : (cur ? fmt(cur, 2) : '')) + '</td><td class="n">' + money(g.amt) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
       (ed ? '<div class="small muted">' + tt('سعر الكيلو في السطور = سعر الطن ÷ 1000', 'Line kg price = ton price ÷ 1000') + '</div>' : '');
@@ -12815,7 +12824,7 @@ function docEditor(c, R0) {
     else if (cols.indexOf('debit') >= 0) { var dr = sumBy(lines, 'debit'), cr = sumBy(lines, 'credit'); box.innerHTML = '<div class="grid g3"><div class="calc-box"><div class="l">' + t('debit') + '</div><div class="v">' + money(dr) + '</div></div><div class="calc-box"><div class="l">' + t('credit') + '</div><div class="v">' + money(cr) + '</div></div><div class="calc-box"><div class="l">' + t('diff') + '</div><div class="v ' + (Math.abs(dr - cr) > 0.01 && type === 'JV' ? 'red' : '') + '">' + money(dr - cr) + '</div></div></div>'; }
     else box.innerHTML = '<div class="calc-box" style="max-width:220px"><div class="l">' + t('qty') + '</div><div class="v">' + fmt(sumBy(lines, 'qty'), 2) + '</div></div>';
     if (RCV) box.insertAdjacentHTML('beforeend', rcvSummary());
-    if (type === 'PINV' && d.extra.wt) box.insertAdjacentHTML('beforeend', itemSummary());
+    if (type === 'PINV' && (d.extra.wt || ed && lines.some(function (l) { return (mapOf('Items')[l.item] || {}).type === 'REEL'; }))) box.insertAdjacentHTML('beforeend', itemSummary());
     var fxc = ($('[data-x="currency"]', c) || {}).value, fxr = n(($('[data-x="fxRate"]', c) || {}).value);
     if (FX_TYPES[type] && fxc && fxc !== 'EGP') box.insertAdjacentHTML('beforeend', '<div class="small" style="margin-top:6px;padding:6px 10px;border-radius:8px;background:#eff6ff;color:#1e3a8a">💱 ' + tt('المبالغ دي بـ ', 'Amounts are in ') + '<b>' + esc(fxc) + '</b>' + (fxr ? ' — ' + tt('بالجنيه بسعر ', 'in EGP at ') + fmt(fxr, 4) + ': <b>' + money((cols.indexOf('price') >= 0 ? tot - disc + tax - wht : n(($('[data-h="total"]', c) || {}).value)) * fxr) + '</b>' : ' — <b class="red">' + tt('اكتب سعر الصرف', 'enter the rate') + '</b>') + '</div>');
   }
@@ -13107,8 +13116,10 @@ function docEditor(c, R0) {
           ['party', 'partyType', 'ref', 'refType', 'batch', 'payTerms'].forEach(function (k) { if (r.doc[k] !== undefined && r.doc[k] !== '') nd[k] = r.doc[k]; });
           nd.extra = Object.assign({}, d.extra || {}, r.doc.extra || {});
           var keep = lines.filter(function (l) { return l.item || l.desc || n(l.qty); });
+          return (type === 'PINV' ? grnWt(ids).catch(function () { return null; }) : Promise.resolve(null)).then(function (w) { if (w) nd.extra.wt = w;
           docEditor(c, Object.assign({}, R0, { doc: nd, lines: keep.concat(r.lines || []), editable: true }));
-          toast(tt('اتسحب ', 'Pulled ') + (r.lines || []).length + tt(' سطر — راجع الأسعار واحفظ', ' lines — review prices and save'), 'ok');
+          var unp = (r.lines || []).filter(function (l) { return n(l.qty) > 0 && !n(l.price); }).length;
+          toast(tt('اتسحب ', 'Pulled ') + (r.lines || []).length + tt(' سطر', ' lines') + (unp ? tt(' — منهم ', ' — ') + unp + tt(' من غير سعر: اكتب سعر الطن في جدول الخامات تحت', ' without price: type the ton price in the materials table below') : tt(' — راجع الأسعار واحفظ', ' — review prices and save')), unp ? 'warn' : 'ok'); });
         }).catch(function (e) { fail(/ERR_REF_PARTY/.test(String(e && e.message || e)) ? tt('الأذون المختارة لازم تبقى لنفس المورد/العميل', 'Selected documents must be for the same party') : e); });
       } }]);
       var q0 = $('#rpQ', m); if (q0) q0.oninput = function () { var v = q0.value.trim(); $$('[data-rq]', m).forEach(function (tr) { tr.style.display = !v || tr.dataset.rq.indexOf(v) >= 0 ? '' : 'none'; }); };
