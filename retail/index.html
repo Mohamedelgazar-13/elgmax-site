@@ -463,11 +463,31 @@ function mEdit(t, code, parent) {
   modal((code ? '\u062a\u0639\u062f\u064a\u0644 ' : '\u0625\u0636\u0627\u0641\u0629 ') + d.t, '<div class="grid2">' + h + '</div><div class="row" style="margin-top:12px"><button class="btn" onclick="mSaveUI(\'' + t + '\',\'' + esc(code || '') + '\')">\u062d\u0641\u0638</button><button class="btn alt" onclick="closeModal()">\u0625\u0644\u063a\u0627\u0621</button></div>');
   var AT = { Customers: 'customer', Vendors: 'vendor', Items: 'item', Employees: 'employee' }[t]; if (code && AT) attAfter(AT, code);
 }
+/* الحفظ السريع: بعد ما السيرفر يأكد الحفظ، الشاشة بتتحدّث بالصف اللي رجع على طول (من غير إعادة تحميل كل البيانات)،
+   وتحديث البيانات كاملة + ربط المتجر الأونلاين بيكملوا في الخلفية */
+var MGEN = 0;
+function mPatch(t, row, del) {
+  var d = MT[t], L = M && M[d.k]; if (!L) return false; MGEN++;
+  var code = del ? String(del) : String(row['\u0643\u0648\u062f']), i = -1;
+  for (var j = 0; j < L.length; j++) if (String(L[j]['\u0643\u0648\u062f']) === code) { i = j; break; }
+  if (del) { if (i > -1) L.splice(i, 1); }
+  else { if (i > -1 && L[i].bal !== undefined) row.bal = L[i].bal; else if ((t === 'Customers' || t === 'Vendors') && row.bal === undefined) row.bal = 0; if (i > -1) L[i] = row; else L.push(row); }
+  setTimeout(function () { mStore(M); }, 0); return true;
+}
+function mRefreshBg(link) {
+  var g = MGEN, w = (LE && LE.ready) ? lePoll(true) : Promise.resolve();
+  w.catch(function () {}).then(function () { return apiBg('getMaster'); }).then(function (m) { if (g === MGEN && m) { M = m; mStore(m); } }).catch(function () {});
+  if (link) apiBg('txLinkBg').catch(function () {});
+}
 function mSaveUI(t, orig) {
   var d = MT[t], o = {}; d.f.forEach(function (f, i) { o[f[0]] = val('mf' + i); });
-  api('mSave', t, o, orig).then(function () { return loadMaster(); }).then(function () { closeModal(); toast('\u0627\u062a\u062d\u0641\u0638 \u2714'); pgMaster(t); }).catch(err);
+  api('mSave', t, o, orig).then(function (r) {
+    var ok = r && r.row && mPatch(t, r.row); closeModal(); toast('\u0627\u062a\u062d\u0641\u0638 \u2714');
+    if (ok) { pgMaster(t); mRefreshBg(t === 'Items' || t === 'ItemGroups'); return; }
+    return loadMaster().then(function () { pgMaster(t); });   // سيرفر قديم مرجعش الصف
+  }).catch(err);
 }
-function mDelUI(t, code) { if (!confirm('\u062a\u062d\u0630\u0641 ' + code + '\u061f')) return; api('mDel', t, code).then(loadMaster).then(function () { toast('\u0627\u062a\u062d\u0630\u0641'); drawMaster(); }).catch(err); }
+function mDelUI(t, code) { if (!confirm('\u062a\u062d\u0630\u0641 ' + code + '\u061f')) return; api('mDel', t, code).then(function () { mPatch(t, null, code); toast('\u0627\u062a\u062d\u0630\u0641'); drawMaster(); mRefreshBg(t === 'Items' || t === 'ItemGroups'); }).catch(err); }
 function mHeaders(t) { var d = MT[t]; return d.f.map(function (f) { return f[0]; }).concat(d.extra || []); }
 function mExport(t) { var d = MT[t], hd = d.f.map(function (f) { return f[0]; }); exportRows(d.t, hd, M[d.k].map(function (o) { return hd.map(function (h) { return o[h] == null ? '' : o[h]; }); })); }
 function mTemplate(t) { exportRows('\u0646\u0645\u0648\u0630\u062c_' + MT[t].t, mHeaders(t), []); }
@@ -536,7 +556,7 @@ function pgDoc(kind, keep) {
     '<div id="paybox" class="paycard"></div>' +
     '<div class="hint muted">لو ماخترتش خزينة هيتحصّل كاش كامل على الخزينة الرئيسية.</div>' +
     '<label class="f2"><i>ملاحظات</i><input id="d_notes"></label><div class="totals" id="tots"></div>' +
-    '<div class="row actrow"><button class="btn gr" onclick="payPrint()">💵 دفع وطباعة</button><button class="btn" onclick="saveDoc(false)">حفظ</button><button class="btn alt" onclick="DOC=null;pgDoc(\'' + kind + '\',1)">تفريغ</button></div>' + (S ? '</div></div>' : '') + '</div>' +
+    '<div class="row actrow"><button class="btn gr" onclick="payPrint()">💵 دفع وطباعة</button><button class="btn" id="d_save" onclick="saveDoc(txAutoPr())">' + (S && txAutoPr(1) ? '🖨 حفظ وطباعة' : 'حفظ') + '</button><button class="btn alt" onclick="DOC=null;pgDoc(\'' + kind + '\',1)">تفريغ</button></div>' + (S ? '</div></div>' : '') + '</div>' +
     '<div id="dlist" class="card" style="display:none"></div>';
   if (S) { if (!keep) POS.open = false; posApply(); posSplitInit(); if (keep && POSM !== 'x') posDraw(); }
   if (S && !window.__lgPre) { window.__lgPre = 1; try { var lg0 = (window.TH && TH.logo) || logoSrc(); if (lg0) { var im0 = new Image(); im0.src = lg0; txLogoTrim(lg0); } } catch (e) {} }   // اللوجو يبقى جاهز قبل أول إيصال
@@ -2622,6 +2642,7 @@ function leLocal(fn, args) {
   LE.stats.local++; return out === null ? null : JSON.parse(out);
 }
 var _api = api;
+var LE_NOWAIT = { mSave: 1, mDel: 1, txLinkBg: 1 };   // الشاشة بتتحدّث لوحدها بعدها (mPatch + تحديث في الخلفية)
 api = function (fn) {
   var args = Array.prototype.slice.call(arguments, 1);
   if (LE.ready && LE_READ[fn]) {
@@ -2643,7 +2664,7 @@ api = function (fn) {
     });
   }
   var p = _api.apply(null, [fn].concat(args));
-  if (LE.ready && !LE_READ[fn] && fn !== 'logout' && fn !== 'ping') return p.then(function (res) { return Promise.race([lePoll(true), new Promise(function (r) { setTimeout(r, 6000); })]).then(function () { return res; }); });
+  if (LE.ready && !LE_READ[fn] && fn !== 'logout' && fn !== 'ping' && !LE_NOWAIT[fn]) return p.then(function (res) { return Promise.race([lePoll(true), new Promise(function (r) { setTimeout(r, 6000); })]).then(function () { return res; }); });
   return p;
 };
 var _buildApp = buildApp; buildApp = function () { try { leStart(); } catch (e) {} var r = _buildApp.apply(this, arguments); setTimeout(function () { try { scAuto(); } catch (e) {} }, 800); return r; };
@@ -2653,6 +2674,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 // ===== طازة الموحد: كميات جاهزة، قفل السعر، مستويات الخصم، بيانات الشركة وتنسيق الطباعة =====
 var TXD = { price_lock: 'نعم', disc: { manual: 'نعم', max: 0, levels: [] }, qty: { pc: '1,2,3,4,5,6,10,12', w: '0.25,0.5,0.75,1,1.5,2,3,5' }, co: { footer: 'شكراً لزيارتكم' }, pr: { fmt: 'r80', font: 13, copies: 1, logo: 1, co: 1, addr: 1, branch: 1, cashier: 1, party: 1, unit: 1, disc: 1, pays: 1, notes: 1, wgt: 1, sale: 'فاتورة مبيعات', ret: 'مرتجع مبيعات', pur: 'فاتورة مشتريات', vch: 'سند' } };
 function TXC() { var c = (M && M.tx) || {}; return { price_lock: c.price_lock || TXD.price_lock, disc: c.disc || TXD.disc, qty: c.qty || TXD.qty, co: c.co || TXD.co, pr: c.pr || TXD.pr, company: (c.company || (M && M.company) || '') }; }
+function txAutoPr(sale) { return !!((sale || (DOC && DOC.kind === 'sale')) && Number(TXC().pr.autopr)); }   // اختيار: «حفظ» في فاتورة البيع يطبع الإيصال على طول
 function txAdmin() { return ME && ME.role === 'admin'; }
 function txLock() { var pl = TXC().price_lock; return !!(DOC && DOC.kind === 'sale' && (pl === 'نعم' || (pl === 'admin' && !txAdmin()))); }   // الافتراضي: مقفول على الكل، والمدير يقدر يغيّر الاختيار من الإعدادات
 function txManual() { return TXC().disc.manual !== 'لا' || txAdmin(); }
@@ -2772,6 +2794,7 @@ function pgPrCfg() {
     '<div class="row txcks">' + ck('logo', 'اللوجو') + ck('co', 'اسم الشركة') + ck('addr', 'العنوان والتليفون') + ck('tax', 'الرقم الضريبي والسجل') + ck('branch', 'الفرع') + ck('party', 'العميل / المورد') + ck('cashier', 'الكاشير') + ck('unit', 'الوحدة') + ck('disc', 'الخصم') + ck('pays', 'المدفوع والمتبقي') + ck('notes', 'الملاحظات') + ck('wgt', 'الوزنتين في فاتورة الشراء') + '</div>' +
     '<label>ملاحظة أسفل فاتورة A4 (شروط / استرجاع)<input id="tp_a4" value="' + esc(p.a4note || '') + '" oninput="txPrev()"></label><p class="muted">كل جهاز يقدر يختار شكل مختلف من زر الطباعة، والافتراضي ده لأي جهاز ما اختارش.</p></div>' +
     '<div class="card"><h3>الكاشير والخصم</h3><div class="grid3"><label>تغيير السعر في فاتورة البيع<select id="tk_lock">' + opts([['نعم', 'مقفول على الكل (حتى المدير)'], ['admin', 'مقفول ما عدا المدير'], ['لا', 'مسموح للكل']], c.price_lock) + '</select></label><label>الخصم اليدوي (قيمة / نسبة)<select id="tk_man">' + opts([['نعم', 'مسموح'], ['لا', 'المستويات بس']], c.disc.manual) + '</select></label><label>أقصى خصم للكاشير % (0 = بدون حد)<input type="number" id="tk_max" min="0" max="100" value="' + (Number(c.disc.max) || 0) + '"></label>' +
+    '<label class="chk" style="grid-column:1/-1"><input type="checkbox" data-pk="autopr" ' + (p.autopr ? 'checked' : '') + '> 🖨 الضغط على «حفظ» في فاتورة البيع يحفظها ويطبع الإيصال على طول</label>' +
     '<label>كميات جاهزة للقطع<input id="tk_qpc" value="' + esc(c.qty.pc) + '"></label><label>كميات جاهزة للموزون (كجم)<input id="tk_qw" value="' + esc(c.qty.w) + '"></label></div><p class="muted">لما السعر مقفول، بيتغير من شاشة الأصناف أو تحديث الأسعار بس، والتخفيض بالخصم. المدير مستثنى من حد الخصم.</p>' +
     '<h4>مستويات الخصم</h4><div id="tk_lv"></div><div class="row"><button class="btn sm alt" onclick="txLvAdd()">+ مستوى</button></div></div>' +
     '<div class="row"><button class="btn" onclick="txCfgSave()">💾 حفظ الإعدادات</button></div>' + (txAdmin() ? '<div class="card"><h3>نقل بيانات برنامج العروض القديم</h3><p class="muted">بينقل أسعار المنافسين وصور الأصناف (للأصناف اللي مالهاش صورة) والعروض المعتمدة اللي لسه شغالة من شيت برنامج العروض. الأول «معاينة» وبعدين «نقل». النقل مش بيمسح حاجة من البرنامج القديم.</p><label>رابط شيت برنامج العروض<input id="ti_url" placeholder="https://docs.google.com/spreadsheets/d/..."></label><div class="row"><label class="chk"><input type="checkbox" id="ti_c" checked> أسعار المنافسين</label><label class="chk"><input type="checkbox" id="ti_i" checked> الصور</label><label class="chk"><input type="checkbox" id="ti_o" checked> العروض الشغالة</label></div><div class="row"><button class="btn alt" onclick="txImp(1)">معاينة</button><button class="btn" onclick="txImp(0)">نقل</button></div><div id="ti_r"></div></div>' : '') + '</div>' +
