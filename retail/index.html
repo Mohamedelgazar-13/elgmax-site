@@ -451,10 +451,10 @@ function drawMaster() {
   $('mlist').innerHTML = imgBar + (rows.length ? tbl(head, rows, { title: d.t, noexp: true }) : '<p class="muted">\u0644\u0627 \u062a\u0648\u062c\u062f \u0628\u064a\u0627\u0646\u0627\u062a</p>') + '<p class="muted">' + list.length + ' \u0639\u0646\u0635\u0631</p>';
 }
 function tg(k) { COLL[k] = !COLL[k]; drawMaster(); return false; }
-function mEdit(t, code, parent) {
-  var d = MT[t], o = code ? byCode(M[d.k], code) : {}; o = o || {};
-  if (!code && parent) { o = { '\u0627\u0644\u0623\u0628': parent }; if (t === 'Accounts') { var pa = byCode(M.accounts, parent); if (pa) { o['\u0627\u0644\u0646\u0648\u0639'] = pa['\u0627\u0644\u0646\u0648\u0639']; o['\u0627\u0644\u062a\u0635\u0646\u064a\u0641'] = pa['\u0627\u0644\u062a\u0635\u0646\u064a\u0641']; } } }
-  if (!code) { if (t === 'Accounts' && !o['\u0627\u0644\u0646\u0648\u0639']) o['\u0627\u0644\u0646\u0648\u0639'] = '\u0645\u0635\u0631\u0648\u0641\u0627\u062a'; if (!o['\u0645\u062a\u0627\u062d']) o['\u0645\u062a\u0627\u062d'] = '\u0646\u0639\u0645'; if (t === 'Accounts' && !parent) o['\u062a\u062d\u0644\u064a\u0644\u064a'] = '\u0646\u0639\u0645'; if (t === 'Items') { o['\u064a\u064f\u0648\u0632\u0646'] = '\u0644\u0627'; o['\u0627\u0644\u0648\u062d\u062f\u0629'] = '\u0643\u064a\u0644\u0648'; } if (t === 'Warehouses') o['\u0627\u0644\u0646\u0648\u0639'] = '\u062f\u0631\u062c\u0629 \u0623\u0648\u0644\u0649'; if (t === 'Treasuries') o['\u0627\u0644\u0646\u0648\u0639'] = '\u0646\u0642\u062f\u064a\u0629'; if (t === 'Customers') o['\u062d\u062f \u0627\u0626\u062a\u0645\u0627\u0646'] = 0; }
+function mEdit(t, code, parent, pre) {
+  var d = MT[t], o = pre || (code ? byCode(M[d.k], code) : {}); o = o || {};
+  if (!code && parent && !pre) { o = { '\u0627\u0644\u0623\u0628': parent }; if (t === 'Accounts') { var pa = byCode(M.accounts, parent); if (pa) { o['\u0627\u0644\u0646\u0648\u0639'] = pa['\u0627\u0644\u0646\u0648\u0639']; o['\u0627\u0644\u062a\u0635\u0646\u064a\u0641'] = pa['\u0627\u0644\u062a\u0635\u0646\u064a\u0641']; } } }
+  if (!code && !pre) { if (t === 'Accounts' && !o['\u0627\u0644\u0646\u0648\u0639']) o['\u0627\u0644\u0646\u0648\u0639'] = '\u0645\u0635\u0631\u0648\u0641\u0627\u062a'; if (!o['\u0645\u062a\u0627\u062d']) o['\u0645\u062a\u0627\u062d'] = '\u0646\u0639\u0645'; if (t === 'Accounts' && !parent) o['\u062a\u062d\u0644\u064a\u0644\u064a'] = '\u0646\u0639\u0645'; if (t === 'Items') { o['\u064a\u064f\u0648\u0632\u0646'] = '\u0644\u0627'; o['\u0627\u0644\u0648\u062d\u062f\u0629'] = '\u0643\u064a\u0644\u0648'; } if (t === 'Warehouses') o['\u0627\u0644\u0646\u0648\u0639'] = '\u062f\u0631\u062c\u0629 \u0623\u0648\u0644\u0649'; if (t === 'Treasuries') o['\u0627\u0644\u0646\u0648\u0639'] = '\u0646\u0642\u062f\u064a\u0629'; if (t === 'Customers') o['\u062d\u062f \u0627\u0626\u062a\u0645\u0627\u0646'] = 0; }
   var h = d.f.map(function (f, i) {
     var v = o[f[0]] == null ? '' : o[f[0]], id = 'mf' + i, lock = code && f[0] === '\u0643\u0648\u062f';
     var inp = f[1] === 'img' ? imgField(id, v) : f[1] === 'sel' ? '<select id="' + id + '">' + opts(f[2](), v, f[3] != null ? f[3] : null) + '</select>' : '<input id="' + id + '" type="' + (f[1] === 'num' ? 'number' : f[1] === 'date' ? 'date' : 'text') + '" value="' + esc(v) + '"' + (f[1] === 'num' ? ' step="any" min="0"' : '') + (lock ? ' readonly' : '') + (f[0] === '\u0643\u0648\u062f' && !code ? ' placeholder="\u0627\u062a\u0633\u064a\u0628\u0647 \u0641\u0627\u0636\u064a = \u062a\u0631\u0642\u064a\u0645 \u062a\u0644\u0642\u0627\u0626\u064a"' : '') + '>';
@@ -481,12 +481,22 @@ function mRefreshBg(link) {
 }
 function mSaveUI(t, orig) {
   var d = MT[t], o = {}; d.f.forEach(function (f, i) { o[f[0]] = val('mf' + i); });
-  api('mSave', t, o, orig).then(function (r) {
-    var ok = r && r.row && mPatch(t, r.row); closeModal(); toast('\u0627\u062a\u062d\u0641\u0638 \u2714');
-    if (ok) { pgMaster(t); mRefreshBg(t === 'Items' || t === 'ItemGroups'); return; }
-    return loadMaster().then(function () { pgMaster(t); });   // سيرفر قديم مرجعش الصف
-  }).catch(err);
+  if (!String(o['\u0627\u0644\u0627\u0633\u0645'] || '').trim()) return err(new Error('\u0627\u0644\u0627\u0633\u0645 \u0645\u0637\u0644\u0648\u0628'));
+  // الشاشة بتقفل على طول والحفظ بيكمل في الخلفية؛ التعديل بيبان في القائمة فورًا، ولو السيرفر رفض بترجع الشاشة بنفس البيانات ورسالة الخطأ
+  var L = M[d.k], old = orig ? byCode(L, orig) : null, prev = old ? JSON.parse(JSON.stringify(old)) : null, opt = null;
+  if (old) { opt = JSON.parse(JSON.stringify(old)); Object.keys(o).forEach(function (k) { opt[k] = o[k]; }); opt['\u0643\u0648\u062f'] = old['\u0643\u0648\u062f']; mPatch(t, opt); }
+  closeModal(); toast('\u062c\u0627\u0631\u064a \u0627\u0644\u062d\u0641\u0638\u2026'); if ($('mlist') && MCUR === t) { try { drawMaster(); } catch (e) {} }
+  MPEND++; apiBg('mSave', t, o, orig).then(function (r) {
+    MPEND--; toast('\u0627\u062a\u062d\u0641\u0638 \u2714');
+    if (r && r.row) { mPatch(t, r.row); if ($('mlist') && MCUR === t) drawMaster(); mRefreshBg(t === 'Items' || t === 'ItemGroups'); return; }
+    return loadMaster(true).then(function () { if ($('mlist') && MCUR === t) drawMaster(); });   // سيرفر قديم مرجعش الصف
+  }, function (e) {
+    MPEND--; if (prev) mPatch(t, prev); if ($('mlist') && MCUR === t) { try { drawMaster(); } catch (x) {} }
+    if (e && e.auth) return;
+    mEdit(t, orig, '', o); err(e);
+  });
 }
+var MPEND = 0; window.addEventListener('beforeunload', function (e) { if (MPEND > 0) { e.preventDefault(); e.returnValue = ''; } });
 function mDelUI(t, code) { if (!confirm('\u062a\u062d\u0630\u0641 ' + code + '\u061f')) return; api('mDel', t, code).then(function () { mPatch(t, null, code); toast('\u0627\u062a\u062d\u0630\u0641'); drawMaster(); mRefreshBg(t === 'Items' || t === 'ItemGroups'); }).catch(err); }
 function mHeaders(t) { var d = MT[t]; return d.f.map(function (f) { return f[0]; }).concat(d.extra || []); }
 function mExport(t) { var d = MT[t], hd = d.f.map(function (f) { return f[0]; }); exportRows(d.t, hd, M[d.k].map(function (o) { return hd.map(function (h) { return o[h] == null ? '' : o[h]; }); })); }
