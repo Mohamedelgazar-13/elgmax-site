@@ -16451,7 +16451,7 @@ ROUTES.opening = function (c) {
     /* استيراد: Excel / Google Sheet بنفس النموذج — أو ربط بملف القيود (برنامج التقارير) — والمقارنة وترحيل الفروق */
     var en = S.lang === 'en';
     h += '<div class="card"><h3>📥 ' + (en ? 'Import opening balances' : 'استيراد الأرصدة الافتتاحية') + '</h3><p class="small muted">' + (en ? 'Fill the sections below from an Excel file or a Google Sheet (same template: one sheet per section), or pull them from the journal file of the reports program up to the day before the opening date. Names are matched to the master data; anything missing is marked and can be added with one click.' : 'املأ الأقسام اللي تحت من ملف Excel أو Google Sheet (نفس النموذج: شيت لكل قسم)، أو اسحبها من ملف القيود بتاع برنامج التقارير لحد اليوم اللي قبل تاريخ بداية الفترة. الأسماء بتتطابق مع الأدلة، واللي مش موجود بيتعلّم بالأحمر وتقدر تضيفه بدوسة.') + '</p>' +
-      '<div class="toolbar" style="flex-wrap:wrap;gap:6px"><button class="btn" id="oiTpl">⬇️ ' + (en ? 'Download Excel template' : 'تنزيل نموذج Excel') + '</button><button class="btn" data-allzip="1">🗜️ ' + (en ? 'All templates (zip)' : 'كل القوالب (ملف مضغوط)') + '</button><button class="btn" id="oiXls">📂 ' + (en ? 'Import from Excel' : 'استيراد من Excel') + '</button><button class="btn" id="oiGs">🔗 ' + (en ? 'Import from Google Sheet' : 'استيراد من Google Sheet') + '</button><button class="btn p" id="oiJr">🧾 ' + (en ? 'Pull from the journal (reports program)' : 'سحب من ملف القيود (برنامج التقارير)') + '</button><button class="btn" id="oiStk">🏬 ' + (en ? 'Opening stock from a physical count' : 'رصيد أول المخزون من الجرد (برنامج التقارير)') + '</button><button class="btn" onclick="go(\'openingcmp\')">📊 ' + (en ? 'Comparison report' : 'تقرير المقارنة') + '</button>' +
+      '<div class="toolbar" style="flex-wrap:wrap;gap:6px"><button class="btn" id="oiTpl">⬇️ ' + (en ? 'Download Excel template' : 'تنزيل نموذج Excel') + '</button><button class="btn" data-allzip="1">🗜️ ' + (en ? 'All templates (zip)' : 'كل القوالب (ملف مضغوط)') + '</button><button class="btn p" id="oiZip">📤 ' + (en ? 'Upload all templates (zip)' : 'رفع كل القوالب (ملف مضغوط)') + '</button><input type="file" id="oiZipF" accept=".zip" style="display:none"><button class="btn" id="oiXls">📂 ' + (en ? 'Import from Excel' : 'استيراد من Excel') + '</button><button class="btn" id="oiGs">🔗 ' + (en ? 'Import from Google Sheet' : 'استيراد من Google Sheet') + '</button><button class="btn p" id="oiJr">🧾 ' + (en ? 'Pull from the journal (reports program)' : 'سحب من ملف القيود (برنامج التقارير)') + '</button><button class="btn" id="oiStk">🏬 ' + (en ? 'Opening stock from a physical count' : 'رصيد أول المخزون من الجرد (برنامج التقارير)') + '</button><button class="btn" onclick="go(\'openingcmp\')">📊 ' + (en ? 'Comparison report' : 'تقرير المقارنة') + '</button>' +
       '<label class="small" style="display:inline-flex;gap:4px;align-items:center">' + (en ? 'Mode' : 'الطريقة') + ' <select class="in" id="oiMode" style="width:auto;padding:4px 8px"><option value="replace">' + (en ? 'Replace sections' : 'استبدال الأقسام') + '</option><option value="append">' + (en ? 'Add to existing' : 'إضافة على الموجود') + '</option></select></label><input type="file" id="oiFile" accept=".xlsx,.xls,.csv" class="hidden"></div><div id="oiRes"></div></div>';
     // stock
     h += '<div class="card"><h3>' + (S.lang === 'en' ? 'Opening stock by warehouse' : 'رصيد أول المدة للمخازن') + '</h3><div class="grid g4">' + M('Warehouses').filter(function (w) { return w.type !== 'EXT'; }).map(function (w) {
@@ -16567,6 +16567,47 @@ ROUTES.opening = function (c) {
        وكل حسابات الميزانية الفرعية من شجرة الحسابات مقسمة على المجموعات الرئيسية) — المسئول يكتب الرصيد بس */
     $('#oiTpl').onclick = function () { lockedXlsx(openingTplSpecs()).then(function (buf) { saveBlob(new Blob([buf]), 'نموذج الأرصدة الافتتاحية.xlsx'); }).catch(fail); };
     $$('[data-allzip]', c).forEach(function (b) { b.onclick = allTemplatesZip; });
+    /* رفع كل القوالب مرة واحدة: نفس الملف المضغوط بعد التعبئة — المخازن بتتراجع وبعد التأكيد بتطلع أذون رصيد أول المدة،
+       والحسابات بتملى الأقسام اللي تحت (وبعدين «إنشاء قيد الأرصدة الافتتاحية» زي العادة) */
+    $('#oiZip').onclick = function () { if (ADM_ONLY()) return; $('#oiZipF').value = ''; $('#oiZipF').click(); };
+    $('#oiZipF').onchange = function () {
+      var f = this.files[0]; if (!f) return; var KN = { REEL: en ? 'Reels' : 'البكر', SUP: en ? 'Supplies / inks / packaging / spares' : 'المستلزمات والأحبار والتعبئة وقطع الغيار', FG: en ? 'Finished goods' : 'المنتج التام' };
+      toast(en ? 'Reading the file…' : 'بقرا الملف…', 'ok');
+      Promise.all([loadXLSX(), loadZip()]).then(function (L) {
+        var X = L[0]; return L[1].loadAsync(f).then(function (z) {
+          var names = Object.keys(z.files).filter(function (nm) { return /\.xlsx?$/i.test(nm) && !z.files[nm].dir && !/(^|\/)(~\$|\._)/.test(nm); });
+          return Promise.all(names.map(function (nm) { return z.files[nm].async('uint8array').then(function (u) { return { name: nm.split('/').pop(), wb: X.read(u, { type: 'array', cellDates: true }) }; }); }));
+        }).then(function (files) {
+          var stock = [], finS = null, finName = '';
+          files.forEach(function (F) {
+            var sn = F.wb.SheetNames, isFin = sn.some(function (n0) { var nn = nA(n0); return SEC.some(function (x) { return x[1].test(nn); }) && !/^(بكر|مستلزمات|منتج تام)$/.test(n0); });
+            if (isFin) { finS = finS || {}; finName = F.name; sn.forEach(function (n0) { finS[n0] = X.utils.sheet_to_json(F.wb.Sheets[n0], { header: 1, raw: false, defval: '' }); }); return; }
+            var n0 = sn[0], k = /بكر/.test(n0 + F.name) ? 'REEL' : /تام/.test(n0 + F.name) ? 'FG' : 'SUP';
+            var rows = X.utils.sheet_to_json(F.wb.Sheets[n0], { header: 1, raw: true, defval: '' }).map(function (r) { return r.map(function (v) { return v instanceof Date ? v.toISOString().substring(0, 10) : v; }); }).filter(function (r) { return r.some(function (v) { return v !== '' && v !== null; }); });
+            stock.push({ kind: k, name: F.name, rows: rows });
+          });
+          if (!stock.length && !finS) { toast(en ? 'No templates found in the zip' : 'مالقيتش قوالب في الملف المضغوط', 'err'); return; }
+          var date = od || today(), opt = { ownName: 'كويك باك', createItems: true, createParties: true };
+          return Promise.all(stock.map(function (st) { return api('stock.importPreview', { mode: 'OPEN', kind: st.kind, rows: st.rows, date: date, opts: opt, fileName: st.name }).then(function (R) { st.R = R; return st; }, function (e) { st.err = String(e && e.message || e); return st; }); })).then(function () {
+            var fin = null; if (finS) { fin = {}; Object.keys(finS).forEach(function (sn) { var k = (SEC.filter(function (x) { return x[1].test(nA(sn)); })[0] || [])[0]; if (k) fin[k] = (fin[k] || []).concat(parseSec(k, finS[sn])); }); }
+            var finN = fin ? Object.keys(fin).reduce(function (a, k) { return a + fin[k].length; }, 0) : 0;
+            var val = function (R) { return (R.rows || []).filter(function (o) { return o.status === 'ok' || o.status === 'new'; }).reduce(function (a, o) { return a + n(o.qty) * n(o.price); }, 0); };
+            var body = '<table class="t"><thead><tr><th>' + (en ? 'Template' : 'القالب') + '</th><th class="n">' + (en ? 'Lines' : 'سطور') + '</th><th class="n">' + (en ? 'New items' : 'أصناف جديدة') + '</th><th class="n">' + (en ? 'Rejected' : 'مرفوض') + '</th><th class="n">' + t('qty') + '</th><th class="n">' + (en ? 'Value' : 'القيمة') + '</th></tr></thead><tbody>' +
+              stock.map(function (st) { if (st.err) return '<tr><td>' + esc(KN[st.kind]) + '</td><td colspan="5" class="red">' + esc(st.err) + '</td></tr>'; var c0 = st.R.count || {}; return '<tr><td>' + esc(KN[st.kind]) + '</td><td class="n">' + ((c0.ok || 0) + (c0.new || 0)) + '</td><td class="n">' + (st.R.newItems || []).length + '</td><td class="n' + (c0.err ? ' red' : '') + '">' + (c0.err || 0) + '</td><td class="n">' + fmt(st.R.totalQty) + '</td><td class="n">' + money(val(st.R)) + '</td></tr>'; }).join('') +
+              (fin ? '<tr><td>' + (en ? 'Financial balances' : 'الأرصدة المالية') + '</td><td class="n">' + finN + '</td><td colspan="4" class="small muted">' + (en ? 'Filled into the sections below for review; debit, credit and the difference show before the entry is created.' : 'هتتملى في الأقسام تحت للمراجعة، وإجمالي المدين والدائن والفرق بيظهر قبل إنشاء القيد.') + '</td></tr>' : '') + '</tbody></table>';
+            var errs = []; stock.forEach(function (st) { (st.R && st.R.rows || []).filter(function (o) { return o.status === 'err'; }).slice(0, 15).forEach(function (o) { errs.push(KN[st.kind] + ' — ' + (en ? 'row ' : 'سطر ') + o.n + ': ' + (o.itemName || o.code || o.reel || '') + ' — ' + o.msg); }); });
+            if (errs.length) body += '<div class="small red" style="margin-top:8px"><b>' + (en ? 'Rejected lines (not uploaded):' : 'سطور مرفوضة (مش هتترفع):') + '</b><br>' + errs.map(esc).join('<br>') + '</div>';
+            body += '<p class="small muted" style="margin-top:8px">' + (en ? 'Stock goes in as opening-stock documents dated ' : 'المخازن هتطلع أذون رصيد أول المدة بتاريخ ') + esc(date) + (en ? ' and follow their normal cycle.' : ' وتمشي في دورتها العادية.') + '</p>';
+            var okStock = stock.filter(function (st) { return st.R && ((st.R.count || {}).ok || (st.R.count || {}).new); });
+            modal(en ? 'Upload all templates' : 'رفع كل القوالب', body, [{ t: t('cancel') }, { t: en ? 'Upload' : 'رفع', cls: 'p', fn: function (bg) {
+              var chain = Promise.resolve(), made = [];
+              okStock.forEach(function (st) { chain = chain.then(function () { return api('stock.importCommit', { mode: 'OPEN', kind: st.kind, rows: st.rows, date: date, opts: Object.assign({ ignoreErrors: true }, opt), fileName: st.name }).then(function (r) { made = made.concat(r.docs || []); }); }); });
+              chain.then(function () { bg.remove(); REELS = null; toast((en ? 'Opening stock documents: ' : 'أذون رصيد أول المدة: ') + made.length, 'ok'); return reloadMeta(); }).then(function () { if (fin) applyRows(fin, $('#oiMode') ? $('#oiMode').value : 'replace', finName); else route(); }).catch(fail);
+              return false; } }], { w: 760 });
+          });
+        });
+      }).catch(fail);
+    };
     $('#oiXls').onclick = function () { if (ADM_ONLY()) return; $('#oiFile').click(); };
     $('#oiFile').onchange = function () { var f = this.files[0]; if (!f) return; loadXLSX().then(function (X) { var rd = new FileReader(); rd.onload = function (e) { try { var wb = X.read(new Uint8Array(e.target.result), { type: 'array', cellDates: false }), S2 = {};
       wb.SheetNames.forEach(function (sn) { S2[sn] = X.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: false, defval: '' }); }); applyAll(S2, f.name); } catch (err) { fail(err); } }; rd.readAsArrayBuffer(f); }).catch(fail); };
