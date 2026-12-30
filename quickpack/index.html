@@ -6339,6 +6339,7 @@ var STOCKIMP = {
       var packs = num(cell(r, 'packs')), packWt = num(cell(r, 'packWt')), totW = num(cell(r, 'totalWt'));
       var q = totW !== null ? totW : (packs !== null && packWt ? packs * packWt : num(cell(r, 'qty'))), o = { n: i + 1, qty: q, status: 'ok', msg: '' };
       var code = String(cell(r, 'code') || '').trim(), name = String(cell(r, 'name') || '').trim();
+      if (q === null && (M.qty !== undefined || M.totalWt !== undefined || M.packs !== undefined)) continue;   // سطر من القالب من غير جرد
       if (q === null || q === 0) { if (code || name || cell(r, 'reel')) { o.status = 'skip'; o.msg = 'كمية صفر'; o.code = code; o.itemName = name; out.push(o); skipped++; } continue; }
       if (q < 0) { o.status = 'skip'; o.msg = 'كمية سالبة — مش هتتسجل'; o.code = code; o.itemName = name; o.reel = cell(r, 'reel'); out.push(o); skipped++; continue; }
       o.price = num(cell(r, 'kgPrice')) || num(cell(r, 'price')) || '';
@@ -6481,12 +6482,43 @@ var STOCKIMP = {
     audit_(user.username, 'STOCK_IMPORT', A.mode, importId, { kind: A.kind, docs: docs.length });
     return { importId: importId, docs: docs, count: A.count, newItems: A.newItems.length, newCustomers: A.newCustomers.length };
   },
-  /** قالب فاضي بنفس ترتيب ملفات الجرد */
+  /** قالب الأرصدة: نازل بالأكواد والأسماء الحالية — اكتب قدام كل صنف الكمية والسعر (ووحدة القياس لو مختلفة)، والقيمة بتتحسب */
   template: function (kind) {
-    if (kind === 'REEL') return [['الشركة', 'الصنف', 'المقاس', 'الجرام', 'كود الصنف', 'الكمية', 'كود البكر', 'تاريخ التوريد', 'السعر']];
-    if (kind === 'FG') return [['العميل', 'P', 'الصنف', 'الكمية', 'السعر']];
-    // الكمية والسعر بالوحدة المكتوبة (كجم/لتر أو العبوة: بستلة، برميل، شيكارة...) والبرنامج بيحولها لوحدة الصنف. ملف «تقييم جرد المستلزمات» برضه بيتقبل
-    return [['المجموعة', 'كود الصنف', 'اسم الصنف', 'الوحدة', 'الكمية', 'السعر']];
+    var items = DB.all('Items', function (x) { return x.active !== false && String(x.active).toUpperCase() !== 'FALSE'; }), byCode = {};
+    items.forEach(function (x) { byCode[String(x.code)] = x; });
+    var num = function (v) { var x = U.n(v); return x ? x : ''; };
+    if (kind === 'REEL') {
+      var head = ['الشركة', 'الصنف', 'المقاس', 'الجرام', 'كود الصنف', 'الكمية', 'كود البكر', 'تاريخ التوريد', 'السعر', 'القيمة'];
+      var pts = DB.map('PaperTypes'), cus = DB.map('Customers'), RL = DB.map('Reels'), out = [];
+      INV.balances({ byReel: true }).forEach(function (b) {
+        if (!b.reel || b.type !== 'REEL' || b.qty <= 0.05) return;
+        var it = byCode[String(b.item)] || DB.get('Items', b.item) || {}, pt = pts[it.paperType] || {}, r = RL[b.reel] || {};
+        var co = (b.owner || 'QP') === 'QP' ? 'كويك باك' : ((cus[b.ownerParty] || {}).nameAr || b.ownerParty || '');
+        out.push([co, pt.nameAr || it.nameAr || '', num(it.width), num(it.gsm), it.code || b.item, '', b.reel, String(r.rdate || r.date || '').substring(0, 10), num(it.stdCost) || num(pt.costKg), '']);
+      });
+      out.sort(function (a, b) { return String(a[0]).localeCompare(String(b[0]), 'ar') || String(a[1]).localeCompare(String(b[1]), 'ar') || String(a[6]).localeCompare(String(b[6])); });
+      return [head].concat(out);
+    }
+    if (kind === 'FG') {
+      var cus2 = DB.map('Customers');
+      var fg = items.filter(function (x) { return x.type === 'FG' || x.type === 'TRD'; }).map(function (x) {
+        return [(cus2[x.customer] || {}).nameAr || x.customer || '', x.batch || '', x.nameAr || '', x.code, x.unit || 'قطعة', '', num(x.stdCost), ''];
+      });
+      fg.sort(function (a, b) { return String(a[0]).localeCompare(String(b[0]), 'ar') || String(a[1]).localeCompare(String(b[1])); });
+      return [['العميل', 'P', 'الصنف', 'كود الصنف', 'الوحدة', 'الكمية', 'السعر', 'القيمة']].concat(fg);
+    }
+    // الوحدة بتتاخد من نسخة «S» لو الصنف الأصلي مالوش وحدة
+    // المستلزمات: كل الأصناف الشغالة (من غير الأصناف المكررة اللي اتعملت بالاستيراد من غير وحدة، ولا نسخة «S» من صنف موجود)
+    var GRP = { INK: 'الاحبار', SUP: 'مواد المساعده', PKG: 'مواد التعبئة والتغليف', SPR: 'قطع الغيار والصيانه' }, ORD = { SUP: 1, INK: 2, PKG: 3, SPR: 4 };
+    var sup = items.filter(function (x) {
+      if (!GRP[x.type]) return false;
+      var c = String(x.code);
+      if (/^S\d{1,3}$/.test(c) && !String(x.unit || '').trim()) return false;
+      if (/^S\d{4,}$/.test(c) && byCode[c.substring(1)]) return false;
+      return true;
+    });
+    sup.sort(function (a, b) { return (ORD[a.type] - ORD[b.type]) || String(a.code).localeCompare(String(b.code), undefined, { numeric: true }); });
+    return [['المجموعة', 'كود الصنف', 'اسم الصنف', 'الوحدة', 'الكمية', 'السعر', 'القيمة']].concat(sup.map(function (x) { var cp = byCode['S' + x.code] || {}; return [GRP[x.type], x.code, x.nameAr || '', x.unit || cp.unit || '', '', num(x.stdCost) || num(cp.stdCost), '']; }));
   }
 };
 
@@ -14895,7 +14927,21 @@ ROUTES.stockimport = function (c) {
     }).catch(fail);
   };
   $('#imMode').onchange = function () { $('#imMissW').style.display = this.value === 'COUNT' ? '' : 'none'; P = null; $('#imGo').disabled = true; }; $('#imMode').onchange();
-  $('#imTpl').onclick = function () { var k = $('#imKind').value || 'REEL'; api('stock.importTemplate', { kind: k }).then(function (h) { csv(h[0].map(function (x) { return { l: x, k: x }; }), [], 'قالب_جرد_' + k); }).catch(fail); };
+  // القالب نازل بالأكواد والأسماء الحالية: الكمية × السعر = القيمة (معادلة في الإكسيل)
+  $('#imTpl').onclick = function () {
+    var k = $('#imKind').value || 'REEL';
+    Promise.all([api('stock.importTemplate', { kind: k }), loadXLSX()]).then(function (res) {
+      var h = res[0], X = res[1], head = h[0], qi = head.indexOf('الكمية'), pi = head.indexOf('السعر'), vi = head.indexOf('القيمة');
+      var col = function (i) { return X.utils.encode_col(i); };
+      var ws = X.utils.aoa_to_sheet(h.map(function (r) { return r.map(function (v) { return v === '' ? null : v; }); }));
+      if (vi >= 0 && qi >= 0 && pi >= 0) for (var r = 1; r < h.length; r++) ws[X.utils.encode_cell({ r: r, c: vi })] = { t: 'n', f: 'IF(OR(' + col(qi) + (r + 1) + '="",' + col(pi) + (r + 1) + '=""),"",' + col(qi) + (r + 1) + '*' + col(pi) + (r + 1) + ')' };
+      ws['!cols'] = head.map(function (x) { return { wch: /اسم|الصنف|الشركة|العميل/.test(x) ? 34 : 12 }; });
+      var wb = X.utils.book_new(); wb.Workbook = { Views: [{ RTL: true }] };
+      X.utils.book_append_sheet(wb, ws, { REEL: 'بكر', SUP: 'مستلزمات', FG: 'منتج تام' }[k] || k);
+      X.writeFile(wb, 'قالب_رصيد_' + ({ REEL: 'البكر', SUP: 'المستلزمات', FG: 'المنتج_التام' }[k] || k) + '.xlsx');
+      toast((S.lang === 'en' ? 'Template rows: ' : 'القالب فيه ') + (h.length - 1) + (S.lang === 'en' ? '' : ' صنف — اكتب الكمية والسعر قدام كل واحد'), 'ok');
+    }).catch(fail);
+  };
   var ST = { ok: ['ok', L2('تمام', 'OK')], new: ['info', L2('جديد', 'New')], err: ['bad', L2('خطأ', 'Error')], skip: ['muted', L2('متجاهل', 'Skipped')], missing: ['warn', L2('عجز', 'Missing')] };
   function show(R) {
     var cnt = R.count, kindL = { REEL: L2('بكر', 'Reels'), SUP: L2('مستلزمات', 'Supplies'), FG: L2('منتج تام', 'Finished goods') }[R.kind];
