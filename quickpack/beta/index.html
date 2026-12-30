@@ -5140,6 +5140,8 @@ function route_(user, a, p) {
     case 'rep.stages': return REP.stages(p);
     case 'rep.incomplete': return REP.incomplete(p);
     case 'rep.docState': return REP.docState(p);
+    case 'rep.dupNames': return DEDUPE.scan(user);
+    case 'dedupe.del': return DEDUPE.merge(user, p);
     case 'rep.taxInvoices': req_(user, 'finance'); return REP.taxInvoices(p);   // الفواتير الضريبية بيع / شراء — إجمالي وتفصيلي
     case 'rep.docCycle': return REP.docCycle(user, p);   // متابعة الدورة المستندية
     case 'rep.shifts': return REP.shifts(p);
@@ -6496,6 +6498,7 @@ var STOCKIMP = {
   },
   /** إنشاء المستندات (مسودات تمشي في الدورة العادية) */
   commit: function (user, p) {
+    if (String(U.setting('IMPORT_ADMIN_ONLY', '1')) === '1' && !user.isAdmin) throw new Error('ERR_PERM');   // رفع الأرصدة والجرد: من حساب الأدمن بس (لحد ما يتغيّر الإعداد)
     var A = this.analyze(user, p), opts = p.opts || {}, date = p.date || U.today(), importId = U.uid(), docs = [];
     var errs = A.rows.filter(function (o) { return o.status === 'err'; });
     if (errs.length && !opts.ignoreErrors) throw new Error('ERR_IMPORT_ROWS ' + errs.length);
@@ -10239,6 +10242,100 @@ var FX = {
   }
 };
 
+/**
+ * 34_Dedupe.gs : تنظيف الأسماء المكررة في البيانات الأساسية قبل التشغيل الفعلي
+ *  - scan: يجمّع الأسماء المتشابهة (نفس الاسم بعد توحيد الحروف والمسافات، أو اسم قريب جدًا) في العملاء والموردين
+ *    والأصناف (منتج تام / بكر / مستلزمات) وشركات الورق وأنواع الورق، ومعاها عدد الاستخدام لكل كود واقتراح الكود اللي يفضل
+ *  - merge: الأدمن بس — يحوّل كل الحركات والربط من الأكواد المكررة للكود اللي اختاره، ويمسح المكرر
+ */
+var DEDUPE = {
+  norm: function (s) {
+    var k = String(s === null || s === undefined ? '' : s).replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').toLowerCase();
+    k = k.replace(/ش\s*\.?\s*م\s*\.?\s*م/g, '').replace(/(^|\s)(شركه|الشركه|مؤسسه|موسسه|مصنع|co\.?|company|ltd)(?=\s|$)/g, ' ');
+    return k.replace(/[^a-z0-9\u0600-\u06FF]+/g, '');
+  },
+  dice: function (x, y) {
+    if (x === y) return 1; if (x.length < 2 || y.length < 2) return 0;
+    var A = {}, B = {}, n = 0, t = 0, b, i;
+    for (i = 0; i < x.length - 1; i++) { b = x.substr(i, 2); A[b] = (A[b] || 0) + 1; }
+    for (i = 0; i < y.length - 1; i++) { b = y.substr(i, 2); B[b] = (B[b] || 0) + 1; }
+    for (b in A) { t += A[b]; if (B[b]) n += Math.min(A[b], B[b]); } for (b in B) t += B[b];
+    return 2 * n / t;
+  },
+  /** عدد الاستخدام لكل كود في الحركات والربط */
+  usage_: function () {
+    var u = { Customers: {}, Suppliers: {}, Items: {}, Makers: {}, PaperTypes: {} }, inc = function (t, k) { if (k === '' || k === null || k === undefined) return; k = String(k); u[t][k] = (u[t][k] || 0) + 1; };
+    DB.all('Docs').forEach(function (d) { var pt = d.partyType || ((DOCTYPES[d.type] || {}).party === 'SUPP' ? 'SUPP' : 'CUST'); if (d.party) inc(pt === 'SUPP' ? 'Suppliers' : 'Customers', d.party); });
+    DB.all('DocLines').forEach(function (l) { if (l.item) inc('Items', l.item); });
+    DB.all('Reels').forEach(function (r) { if (r.item) inc('Items', r.item); });
+    DB.all('Items').forEach(function (i) { if (i.maker) inc('Makers', i.maker); if (i.paperType) inc('PaperTypes', i.paperType); if (i.customer) inc('Customers', i.customer); });
+    DB.all('Makers').forEach(function (m) { if (m.supplier) inc('Suppliers', m.supplier); });
+    return u;
+  },
+  GROUPS: [
+    { t: 'Customers', ar: 'العملاء', near: true },
+    { t: 'Suppliers', ar: 'الموردين', near: true },
+    { t: 'Makers', ar: 'شركات الورق (المصانع)', near: true },
+    { t: 'PaperTypes', ar: 'أنواع الورق', near: true },
+    { t: 'Items', ar: 'أصناف المنتج التام', types: ['FG', 'TRD'], by: function (i) { return String(i.customer || '') + '|' + String(i.unit || ''); } },
+    { t: 'Items', ar: 'خامات البكر', types: ['REEL'], by: function (i) { return [i.paperType, U.n(i.width), U.n(i.gsm), i.maker].join('|'); }, sameSpec: true },
+    { t: 'Items', ar: 'المستلزمات والأحبار والتعبئة وقطع الغيار', types: ['SUP', 'INK', 'PKG', 'SPR', 'CONS', 'RAW'], by: function (i) { return String(i.type || '') + '|' + String(i.unit || ''); } }
+  ],
+  scan: function (user) {
+    AUTH.require(user, 'admin,finance,cfo,store,sales,purchasing');
+    var self = this, U0 = this.usage_(), out = [];
+    this.GROUPS.forEach(function (G) {
+      var rows = DB.all(G.t).filter(function (r) { return !G.types || G.types.indexOf(String(r.type || '')) >= 0; });
+      var key = TABLES[G.t].key, buckets = {}, groups = [];
+      rows.forEach(function (r) {
+        var nm = self.norm(r.nameAr || r.name || ''); if (!nm && !G.sameSpec) return;
+        var bk = (G.by ? G.by(r) + '#' : '') + (G.sameSpec ? '' : nm);
+        (buckets[bk] = buckets[bk] || []).push(r);
+      });
+      Object.keys(buckets).forEach(function (b) { if (buckets[b].length > 1) groups.push({ how: G.sameSpec ? 'spec' : 'same', rows: buckets[b] }); });
+      if (G.near) {   // أسماء قريبة جدًا (غلطة حرف أو حرفين) — لسه مش في مجموعة واحدة
+        var singles = Object.keys(buckets).filter(function (b) { return buckets[b].length === 1; }).map(function (b) { return { k: b, r: buckets[b][0] }; }), used = {};
+        for (var i = 0; i < singles.length; i++) {
+          if (used[i] || singles[i].k.length < 5) continue; var g = [singles[i].r];
+          for (var j = i + 1; j < singles.length; j++) { if (used[j] || singles[j].k.length < 5) continue; if (Math.abs(singles[i].k.length - singles[j].k.length) > 3) continue; if (self.dice(singles[i].k, singles[j].k) >= 0.88) { g.push(singles[j].r); used[j] = 1; } }
+          if (g.length > 1) { used[i] = 1; groups.push({ how: 'near', rows: g }); }
+        }
+      }
+      groups.forEach(function (g) {
+        var list = g.rows.map(function (r) { var c = String(r[key]); return { code: c, name: r.nameAr || r.name || '', uses: U0[G.t][c] || 0, active: !(r.active === false || r.active === 'FALSE' || r.active === 'false'),
+          info: G.t === 'Items' ? [r.type, r.unit, r.customer, U.n(r.width) ? r.width + '×' + r.gsm : ''].filter(Boolean).join(' · ') : G.t === 'Customers' ? [r.salesCode, r.phone].filter(Boolean).join(' · ') : G.t === 'Suppliers' ? [r.category, r.phone].filter(Boolean).join(' · ') : '' }; });
+        list.sort(function (a, b) { return (b.active - a.active) || (b.uses - a.uses) || String(a.code).localeCompare(String(b.code)); });
+        out.push({ t: G.t, group: G.ar, how: g.how, keep: list[0].code, rows: list });
+      });
+    });
+    return out;
+  },
+  /** دمج: كل المكرر يتحوّل للكود اللي يفضل، وبعدين يتمسح */
+  merge: function (user, p) {
+    AUTH.require(user, 'admin'); if (!user.isAdmin) throw new Error('ERR_PERM');
+    var t = String(p.t || ''), keep = String(p.keep || ''), drop = (p.drop || []).map(String).filter(function (x) { return x && x !== keep; });
+    if (['Customers', 'Suppliers', 'Items', 'Makers', 'PaperTypes'].indexOf(t) < 0) throw new Error('ERR_TABLE');
+    if (!DB.get(t, keep)) throw new Error('ERR_NOTFOUND ' + keep);
+    if (!drop.length) throw new Error('ERR_REQ drop');
+    var D = {}; drop.forEach(function (x) { if (!DB.get(t, x)) throw new Error('ERR_NOTFOUND ' + x); D[x] = 1; });
+    if (t === 'Items') { var k0 = DB.get('Items', keep); drop.forEach(function (x) { var it = DB.get('Items', x); if (String(it.type || '') !== String(k0.type || '') || String(it.unit || '') !== String(k0.unit || '')) throw new Error('ERR_MERGE_TYPE ' + x); }); }
+    var n = 0, re = function (tb, fld, flt) { var keyF = TABLES[tb].key; DB.all(tb).forEach(function (r) { if (D[String(r[fld])] && (!flt || flt(r))) { var pt = {}; pt[fld] = keep; DB.update(tb, r[keyF], pt); n++; } }); };
+    var isSupp = function (r) { var pt = r.partyType || ((DOCTYPES[r.type] || {}).party === 'SUPP' ? 'SUPP' : 'CUST'); return pt === 'SUPP'; };
+    if (t === 'Customers') {
+      re('Docs', 'party', function (r) { return !isSupp(r); }); re('DocLines', 'party', function (r) { return r.partyType !== 'SUPP'; }); re('GL', 'party', function (r) { return r.partyType !== 'SUPP'; });
+      re('Stock', 'party'); re('Stock', 'ownerParty'); re('Reels', 'ownerParty'); re('Batches', 'customer'); re('Plans', 'customer'); re('Items', 'customer');
+    } else if (t === 'Suppliers') {
+      re('Docs', 'party', isSupp); re('DocLines', 'party', function (r) { return r.partyType === 'SUPP'; }); re('GL', 'party', function (r) { return r.partyType === 'SUPP'; });
+      re('Stock', 'party'); re('Stock', 'ownerParty'); re('Reels', 'ownerParty'); re('Makers', 'supplier');
+    } else if (t === 'Items') { re('DocLines', 'item'); re('Stock', 'item'); re('Reels', 'item'); re('Batches', 'item'); }
+    else if (t === 'Makers') { re('Items', 'maker'); if (TABLES.PaperPrices) re('PaperPrices', 'maker'); }
+    else if (t === 'PaperTypes') { re('Items', 'paperType'); ['pFace', 'pFl1', 'pMed', 'pFl2', 'pBack'].forEach(function (f) { re('Plans', f); }); }
+    drop.forEach(function (x) { DB.remove(t, x); });
+    audit_(user.username, 'MASTER_MERGE', t, keep, { drop: drop, moved: n });
+    return { t: t, keep: keep, dropped: drop, moved: n };
+  }
+};
+
 /** ELG MAX — أيقونة التاب الموحّدة (الصورة نفسها متخزنة على موقع الشركة) */
 var ELG_ICON = 'https://cdn.jsdelivr.net/gh/Mohamedelgazar-13/elgmax-site@main/icon.png';
 function elgFav_(o) { try { return o.setFaviconUrl(ELG_ICON); } catch (e) { return o; } }
@@ -10324,7 +10421,7 @@ var I18N = {
   stock: ['أرصدة المخازن', 'Stock balances'], card: ['كارتة صنف', 'Item card'], reels: ['البكر المتاح', 'Reels on hand'], value: ['القيمة', 'Value'], avgCost: ['متوسط التكلفة', 'Avg cost'],
   tb: ['ميزان المراجعة', 'Trial balance'], ledger: ['دفتر الأستاذ / كشف حساب', 'Ledger / statement'], statements: ['القوائم المالية', 'Financial statements'], aging: ['أعمار الديون', 'Aging'],
   controls: ['تقرير الرقابة والمراجعة', 'Controls & audit exceptions'], printsT: ['سجل طباعة المستندات', 'Document print log'], reconcile: ['مطابقة الأرصدة', 'Balance reconciliation'], pipeline: ['العمليات المتأخرة بين الإدارات', 'Inter-department delays'],
-  incomplete: ['المستندات غير المكتملة', 'Incomplete documents'], docStateT: ['المستندات المفتوحة وحالة الاعتماد', 'Open documents & approval state'], shifts: ['تحليل الورديات', 'Shift analysis'], salesAn: ['تحليل المبيعات', 'Sales analysis'], purAn: ['تحليل المشتريات', 'Purchase analysis'],
+  incomplete: ['المستندات غير المكتملة', 'Incomplete documents'], docStateT: ['المستندات المفتوحة وحالة الاعتماد', 'Open documents & approval state'], dedupeT: ['تنظيف الأسماء المكررة', 'Duplicate names cleanup'], shifts: ['تحليل الورديات', 'Shift analysis'], salesAn: ['تحليل المبيعات', 'Sales analysis'], purAn: ['تحليل المشتريات', 'Purchase analysis'],
   batchCosts: ['تكاليف الباتشات', 'Batch costs'], wasteBalT: ['ميزان البكر والهالك', 'Reel balance & waste'], pricingT: ['تسعير المنتج التام', 'Product pricing'], profitT: ['ربحية الباتشات', 'Batch profitability'], tonCostsT: ['تكلفة التشغيل للطن', 'Conversion cost / ton'], custAvT: ['القيمة المضافة وفئات العملاء', 'Customer added value & tiers'], return: ['رجوع للتعديل', 'Return for correction'], reopen: ['🔓 فك الاعتماد للتعديل', 'Reopen for editing'], unapprove: ['↩ فك اعتمادي (رجوع للمرحلة اللي قبلها)', 'Undo my approval (back one stage)'], runsT: ['ربط الباتشات (تشغيلة مربوطة)', 'Combined runs'], screenPermsT: ['صلاحيات الشاشات', 'Screen permissions'], audit: ['سجل المراجعة (Audit log)', 'Audit log'], gateReg: ['سجل البوابة (الأمن)', 'Gate register'], newGate: ['تسجيل حركة بوابة', 'New gate entry'],
   pendingGate: ['حركات مخزنية تنتظر تسجيل الأمن', 'Movements awaiting gate record'], dir: ['الاتجاه', 'Direction'], IN: ['دخول', 'In'], OUT: ['خروج', 'Out'], vehicle: ['رقم السيارة', 'Vehicle'], driver: ['السائق', 'Driver'],
   weightIn: ['وزن دخول', 'Weight in'], weightOut: ['وزن خروج', 'Weight out'], hrActions: ['شئون العاملين', 'HR actions'], attendance: ['الحضور بالورديات', 'Attendance by shift'], payroll: ['مسير الرواتب', 'Payroll'],
@@ -11109,7 +11206,7 @@ var IC = {
 function icon(k, sw) { if (k === 'doccycle') k = IC.layers ? 'layers' : 'inbox'; return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (sw || 1.6) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IC[k] || IC.doc) + '</svg>'; }
 /* أيقونة لكل شاشة (للقائمة والمربعات) حسب نوعها */
 var RT_IC = { dashboard: 'dashboard', inbox: 'inbox', doccycle: 'layers', batches: 'layers', runs: 'link', soprint: 'printer', boxstyles: 'box', printforms: 'printer', pricing: 'pricing', profit: 'reports', toncosts: 'coins', custav: 'pricing',
-  docstate: 'doc', stock: 'box', reels: 'reel', stockimport: 'upload', prints: 'printer', incomplete: 'alert', prodboard: 'dashboard', stagerep: 'pin', prodarchive: 'archive', floor: 'production', sfg: 'stores', incentives: 'coins', wastebal: 'scale',
+  docstate: 'doc', dedupe: 'grid', stock: 'box', reels: 'reel', stockimport: 'upload', prints: 'printer', incomplete: 'alert', prodboard: 'dashboard', stagerep: 'pin', prodarchive: 'archive', floor: 'production', sfg: 'stores', incentives: 'coins', wastebal: 'scale',
   treasury: 'finance', cheques: 'receipt', bankrec: 'bank', opening: 'book', analysis: 'reports', pipeline: 'layers', shifts: 'clock', salesan: 'reports', puran: 'reports', batchcosts: 'coins', gate: 'security',
   hractions: 'hr', attendance: 'clock', payroll: 'coins', appearance: 'palette', menuorder: 'menu', screenperms: 'lock', stageowners: 'lock', taxinv: 'coins', transrep: 'transport', userperms: 'lock', dailyrep: 'printer', datatools: 'upload', guide: 'book', tb: 'reports', income: 'reports' };
 function plainLbl(x) { return String(x || '').replace(/^[^\p{L}\p{N}(]+/u, ''); }   // من غير الإيموجي اللي في أول الاسم (الأيقونة الرفيعة مكانه)
@@ -11146,7 +11243,7 @@ var MENU = {
   transport: [D('TRIP'), D('STRN'), R('transrep', 'transRep'), TB('Vehicles'), TB('Zones'), TB('ShiftRoutes')],
   pricing: [R('pricing', 'pricingT'), R('profit', 'profitT'), R('toncosts', 'tonCostsT'), R('custav', 'custAvT'), TB('PriceTiers'), TB('PaperPrices'), TB('TonCosts')],
   reports: [R('docstate', 'docStateT'), R('analysis', 'analysisT'), R('dailyrep', 'dailyRep'), R('stagerep', 'stageRep'), R('complaints', 'complaintsRep'), R('pipeline', 'pipeline'), R('incomplete', 'incomplete'), R('shifts', 'shifts'), R('salesan', 'salesAn'), R('puran', 'purAn'), R('batchcosts', 'batchCosts'), R('wastebal', 'wasteBalT'), R('prints', 'printsT'), R('controls', 'controls'), R('audit', 'audit')],
-  masters: [TB('Classes'), TB('Customers'), TB('Suppliers'), TB('Items'), TB('Departments'), TB('CostCenters'), TB('Warehouses'), TB('PaperTypes'), TB('Makers'), TB('Lists'), TB('Employees')],
+  masters: [R('dedupe', 'dedupeT'), TB('Classes'), TB('Customers'), TB('Suppliers'), TB('Items'), TB('Departments'), TB('CostCenters'), TB('Warehouses'), TB('PaperTypes'), TB('Makers'), TB('Lists'), TB('Employees')],
   settings: [R('appearance', 'appearance'), R('menuorder', 'menuOrderT'), R('userperms', 'userPermsT'), R('screenperms', 'screenPermsT'), R('stageowners', 'stageOwnersT'), R('datatools', 'dataTools'), TB('Settings'), TB('Users')]
 };
 /* ترتيب أقسام القائمة الجانبية (الإعدادات ← ترتيب القائمة) */
@@ -14852,6 +14949,37 @@ ROUTES.doccycle = function (c, fixMod, embedded) {
   $('#dcM').onchange = function () { fillTypes(); draw(); }; $('#dcT').onchange = draw; $('#dcQ').oninput = draw; $('#dcMine').onchange = draw; $('#dcLate').onchange = draw;
   $('#dcF').onchange = load; $('#dcTo').onchange = load; $('#dcR').onclick = load;
   $('#dcX').onclick = function () { csv(cols, fl(), 'doc-cycle'); };
+  load();
+};
+/* تنظيف الأسماء المكررة: العملاء / الموردين / شركات الورق / أنواع الورق / الأصناف — المكرر بيتجمع مع اقتراح الكود اللي يفضل، والدمج للأدمن بس */
+ROUTES.dedupe = function (c) {
+  setTitle(t('dedupeT'));
+  var HOW = { same: tt('نفس الاسم', 'Same name'), near: tt('اسم قريب جدًا — راجعه', 'Very similar — check'), spec: tt('نفس المواصفات', 'Same spec') }, G = [], flt = '';
+  c.innerHTML = '<div class="card"><div class="toolbar"><select class="in" id="ddF" style="max-width:260px"></select><span class="sp"></span><button class="btn ghost" id="ddX">' + tt('⬇ تصدير القايمة Excel', '⬇ Export list') + '</button><button class="btn" id="ddR">' + t('refresh') + '</button></div><p class="small muted">' + tt('كل مجموعة فيها أسماء شكلها واحد. الكود اللي عليه «يفضل» هو اللي هيتبقى، والمعلّم عليهم «يدمج» حركاتهم بتتحوّل عليه وبعدين بيتمسحوا. الاقتراح: الكود النشط الأكتر استخدامًا.', 'Each group holds names that look the same. The «keep» code stays; ticked codes are moved onto it and removed.') + '</p><div id="ddB">' + t('loading') + '</div></div>';
+  function draw() {
+    var cats = {}; G.forEach(function (g) { cats[g.group] = (cats[g.group] || 0) + 1; });
+    $('#ddF').innerHTML = '<option value="">' + tt('كل المجموعات', 'All groups') + ' (' + G.length + ')</option>' + Object.keys(cats).map(function (k) { return '<option value="' + esc(k) + '"' + (k === flt ? ' selected' : '') + '>' + esc(k) + ' (' + cats[k] + ')</option>'; }).join('');
+    var list = G.map(function (g, i) { g._i = i; return g; }).filter(function (g) { return !flt || g.group === flt; });
+    if (!list.length) { $('#ddB').innerHTML = '<p class="green">' + tt('مفيش أسماء مكررة', 'No duplicates found') + '</p>'; return; }
+    $('#ddB').innerHTML = list.slice(0, 300).map(function (g) {
+      return '<div class="card" style="margin:8px 0;padding:8px"><div class="small"><b>' + esc(g.group) + '</b> — <span class="pill ' + (g.how === 'near' ? 'warn' : 'info') + '">' + HOW[g.how] + '</span></div><table class="t"><thead><tr><th>' + tt('يفضل', 'Keep') + '</th><th>' + tt('يدمج', 'Merge') + '</th><th>' + tt('الكود', 'Code') + '</th><th>' + tt('الاسم', 'Name') + '</th><th>' + tt('تفاصيل', 'Details') + '</th><th class="n">' + tt('مستخدم في', 'Used in') + '</th></tr></thead><tbody>' +
+        g.rows.map(function (r) { var k = r.code === g.keep; return '<tr' + (r.active ? '' : ' class="muted"') + '><td><input type="radio" name="dk' + g._i + '" data-dk="' + g._i + '" value="' + esc(r.code) + '"' + (k ? ' checked' : '') + '></td><td><input type="checkbox" data-dd="' + g._i + '" value="' + esc(r.code) + '"' + (k ? ' disabled' : (g.how === 'near' ? '' : ' checked')) + '></td><td>' + esc(r.code) + '</td><td>' + esc(r.name) + (r.active ? '' : ' <span class="small">(' + tt('موقوف', 'inactive') + ')</span>') + '</td><td class="small">' + esc(r.info || '') + '</td><td class="n">' + r.uses + '</td></tr>'; }).join('') + '</tbody></table>' +
+        (S.user.isAdmin ? '<div style="margin-top:4px"><button class="btn sm warn" data-ddgo="' + g._i + '">' + tt('دمج المعلّم في الكود المفضل', 'Merge ticked into kept code') + '</button></div>' : '') + '</div>';
+    }).join('') + (list.length > 300 ? '<p class="small muted">' + tt('ظاهر أول 300 مجموعة — اختار مجموعة من فوق', 'First 300 groups shown') + '</p>' : '');
+    $$('[data-dk]', c).forEach(function (rd) { rd.onchange = function () { var gi = rd.dataset.dk; $$('[data-dd="' + gi + '"]', c).forEach(function (cb) { cb.disabled = cb.value === rd.value; if (cb.disabled) cb.checked = false; }); }; });
+    $$('[data-ddgo]', c).forEach(function (b) { b.onclick = function () {
+      var gi = b.dataset.ddgo, g = G[+gi], keep = (($$('[data-dk="' + gi + '"]', c).filter(function (x) { return x.checked; })[0]) || {}).value, drop = $$('[data-dd="' + gi + '"]', c).filter(function (x) { return x.checked && !x.disabled; }).map(function (x) { return x.value; });
+      if (!keep || !drop.length) return toast(tt('اختار الكود اللي يفضل وعلّم اللي يدمج', 'Pick the kept code and tick codes to merge'), 'err');
+      var nm = function (cd) { var r = g.rows.filter(function (x) { return x.code === cd; })[0]; return cd + ' ' + (r ? r.name : ''); };
+      modal(tt('تأكيد الدمج', 'Confirm merge'), '<p>' + tt('هيفضل: ', 'Keep: ') + '<b>' + esc(nm(keep)) + '</b></p><p>' + tt('هيتدمج فيه ويتمسح: ', 'Merged and removed: ') + '<b>' + drop.map(function (x) { return esc(nm(x)); }).join('، ') + '</b></p><p class="small red">' + tt('كل الحركات اللي على الأكواد دي هتتحوّل للكود اللي يفضل، والخطوة دي مالهاش رجوع.', 'All their movements move to the kept code; this cannot be undone.') + '</p>',
+        [{ t: t('cancel') }, { t: tt('دمج', 'Merge'), cls: 'warn', fn: function (bg) { api('dedupe.del', { t: g.t, keep: keep, drop: drop }).then(function (r) { toast(tt('اتدمج — اتحوّل ', 'Merged — moved ') + r.moved + tt(' سطر', ' rows'), 'ok'); bg.remove(); return reloadMeta().then(load); }).catch(fail); return false; } }], { w: 520 });
+    }; });
+  }
+  function load() { $('#ddB').innerHTML = t('loading'); api('rep.dupNames', {}).then(function (r) { G = r || []; draw(); }).catch(fail); }
+  $('#ddF').onchange = function () { flt = this.value; draw(); };
+  $('#ddR').onclick = load;
+  $('#ddX').onclick = function () { var rows = []; G.forEach(function (g, i) { g.rows.forEach(function (r) { rows.push({ grp: i + 1, group: g.group, how: HOW[g.how], code: r.code, name: r.name, info: r.info, uses: r.uses, keep: r.code === g.keep ? tt('يفضل', 'keep') : tt('يدمج', 'merge') }); }); });
+    csv([{ l: tt('مجموعة', 'Group #'), k: 'grp' }, { l: tt('النوع', 'Kind'), k: 'group' }, { l: tt('السبب', 'Why'), k: 'how' }, { l: tt('الكود', 'Code'), k: 'code' }, { l: tt('الاسم', 'Name'), k: 'name' }, { l: tt('تفاصيل', 'Details'), k: 'info' }, { l: tt('مستخدم في', 'Uses'), k: 'uses' }, { l: tt('الاقتراح', 'Suggestion'), k: 'keep' }], rows, 'الأسماء-المكررة'); };
   load();
 };
 ROUTES.incomplete = function (c) {
