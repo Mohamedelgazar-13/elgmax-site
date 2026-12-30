@@ -933,6 +933,212 @@ function sCountSave() {
   api('stockCount', { warehouse: val('x_w'), date: val('x_d'), lines: lines }).then(function (r) { toast('\u0627\u062a\u0633\u0648\u0651\u0649 \u2014 \u0641\u0631\u0648\u0642: ' + r.diffs + ' \u2022 \u0642\u064a\u0645\u0629 ' + fm(r.value)); pgStock('count'); }).catch(err);
 }
 
+// ================= تحويل الأصناف (تجهيز): خام ← قطع / علبة / صنية / طبق =================
+var CV = { tab: 'rc', d: null, wh: '' }, CVE = null, CVO = null;
+var CV_EXPT = ['تغليف', 'تعبئة', 'إضافات', 'أجور', 'أخرى'];
+function cvN(v) { var n = Number(v); return isFinite(n) ? n : 0; }
+function cvR(v, d) { var p = Math.pow(10, d == null ? 2 : d); return Math.round((cvN(v) + 1e-9) * p) / p; }
+function cvItemsDl() { return '<datalist id="dl_cvi">' + M.items.filter(function (x) { return x['متاح'] !== 'لا'; }).map(function (i) { return '<option value="' + esc(i['الاسم']) + '">' + esc(i['كود'] + ' • ' + i['الوحدة']) + '</option>'; }).join('') + '</datalist>'; }
+function cvCost(code) { var c = CV.d && CV.d.costs && CV.d.costs[code]; if (c > 0) return c; var it = byCode(M.items, code); return it ? cvN(it['تكلفة قياسية']) : 0; }
+function cvSug(uc, pct) { return uc > 0 ? Math.ceil(uc * (1 + cvN(pct) / 100) * 2 - 1e-9) / 2 : 0; }
+function cvLoad() { return api('convRecipes', CV.wh).then(function (d) { CV.d = d; return d; }); }
+function pgConv(tab) {
+  CUR = 'conv'; if (tab) CV.tab = tab; if (!CV.wh) CV.wh = defWh(lsGet('erp_br', ME.branch || ''));
+  var T = [['rc', 'معايير التحويل والتكلفة'], ['new', 'أمر تحويل (تجهيز)'], ['log', 'سجل التحويلات']];
+  $('main').innerHTML = '<h2>تحويل الأصناف (تجهيز)</h2><div class="tabs">' + T.map(function (t) { return '<button class="tab' + (t[0] === CV.tab ? ' on' : '') + '" onclick="pgConv(\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('') + '</div><div class="card" id="cvb"><p class="muted">جاري التحميل…</p></div>';
+  return cvLoad().then(function () { ({ rc: cvRc, 'new': function () { cvNew(); }, log: cvLog })[CV.tab](); }).catch(function (e) { err(e); if ($('cvb')) $('cvb').innerHTML = '<p class="bad">' + esc(e && e.message || e) + '</p>'; });
+}
+// ----- المعايير -----
+function cvRc() {
+  var L = CV.d.recipes, cm = can('master');
+  var rows = L.map(function (r) {
+    var c = r.calc, mg = r.price > 0 ? r.margin : null;
+    return [{ h: '<b>' + esc(r.name) + '</b>' + (r.active ? '' : ' <span class="pill off">مقفول</span>'), v: r.name }, r.outName, { h: fm(r.qty, 3) + ' ' + esc(r.outUnit), v: r.qty }, c.compCost, c.expCost, c.total,
+      { h: '<b>' + fm(r.unitCost) + '</b>', c: 'num', v: r.unitCost }, r.price || 0,
+      mg == null ? { h: '<span class="muted">بدون سعر</span>', v: '' } : { h: fm(mg, 1) + '%', c: 'num ' + (mg < 0 ? 'bad' : mg < 15 ? 'warn' : 'good'), v: mg },
+      { h: fm(r.suggest) + ' <small class="muted">(+' + fm(r.pct, 0) + '%)</small>', c: 'num', v: r.suggest },
+      { h: '<button class="btn sm alt" onclick="cvEdit(\'' + esc(r.code) + '\')">' + (cm ? 'تعديل' : 'تفاصيل') + '</button> ' + (can('stock') && r.active ? '<button class="btn sm" onclick="CV.tab=\'new\';pgConv().then(function(){cvOPick(\'' + esc(r.code) + '\')})">تنفيذ</button> ' : '') + (cm && r.suggest > 0 && Math.abs(r.suggest - r.price) > 0.004 ? '<button class="btn sm warn" onclick="cvPrice(\'' + esc(r.out) + '\',' + r.suggest + ')">اعتمد ' + fm(r.suggest) + '</button>' : ''), v: '' }];
+  });
+  $('cvb').innerHTML = '<div class="filters"><label>التكلفة من مخزن<select id="cv_wh" onchange="CV.wh=this.value;cvLoad().then(cvRc).catch(err)">' + whOpts('كل المخازن').replace('value="' + esc(CV.wh) + '"', 'value="' + esc(CV.wh) + '" selected') + '</select></label>' + (cm ? '<button class="btn" onclick="cvEdit()">+ معيار جديد</button>' : '') + '</div>' +
+    (L.length ? tbl(['المعيار', 'المنتج الناتج', 'كمية الناتج', 'تكلفة الخامات', 'المصاريف', 'إجمالي الدفعة', 'تكلفة الوحدة', 'سعر البيع', 'الهامش %', 'السعر المقترح', ''], rows, { title: 'معايير تحويل الأصناف' }) : '<p class="muted">مفيش معايير لسه. اعمل معيار لكل منتج مجهز (علبة رمان حب، طبق فواكه، علبة عصير…).</p>') +
+    '<p class="muted">التكلفة بأسعار المخزون الحالية (متوسط الرصيد، وإلا آخر شراء). الهامش = (سعر البيع − التكلفة) ÷ سعر البيع. السعر المقترح = التكلفة + نسبة الربح المطلوبة، مقرّب لأعلى لأقرب نص جنيه.</p>';
+}
+function cvEdit(code) {
+  var r = code ? CV.d.recipes.filter(function (x) { return x.code === code; })[0] : null;
+  CVE = r ? { code: r.code, name: r.name, out: r.out, outName: r.outName, qty: r.qty, pct: r.pct, notes: r.notes, active: r.active,
+    comps: r.calc.comps.map(function (c) { return { item: c.item, name: c.name, qty: c.qty, yld: c.yld, act: c.actYld }; }), exps: r.exps.map(function (e) { return { type: e.type, name: e.name, per: e.per === 'b' ? 'b' : 'u', amount: e.amount }; }) }
+    : { code: '', name: '', out: '', outName: '', qty: 1, pct: 30, notes: '', active: true, comps: [{ yld: 100 }], exps: [] };
+  var ro = !can('master');
+  modal(r ? 'معيار: ' + r.name : 'معيار تحويل جديد', cvItemsDl() +
+    '<div class="grid3"><label>اسم المعيار<input id="ce_nm" value="' + esc(CVE.name) + '" placeholder="مثال: علبة رمان حب 250 جم" oninput="CVE.name=this.value"></label>' +
+    '<label>المنتج الناتج (صنف في شجرة الأصناف)<input id="ce_out" list="dl_cvi" value="' + esc(CVE.outName) + '" onchange="cvEOut(this.value)"></label>' +
+    '<label>كمية الناتج للدفعة <span id="ce_ou" class="muted"></span><input id="ce_q" type="number" min="0" step="any" value="' + esc(CVE.qty) + '" oninput="CVE.qty=this.value;cvESum()"></label></div>' +
+    '<h4>المكونات (الخامات والعلب/التغليف من المخزن)</h4><div class="tw"><table id="ce_c"></table></div><div class="row"><button class="btn sm alt" onclick="CVE.comps.push({yld:100});cvEDraw()">+ مكوّن</button></div>' +
+    '<p class="muted" style="margin:4px 0">التصافي = كام في المية من الخام بيدخل المنتج بعد التقشير والتنضيف. مثال: 1 كجم رمان بيطلع 0.45 كجم حب = 45%. اكتب الصافي اللي جوّه المنتج والبرنامج يحسب الخام المطلوب (أو العكس). العلب والأكياس اللي ليها رصيد في المخزن حطها هنا بتصافي 100%.</p>' +
+    '<h4>مصاريف مش من المخزن (تغليف / تعبئة / إضافات / أجور)</h4><div class="tw"><table id="ce_e"></table></div><div class="row"><button class="btn sm alt" onclick="CVE.exps.push({type:\'تغليف\',per:\'u\'});cvEDraw()">+ مصروف</button></div>' +
+    '<div class="grid3"><label>نسبة الربح المطلوبة % (على التكلفة)<input id="ce_p" type="number" step="any" value="' + esc(CVE.pct) + '" oninput="CVE.pct=this.value;cvESum()"></label><label>ملاحظات<input id="ce_n" value="' + esc(CVE.notes) + '" oninput="CVE.notes=this.value"></label>' +
+    '<label>الحالة<select id="ce_a" onchange="CVE.active=this.value===\'1\'">' + opts([['1', 'متاح'], ['0', 'مقفول']], CVE.active ? '1' : '0') + '</select></label></div>' +
+    '<div id="ce_s"></div><div class="row">' + (ro ? '' : '<button class="btn" onclick="cvESave()">حفظ المعيار</button>' + (r ? ' <button class="btn danger sm" onclick="cvEDel(\'' + esc(r.code) + '\')">حذف</button>' : '')) + ' <button class="btn alt" onclick="closeModal()">إغلاق</button></div>', true);
+  cvEDraw();
+}
+function cvEOut(t) { var it = resolveItem(t); if (!it) { toast('صنف غير موجود — اعمله الأول في شجرة الأصناف', true); CVE.out = ''; CVE.outName = ''; $('ce_out').value = ''; cvESum(); return; } CVE.out = it['كود']; CVE.outName = it['الاسم']; if (!CVE.name) { CVE.name = it['الاسم']; $('ce_nm').value = CVE.name; } cvESum(); }
+function cvEDraw() {
+  $('ce_c').innerHTML = '<thead><tr><th>الصنف</th><th>الخام المطلوب</th><th>التصافي %</th><th>الصافي في المنتج</th><th>تكلفة الوحدة</th><th>التكلفة</th><th></th></tr></thead><tbody>' + CVE.comps.map(function (c, i) {
+    var it = c.item ? byCode(M.items, c.item) : null, u = it ? esc(it['الوحدة'] || '') : '';
+    return '<tr><td><input class="wide" list="dl_cvi" value="' + esc(c.name || '') + '" onchange="cvECItem(' + i + ',this.value)"></td>' +
+      '<td><input type="number" min="0" step="any" id="ceq' + i + '" value="' + esc(c.qty == null ? '' : c.qty) + '" oninput="cvECQ(' + i + ',\'qty\',this.value)" style="width:90px"> ' + u + '</td>' +
+      '<td><input type="number" min="0" step="any" id="cey' + i + '" value="' + esc(c.yld == null ? 100 : c.yld) + '" oninput="cvECQ(' + i + ',\'yld\',this.value)" style="width:70px">' + (c.act != null ? '<br><small class="muted" title="متوسط آخر أوامر تحويل فيها وزن القشر">الفعلي ' + fm(c.act, 1) + '% <a href="#" onclick="cvECQ(' + i + ',\'yld\',' + c.act + ');$(\'cey' + i + '\').value=' + c.act + ';return false">استخدمه</a></small>' : '') + '</td>' +
+      '<td><input type="number" min="0" step="any" id="cen' + i + '" value="' + esc(c.qty ? cvR(cvN(c.qty) * cvN(c.yld == null ? 100 : c.yld) / 100, 3) : '') + '" oninput="cvECQ(' + i + ',\'net\',this.value)" style="width:90px"> ' + u + '</td>' +
+      '<td class="num" id="ceu' + i + '"></td><td class="num" id="cet' + i + '"></td><td><button class="btn sm danger" onclick="CVE.comps.splice(' + i + ',1);cvEDraw()">✕</button></td></tr>';
+  }).join('') + '</tbody>';
+  $('ce_e').innerHTML = '<thead><tr><th>النوع</th><th>البيان</th><th>المبلغ</th><th>محسوب</th><th></th></tr></thead><tbody>' + CVE.exps.map(function (e, i) {
+    return '<tr><td><select onchange="CVE.exps[' + i + '].type=this.value">' + opts(CV_EXPT, e.type || 'أخرى') + '</select></td><td><input value="' + esc(e.name || '') + '" placeholder="مثال: علبة بلاستيك + لزق" oninput="CVE.exps[' + i + '].name=this.value"></td>' +
+      '<td><input type="number" min="0" step="any" value="' + esc(e.amount == null ? '' : e.amount) + '" oninput="CVE.exps[' + i + '].amount=this.value;cvESum()" style="width:90px"></td>' +
+      '<td><select onchange="CVE.exps[' + i + '].per=this.value;cvESum()">' + opts([['u', 'لكل وحدة ناتج'], ['b', 'للدفعة كلها']], e.per || 'u') + '</select></td><td><button class="btn sm danger" onclick="CVE.exps.splice(' + i + ',1);cvEDraw()">✕</button></td></tr>';
+  }).join('') + '</tbody>';
+  cvESum();
+}
+function cvECItem(i, t) { var it = resolveItem(t), c = CVE.comps[i]; if (!it) { toast('صنف غير موجود', true); c.item = ''; c.name = ''; cvEDraw(); return; } c.item = it['كود']; c.name = it['الاسم']; c.act = null; cvEDraw(); }
+function cvECQ(i, k, v) {
+  var c = CVE.comps[i]; if (!c) return; var y = function () { var x = cvN(c.yld); return x > 0 ? x : 100; };
+  if (k === 'qty') { c.qty = v; var n = $('cen' + i); if (n) n.value = v === '' ? '' : cvR(cvN(v) * y() / 100, 3); }
+  else if (k === 'yld') { c.yld = v; var q = $('ceq' + i), n2 = $('cen' + i); if (n2 && n2.value !== '' && q) { c.qty = cvR(cvN(n2.value) / y() * 100, 3); q.value = c.qty; } }
+  else { var q2 = $('ceq' + i); c.qty = v === '' ? '' : cvR(cvN(v) / y() * 100, 3); if (q2) q2.value = c.qty; }
+  cvESum();
+}
+function cvECalc(e) {
+  var q = cvN(e.qty) > 0 ? cvN(e.qty) : 1, cc = 0, ec = 0;
+  e.comps.forEach(function (c, i) { var uc = c.item ? cvCost(c.item) : 0, t = cvN(c.qty) * uc; cc += t; var a = $('ceu' + i), b = $('cet' + i); if (a) a.textContent = c.item ? fm(uc) : ''; if (b) b.textContent = c.item ? fm(t) : ''; });
+  e.exps.forEach(function (x) { ec += x.per === 'b' ? cvN(x.amount) : cvN(x.amount) * q; });
+  var tot = cc + ec; return { q: q, cc: cc, ec: ec, tot: tot, uc: tot / q };
+}
+function cvESum() {
+  var s = cvECalc(CVE), it = CVE.out ? byCode(M.items, CVE.out) : null, pr = it ? cvN(it['سعر البيع']) : 0, pu = pr - s.uc, mg = pr > 0 ? pu / pr * 100 : 0, sg = cvSug(s.uc, CVE.pct);
+  if ($('ce_ou')) $('ce_ou').textContent = it ? '(' + (it['الوحدة'] || '') + ')' : '';
+  $('ce_s').innerHTML = '<div class="ig"><div class="k b"><small>تكلفة الخامات</small><b>' + fm(s.cc) + '</b></div><div class="k o"><small>المصاريف</small><b>' + fm(s.ec) + '</b></div><div class="k b"><small>إجمالي الدفعة (' + fm(s.q, 3) + ')</small><b>' + fm(s.tot) + '</b></div><div class="k o"><small>تكلفة الوحدة</small><b>' + fm(s.uc) + '</b></div>' +
+    '<div class="k ' + (pr && pu < 0 ? 'r' : 'g') + '"><small>سعر البيع الحالي • الهامش</small><b>' + (pr ? fm(pr) + ' • ' + fm(mg, 1) + '%' : 'بدون سعر') + '</b></div><div class="k g"><small>السعر المقترح (+' + fm(cvN(CVE.pct), 0) + '%)</small><b>' + fm(sg) + '</b></div></div>' +
+    (CVE.code && CVE.out && can('master') && sg > 0 && Math.abs(sg - pr) > 0.004 ? '<div class="row"><button class="btn sm warn" onclick="cvPrice(\'' + esc(CVE.out) + '\',' + sg + ')">اعتمد ' + fm(sg) + ' سعر بيع لـ ' + esc(CVE.outName) + '</button></div>' : '') +
+    '<p class="muted">الأرقام دي تقديرية بأسعار المخزون الحالية. التكلفة الحقيقية بتتحسب في أمر التحويل من الخامات اللي اتصرفت فعلاً.</p>';
+}
+function cvESave() {
+  if (!CVE.out) return toast('اختار المنتج الناتج', true);
+  var comps = CVE.comps.filter(function (c) { return c.item && cvN(c.qty) > 0; }).map(function (c) { return { item: c.item, qty: cvN(c.qty), yld: cvN(c.yld) > 0 ? cvN(c.yld) : 100 }; });
+  if (!comps.length) return toast('أضف مكوّن واحد على الأقل بكميته', true);
+  api('convRecipeSave', { code: CVE.code, name: CVE.name, out: CVE.out, qty: cvN(CVE.qty), pct: CVE.pct, notes: CVE.notes, active: CVE.active, comps: comps,
+    exps: CVE.exps.filter(function (e) { return cvN(e.amount) > 0; }).map(function (e) { return { type: e.type || 'أخرى', name: e.name || '', per: e.per || 'u', amount: cvN(e.amount) }; }) })
+    .then(function (r) { closeModal(); toast('اتحفظ المعيار ' + r.code + ' ✔'); return cvLoad().then(cvRc); }).catch(err);
+}
+function cvEDel(code) { if (!confirm('تحذف المعيار؟ (لو عليه أوامر تحويل هيتقفل بس)')) return; api('convRecipeDel', code).then(function (r) { closeModal(); toast(r.disabled ? 'اتقفل (عليه أوامر تحويل)' : 'اتحذف'); return cvLoad().then(cvRc); }).catch(err); }
+function cvPrice(item, p) {
+  var it = byCode(M.items, item); if (!confirm('تغيّر سعر بيع «' + (it ? it['الاسم'] : item) + '» من ' + fm(it ? it['سعر البيع'] : 0) + ' إلى ' + fm(p) + '؟')) return;
+  api('convSetPrice', item, p).then(function (r) { if (r && r.row) mPatch('Items', r.row); mRefreshBg(true); toast('اتغيّر السعر ✔'); closeModal(); return cvLoad().then(function () { if (CV.tab === 'rc') cvRc(); }); }).catch(err);
+}
+// ----- أمر التحويل -----
+function cvNew() {
+  CVO = { recipe: '', out: '', outName: '', outQty: '', lines: [{}], exps: [] };
+  var rs = CV.d.recipes.filter(function (r) { return r.active; });
+  $('cvb').innerHTML = cvItemsDl() + '<div class="grid3"><label>التاريخ<input type="date" id="co_d" value="' + td() + '"></label><label>مخزن الخامات<select id="co_wi" onchange="cvOSum()">' + opts(pairs(M.warehouses), CV.wh || defWh(lsGet('erp_br', ME.branch || ''))) + '</select></label><label>مخزن المنتج الناتج<select id="co_wo">' + opts(pairs(M.warehouses), CV.wh || defWh(lsGet('erp_br', ME.branch || ''))) + '</select></label>' +
+    '<label>المعيار (اختياري)<select id="co_rc" onchange="cvOPick(this.value)">' + opts(rs.map(function (r) { return [r.code, r.name]; }), '', 'بدون معيار — تحويل حر') + '</select></label>' +
+    '<label>المنتج الناتج<input id="co_out" list="dl_cvi" onchange="cvOOut(this.value)"></label><label>الكمية الناتجة فعلاً <span id="co_ou" class="muted"></span><div class="wq"><input id="co_q" type="number" min="0" step="any" oninput="cvOQty(this.value)" style="width:110px"><button class="btn sm alt" title="خد الوزن من الميزان" onclick="var w=scGrab();if(w!=null){$(\'co_q\').value=w;cvOQty(w)}">⚖</button></div></label></div>' +
+    '<h4>الخامات المصروفة</h4><div class="tw"><table id="co_l"></table></div><div class="row"><button class="btn sm alt" onclick="CVO.lines.push({});cvODraw()">+ خامة / علبة</button></div>' +
+    '<p class="muted" style="margin:4px 0">اكتب (أو اوزن ⚖) الخام اللي اتصرف فعلاً، ووزن القشر والفارغ لو اتوزن — البرنامج بيحسب التصافي الفعلي ويقارنه بالمعيار. تكلفة الخام كله (حتى القشر) بتدخل في تكلفة المنتج.</p>' +
+    '<h4>مصاريف الأمر (تغليف / تعبئة / إضافات / أجور)</h4><div class="tw"><table id="co_e"></table></div><div class="row"><button class="btn sm alt" onclick="CVO.exps.push({type:\'أجور\'});cvODraw()">+ مصروف</button></div>' +
+    '<label>ملاحظات<input id="co_n"></label><div id="co_s"></div><div class="row"><span id="scbadge" class="pill off">الميزان: غير متصل</span></div><div class="row"><button class="btn" onclick="cvOSave()">تنفيذ التحويل</button></div>';
+  cvODraw(); try { if (typeof scBadge === 'function') scBadge(); } catch (e) {}
+}
+function cvRec(code) { return (CV.d ? CV.d.recipes : []).filter(function (r) { return r.code === code; })[0] || null; }
+function cvOPick(code) {
+  if (!CVO || !$('co_out')) return;
+  if ($('co_rc') && $('co_rc').value !== code) $('co_rc').value = code;
+  var r = cvRec(code); CVO.recipe = r ? r.code : '';
+  if (!r) { cvODraw(); return; }
+  CVO.out = r.out; CVO.outName = r.outName; CVO.outQty = r.qty; $('co_out').value = r.outName; $('co_q').value = r.qty;
+  CVO.lines = r.calc.comps.map(function (c) { return { item: c.item, name: c.name, base: c.qty, yld: c.yld, qty: c.qty, waste: '' }; });
+  CVO.exps = r.exps.map(function (e) { return { type: e.type, name: e.name, per: e.per, rate: e.amount, amount: '' }; });
+  cvOScale(); cvODraw();
+}
+function cvOOut(t) { var it = resolveItem(t); if (!it) { toast('صنف غير موجود', true); CVO.out = ''; CVO.outName = ''; $('co_out').value = ''; return cvOSum(); } CVO.out = it['كود']; CVO.outName = it['الاسم']; cvOSum(); }
+function cvOScale() {   // الخامات والمصاريف على قد الكمية الناتجة (السطور اللي اتعدّلت بإيدك بتفضل زي ما هي)
+  var r = cvRec(CVO.recipe); if (!r) return; var q = cvN(CVO.outQty), f = q > 0 ? q / r.qty : 1;
+  CVO.lines.forEach(function (l) { if (l.base != null) { l.std = cvR(l.base * f, 3); if (!l.ed) l.qty = l.std; } });
+  CVO.exps.forEach(function (e) { if (e.rate != null && !e.ed) e.amount = cvR(e.per === 'b' ? e.rate * f : e.rate * (q > 0 ? q : r.qty), 2); });
+}
+function cvOQty(v) { CVO.outQty = v; if (CVO.recipe) { cvOScale(); cvODraw(); } else cvOSum(); }
+function cvODraw() {
+  $('co_l').innerHTML = '<thead><tr><th>الصنف</th><th>المعياري</th><th>المصروف فعلاً</th><th>قشر/فارغ موزون</th><th>الصافي</th><th>التصافي الفعلي</th><th></th></tr></thead><tbody>' + CVO.lines.map(function (l, i) {
+    var it = l.item ? byCode(M.items, l.item) : null, u = it ? esc(it['الوحدة'] || '') : '';
+    return '<tr><td><input class="wide" list="dl_cvi" value="' + esc(l.name || '') + '" onchange="cvOItem(' + i + ',this.value)"></td><td class="num">' + (l.std != null ? fm(l.std, 3) + ' ' + u + (l.yld != null ? '<br><small class="muted">تصافي ' + fm(l.yld, 1) + '%</small>' : '') : '—') + '</td>' +
+      '<td><div class="wq"><input type="number" min="0" step="any" id="coq' + i + '" value="' + esc(l.qty == null ? '' : l.qty) + '" oninput="cvOL(' + i + ',\'qty\',this.value)" style="width:90px"><button class="btn sm alt" title="من الميزان" onclick="cvOW(' + i + ',\'qty\')">⚖</button></div></td>' +
+      '<td><div class="wq"><input type="number" min="0" step="any" id="cow' + i + '" value="' + esc(l.waste == null ? '' : l.waste) + '" placeholder="اختياري" oninput="cvOL(' + i + ',\'waste\',this.value)" style="width:90px"><button class="btn sm alt" title="من الميزان" onclick="cvOW(' + i + ',\'waste\')">⚖</button></div></td>' +
+      '<td class="num" id="con' + i + '"></td><td class="num" id="coy' + i + '"></td><td><button class="btn sm danger" onclick="CVO.lines.splice(' + i + ',1);cvODraw()">✕</button></td></tr>';
+  }).join('') + '</tbody>';
+  $('co_e').innerHTML = '<thead><tr><th>النوع</th><th>البيان</th><th>المبلغ (للأمر ده)</th><th></th></tr></thead><tbody>' + CVO.exps.map(function (e, i) {
+    return '<tr><td><select onchange="CVO.exps[' + i + '].type=this.value">' + opts(CV_EXPT, e.type || 'أخرى') + '</select></td><td><input value="' + esc(e.name || '') + '" oninput="CVO.exps[' + i + '].name=this.value"></td><td><input type="number" min="0" step="any" value="' + esc(e.amount == null ? '' : e.amount) + '" oninput="CVO.exps[' + i + '].amount=this.value;CVO.exps[' + i + '].ed=1;cvOSum()" style="width:100px">' + (e.rate != null ? ' <small class="muted">(' + fm(e.rate) + (e.per === 'b' ? ' للدفعة' : ' للوحدة') + ')</small>' : '') + '</td><td><button class="btn sm danger" onclick="CVO.exps.splice(' + i + ',1);cvODraw()">✕</button></td></tr>';
+  }).join('') + '</tbody>';
+  var it = CVO.out ? byCode(M.items, CVO.out) : null; if ($('co_ou')) $('co_ou').textContent = it ? '(' + (it['الوحدة'] || '') + ')' : '';
+  cvOSum();
+}
+function cvOItem(i, t) { var it = resolveItem(t), l = CVO.lines[i]; if (!it) { toast('صنف غير موجود', true); l.item = ''; l.name = ''; return cvODraw(); } l.item = it['كود']; l.name = it['الاسم']; l.base = null; l.std = null; l.yld = null; cvODraw(); }
+function cvOL(i, k, v) { var l = CVO.lines[i]; if (!l) return; l[k] = v; if (k === 'qty') l.ed = 1; cvOSum(); }
+function cvOW(i, k) { var w = scGrab(); if (w == null) return; var e = $((k === 'qty' ? 'coq' : 'cow') + i); if (e) e.value = w; cvOL(i, k, w); }
+function cvOSum() {
+  var cc = 0, ec = 0; CVO.lines.forEach(function (l, i) {
+    var q = cvN(l.qty), w = l.waste === '' || l.waste == null ? null : cvN(l.waste); cc += l.item ? q * cvCost(l.item) : 0;
+    var n = $('con' + i), y = $('coy' + i); if (!n || !y) return;
+    if (w == null || !(q > 0)) { n.textContent = ''; y.textContent = ''; y.className = 'num'; return; }
+    var a = (q - w) / q * 100; n.textContent = fm(q - w, 3); y.textContent = fm(a, 1) + '%'; y.className = 'num ' + (l.yld != null && a < l.yld * 0.97 ? 'bad' : 'good');
+  });
+  CVO.exps.forEach(function (e) { ec += cvN(e.amount); });
+  var q = cvN(CVO.outQty), tot = cc + ec, uc = q > 0 ? tot / q : 0, it = CVO.out ? byCode(M.items, CVO.out) : null, pr = it ? cvN(it['سعر البيع']) : 0, r = cvRec(CVO.recipe), su = r ? r.calc.unitCost : null;
+  $('co_s').innerHTML = '<div class="ig"><div class="k b"><small>تكلفة الخامات (تقديري)</small><b>' + fm(cc) + '</b></div><div class="k o"><small>المصاريف</small><b>' + fm(ec) + '</b></div><div class="k b"><small>الإجمالي</small><b>' + fm(tot) + '</b></div><div class="k o"><small>تكلفة الوحدة' + (su != null ? ' • المعيار ' + fm(su) : '') + '</small><b>' + (q > 0 ? fm(uc) : '—') + '</b></div>' +
+    '<div class="k ' + (pr && uc > pr ? 'r' : 'g') + '"><small>سعر البيع • الهامش</small><b>' + (pr ? fm(pr) + (q > 0 ? ' • ' + fm((pr - uc) / pr * 100, 1) + '%' : '') : 'بدون سعر') + '</b></div></div>';
+}
+function cvOSave() {
+  if (!CVO.out) return toast('اختار المنتج الناتج', true); if (!(cvN(CVO.outQty) > 0)) return toast('اكتب الكمية الناتجة', true);
+  var lines = CVO.lines.filter(function (l) { return l.item && cvN(l.qty) > 0; }).map(function (l) { return { item: l.item, qty: cvN(l.qty), waste: l.waste === '' || l.waste == null ? '' : cvN(l.waste) }; });
+  if (!lines.length) return toast('أضف الخامات المصروفة', true);
+  var bad = lines.filter(function (l) { return l.waste !== '' && l.waste > l.qty; })[0]; if (bad) return toast('وزن القشر أكبر من المصروف', true);
+  if (!confirm('هيتصرف ' + lines.length + ' صنف من المخزن ويتضاف ' + fm(CVO.outQty, 3) + ' ' + CVO.outName + '. تنفّذ؟')) return;
+  api('convSave', { date: val('co_d'), whIn: val('co_wi'), whOut: val('co_wo'), recipe: CVO.recipe, out: CVO.out, outQty: cvN(CVO.outQty), lines: lines,
+    exps: CVO.exps.filter(function (e) { return cvN(e.amount) > 0; }).map(function (e) { return { type: e.type || 'أخرى', name: e.name || '', amount: cvN(e.amount) }; }), notes: val('co_n'), uid: uid() })
+    .then(function (r) { cvDone(r); return cvLoad(); }).catch(err);
+}
+function cvDone(r) {
+  var mg = r.margin, cm = can('master') && r.suggest > 0 && Math.abs(r.suggest - r.price) > 0.004;
+  modal('تم التحويل ' + r.no + ' ✔', '<div class="ig"><div class="k b"><small>تكلفة الخامات</small><b>' + fm(r.compCost) + '</b></div><div class="k o"><small>المصاريف</small><b>' + fm(r.expCost) + '</b></div><div class="k b"><small>الإجمالي</small><b>' + fm(r.total) + '</b></div>' +
+    '<div class="k o"><small>تكلفة الوحدة' + (r.stdUnit != null ? ' • المعيار ' + fm(r.stdUnit) : '') + '</small><b>' + fm(r.unitCost) + '</b></div><div class="k ' + (mg != null && mg < 0 ? 'r' : 'g') + '"><small>سعر البيع الحالي • الهامش</small><b>' + (r.price ? fm(r.price) + ' • ' + fm(mg, 1) + '%' : 'بدون سعر') + '</b></div><div class="k g"><small>السعر المقترح (+' + fm(r.pct, 0) + '%)</small><b>' + fm(r.suggest) + '</b></div></div>' +
+    '<p>المنتج «' + esc(r.outName) + '» اتضاف للمخزن بتكلفة ' + fm(r.unitCost) + ' للوحدة، والتكلفة القياسية للصنف اتحدّثت.</p><div class="row">' + (cm ? '<button class="btn warn" onclick="cvPrice(\'' + esc(r.out) + '\',' + r.suggest + ')">اعتمد ' + fm(r.suggest) + ' سعر بيع</button> ' : '') + '<button class="btn alt" onclick="closeModal();pgConv(\'new\')">أمر جديد</button> <button class="btn alt" onclick="closeModal();pgConv(\'log\')">السجل</button></div>');
+}
+// ----- السجل -----
+function cvLog() {
+  var d = new Date(); d.setDate(d.getDate() - 30); var f = new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  $('cvb').innerHTML = '<div class="filters"><label>من<input type="date" id="cl_f" value="' + f + '"></label><label>إلى<input type="date" id="cl_t" value="' + td() + '"></label><button class="btn" onclick="cvLogGo()">عرض</button></div><div id="cl_r"></div>'; cvLogGo();
+}
+var CVL = [];
+function cvLogGo() {
+  api('convList', { from: val('cl_f'), to: val('cl_t') }).then(function (L) {
+    CVL = L;
+    $('cl_r').innerHTML = L.length ? tbl(['رقم', 'التاريخ', 'المنتج', 'الكمية', 'تكلفة الخامات', 'المصاريف', 'الإجمالي', 'تكلفة الوحدة', 'المعيارية', 'سعر البيع', 'الهامش %', 'الحالة', ''], L.map(function (x, i) {
+      return [x.no, x.date, x.outName, { h: fm(x.qty, 3) + ' ' + esc(x.outUnit), v: x.qty }, x.compCost, x.expCost, x.total, { h: '<b>' + fm(x.unitCost) + '</b>', c: 'num', v: x.unitCost },
+        x.stdUnit == null ? '' : { h: fm(x.stdUnit), c: 'num ' + (x.unitCost > x.stdUnit * 1.03 ? 'bad' : 'good'), v: x.stdUnit }, x.price || 0, x.margin == null ? '' : { h: fm(x.margin, 1) + '%', c: 'num ' + (x.margin < 0 ? 'bad' : 'good'), v: x.margin },
+        { h: x.status === 'ملغي' ? '<span class="pill off">ملغي</span>' : x.ok ? '<span class="pill ok">معتمد</span>' : '<span class="pill warn" title="الحركة مش ظاهرة في المخزن">راجع</span>', v: x.status },
+        { h: '<button class="btn sm alt" onclick="cvShow(' + i + ')">تفاصيل</button>' + (x.status !== 'ملغي' && can('stock') ? ' <button class="btn sm danger" onclick="cvRev(\'' + esc(x.no) + '\')">إلغاء</button>' : ''), v: '' }];
+    }), { title: 'سجل تحويل الأصناف' }) : '<p class="muted">مفيش أوامر تحويل في الفترة دي.</p>';
+  }).catch(err);
+}
+function cvShow(i) {
+  var x = CVL[i]; if (!x) return;
+  modal('أمر تحويل ' + x.no, '<p>' + esc(x.date) + ' • من «' + esc(x.whInName) + '» إلى «' + esc(x.whOutName) + '» • ' + esc(x.user) + (x.je ? ' • القيد ' + esc(x.je) : '') + '</p>' +
+    tbl(['الخامة', 'المعياري', 'المصروف', 'قشر/فارغ', 'الصافي', 'التصافي الفعلي', 'تكلفة الوحدة', 'التكلفة'], x.lines.map(function (l) {
+      var w = l.waste === '' || l.waste == null ? null : cvN(l.waste), q = cvN(l.qty), it = byCode(M.items, l.item);
+      return [l.name || (it ? it['الاسم'] : l.item), l.stdQty != null ? fm(l.stdQty, 3) + (l.yld != null ? ' (' + fm(l.yld, 1) + '%)' : '') : '', { h: fm(q, 3), c: 'num', v: q }, w == null ? '' : { h: fm(w, 3), c: 'num', v: w }, w == null ? '' : { h: fm(q - w, 3), c: 'num', v: q - w },
+        w == null || !q ? '' : { h: fm((q - w) / q * 100, 1) + '%', c: 'num ' + (l.yld != null && (q - w) / q * 100 < l.yld * 0.97 ? 'bad' : 'good'), v: (q - w) / q * 100 }, cvN(l.ucost), cvN(l.cost)];
+    }), { noexp: true }) +
+    (x.exps.length ? tbl(['المصروف', 'البيان', 'المبلغ'], x.exps.map(function (e) { return [e.type, e.name, cvN(e.amount)]; }), { noexp: true }) : '') +
+    '<p><b>الناتج: ' + fm(x.qty, 3) + ' ' + esc(x.outUnit) + ' ' + esc(x.outName) + ' • تكلفة الوحدة ' + fm(x.unitCost) + (x.stdUnit != null ? ' (المعيار ' + fm(x.stdUnit) + ')' : '') + '</b></p>' + (x.notes ? '<p class="muted">' + esc(x.notes) + '</p>' : ''), true);
+}
+function cvRev(no) { if (!confirm('تلغي أمر التحويل ' + no + '؟ المنتج هيخرج من المخزن والخامات هترجع بنفس تكلفتها.')) return; api('convReverse', no).then(function (r) { toast('اتلغى ' + r.no + ' ✔'); cvLogGo(); }).catch(err); }
+
 // ---------- \u062c\u0631\u062f \u0627\u0644\u062f\u0631\u062c ----------
 function pgDrawer() {
   CUR = 'drawer';
@@ -2257,7 +2463,7 @@ function pgSettings() {
 function sSet() { var o = {}; Array.prototype.forEach.call(document.querySelectorAll('.st'), function (e) { var k = e.getAttribute('data-k'), v = e.value; o[k] = /^acc_/.test(k) ? v.split(' - ')[0].trim() : v.trim(); }); api('saveSettings', o).then(function () { return loadMaster(); }).then(function () { toast('\u0627\u062a\u062d\u0641\u0638\u062a \u2714'); }).catch(err); }
 
 // ---------- \u0627\u0644\u062f\u062e\u0648\u0644 \u0648\u0627\u0644\u0642\u0627\u064a\u0645\u0629 ----------
-var MENU = [['dash', '\u0644\u0648\u062d\u0629 \u0627\u0644\u062a\u062d\u0643\u0645', null, pgDash], ['online', '\u0627\u0644\u0623\u0648\u0646\u0644\u0627\u064a\u0646 \u0648\u0627\u0644\u0637\u0644\u0628\u0627\u062a', 'online', function () { pgOnline(); }], ['cashier', 'الكاشير', 'sales', function () { pgDoc('sale'); POS.open = false; posToggle(); }], ['sale', '\u0627\u0644\u0645\u0628\u064a\u0639\u0627\u062a', 'sales', function () { pgDoc('sale'); }], ['purchase', '\u0627\u0644\u0645\u0634\u062a\u0631\u064a\u0627\u062a', 'purchases', function () { pgDoc('purchase'); }], ['voucher', '\u0627\u0644\u062e\u0632\u064a\u0646\u0629', 'vouchers', pgVoucher], ['drawer', '\u062c\u0631\u062f \u0627\u0644\u062f\u0631\u062c', 'drawer', pgDrawer], ['journal', '\u0627\u0644\u0642\u064a\u0648\u062f \u0648\u0627\u0644\u062a\u0633\u0648\u064a\u0627\u062a', 'journal', pgJournal], ['stock', '\u0627\u0644\u0645\u062e\u0627\u0632\u0646', 'stock', function () { pgStock(); }], ['master', '\u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a \u0627\u0644\u0623\u0633\u0627\u0633\u064a\u0629', null, function () { pgMaster(); }], ['cards', 'كروت الأسعار', 'master', pgCards], ['cs', '\u062e\u062f\u0645\u0629 \u0627\u0644\u0639\u0645\u0644\u0627\u0621', 'cs', pgCS], ['marketing', '\u0627\u0644\u062a\u0633\u0648\u064a\u0642', 'marketing', pgMkt], ['comp', 'المنافسين والعروض', 'marketing', function () { pgComp('sug'); }], ['pricelist', 'قائمة أسعار اليوم', 'marketing', function () { pgComp('pl'); }], ['offers', 'العروض والاعتماد', 'marketing', function () { pgComp('off'); }], ['offmag', 'مجلة العروض', 'marketing', function () { pgComp('mag'); }], ['offperf', 'أداء العروض', 'marketing', function () { pgComp('perf'); }], ['hr', '\u0627\u0644\u0645\u0648\u0627\u0631\u062f \u0627\u0644\u0628\u0634\u0631\u064a\u0629', 'hr', function () { pgHR(); }], ['reports', '\u0627\u0644\u062a\u0642\u0627\u0631\u064a\u0631 \u0648\u0627\u0644\u0642\u0648\u0627\u0626\u0645', 'reports', function () { pgReports(); }], ['scale', 'ربط الميزان', null, pgScale], ['khodary', 'استيراد من خضري', 'settings', pgKh], ['prcfg', 'بيانات الشركة والطباعة', 'settings', pgPrCfg], ['users', '\u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645\u064a\u0646', 'users', pgUsers], ['ulog', 'سجل الاستخدام', 'users', pgUlog], ['settings', '\u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a', 'settings', pgSettings]];
+var MENU = [['dash', '\u0644\u0648\u062d\u0629 \u0627\u0644\u062a\u062d\u0643\u0645', null, pgDash], ['online', '\u0627\u0644\u0623\u0648\u0646\u0644\u0627\u064a\u0646 \u0648\u0627\u0644\u0637\u0644\u0628\u0627\u062a', 'online', function () { pgOnline(); }], ['cashier', 'الكاشير', 'sales', function () { pgDoc('sale'); POS.open = false; posToggle(); }], ['sale', '\u0627\u0644\u0645\u0628\u064a\u0639\u0627\u062a', 'sales', function () { pgDoc('sale'); }], ['purchase', '\u0627\u0644\u0645\u0634\u062a\u0631\u064a\u0627\u062a', 'purchases', function () { pgDoc('purchase'); }], ['voucher', '\u0627\u0644\u062e\u0632\u064a\u0646\u0629', 'vouchers', pgVoucher], ['drawer', '\u062c\u0631\u062f \u0627\u0644\u062f\u0631\u062c', 'drawer', pgDrawer], ['journal', '\u0627\u0644\u0642\u064a\u0648\u062f \u0648\u0627\u0644\u062a\u0633\u0648\u064a\u0627\u062a', 'journal', pgJournal], ['stock', '\u0627\u0644\u0645\u062e\u0627\u0632\u0646', 'stock', function () { pgStock(); }], ['conv', 'تحويل الأصناف (تجهيز)', 'stock', function () { return pgConv(); }], ['master', '\u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a \u0627\u0644\u0623\u0633\u0627\u0633\u064a\u0629', null, function () { pgMaster(); }], ['cards', 'كروت الأسعار', 'master', pgCards], ['cs', '\u062e\u062f\u0645\u0629 \u0627\u0644\u0639\u0645\u0644\u0627\u0621', 'cs', pgCS], ['marketing', '\u0627\u0644\u062a\u0633\u0648\u064a\u0642', 'marketing', pgMkt], ['comp', 'المنافسين والعروض', 'marketing', function () { pgComp('sug'); }], ['pricelist', 'قائمة أسعار اليوم', 'marketing', function () { pgComp('pl'); }], ['offers', 'العروض والاعتماد', 'marketing', function () { pgComp('off'); }], ['offmag', 'مجلة العروض', 'marketing', function () { pgComp('mag'); }], ['offperf', 'أداء العروض', 'marketing', function () { pgComp('perf'); }], ['hr', '\u0627\u0644\u0645\u0648\u0627\u0631\u062f \u0627\u0644\u0628\u0634\u0631\u064a\u0629', 'hr', function () { pgHR(); }], ['reports', '\u0627\u0644\u062a\u0642\u0627\u0631\u064a\u0631 \u0648\u0627\u0644\u0642\u0648\u0627\u0626\u0645', 'reports', function () { pgReports(); }], ['scale', 'ربط الميزان', null, pgScale], ['khodary', 'استيراد من خضري', 'settings', pgKh], ['prcfg', 'بيانات الشركة والطباعة', 'settings', pgPrCfg], ['users', '\u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645\u064a\u0646', 'users', pgUsers], ['ulog', 'سجل الاستخدام', 'users', pgUlog], ['settings', '\u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a', 'settings', pgSettings]];
 var ICONS = {
   dash: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
   online: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
@@ -2284,6 +2490,7 @@ var ICONS = {
   ulog: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   offperf: '<path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>',
   prcfg: '<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="1.5"/><path d="M7 14h10v7H7z"/>',
+  conv: '<path d="M4 7h11l-3-3M20 17H9l3 3"/><circle cx="18" cy="7" r="2"/><rect x="3" y="15" width="4" height="4" rx="1"/>',
   cashier: '<rect x="4" y="3" width="16" height="9" rx="1.5"/><path d="M9 7h6M7 16h10l1.5 5h-13z"/>',
   chev: '<path d="m6 9 6 6 6-6"/>',
   side: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>',
@@ -2296,11 +2503,11 @@ function ic(n) { return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
 var MGROUPS = [
   { id: 'trade', t: 'المبيعات والمشتريات', i: 'sale', k: ['online', 'sale', 'purchase'] },
   { id: 'cash', t: 'الخزينة والحسابات', i: 'voucher', k: ['voucher', 'drawer', 'journal', 'reports'] },
-  { id: 'inv', t: 'المخزون والبيانات', i: 'stock', k: ['stock', 'master', 'cards'] },
+  { id: 'inv', t: 'المخزون والبيانات', i: 'stock', k: ['stock', 'conv', 'master', 'cards'] },
   { id: 'crm', t: 'العروض والعملاء والتسويق', i: 'marketing', k: ['pricelist', 'offers', 'comp', 'offmag', 'offperf', 'marketing', 'cs'] },
   { id: 'org', t: 'الموارد والنظام', i: 'settings', k: ['hr', 'users', 'ulog', 'settings', 'prcfg', 'khodary'] }
 ];
-var MSUB = { cashier: 'شاشة البيع باللمس وصور الأصناف', scale: 'الاتصال بالميزان والقراءة المباشرة', khodary: 'فواتير موقع طازة (Excel)', online: 'طلبات الأونلاين والروابط', sale: 'فواتير البيع', purchase: 'فواتير الشراء', voucher: 'سندات القبض والصرف', drawer: 'جرد درج الكاشير', journal: 'القيود والتسويات', stock: 'الأرصدة وحركة الأصناف', master: 'الأصناف والعملاء والموردين', cs: 'خدمة العملاء', marketing: 'الحملات والعروض', hr: 'الحضور والمرتبات', reports: 'التقارير والقوائم المالية', users: 'المستخدمين والصلاحيات', settings: 'إعدادات البرنامج', prcfg: 'بيانات الشركة وشكل الإيصال والخصم', comp: 'أسعار المنافسين ومقارنة الأصناف واقتراح العروض', pricelist: 'أسعار اليوم للعملاء — أكتر من إصدار في اليوم', offers: 'إنشاء العروض واعتمادها وتوقيتها', offmag: 'مجلة العروض برابط ثابت للعملاء', offperf: 'البيع قبل العرض وأثناءه والربح الإضافي', ulog: 'مين دخل ومين عمل إيه وإمتى', cards: 'طباعة كروت أسعار الاستاند بالباركود' };
+var MSUB = { conv: 'خام ← قطع / علبة / صنية / طبق بتكلفته', cashier: 'شاشة البيع باللمس وصور الأصناف', scale: 'الاتصال بالميزان والقراءة المباشرة', khodary: 'فواتير موقع طازة (Excel)', online: 'طلبات الأونلاين والروابط', sale: 'فواتير البيع', purchase: 'فواتير الشراء', voucher: 'سندات القبض والصرف', drawer: 'جرد درج الكاشير', journal: 'القيود والتسويات', stock: 'الأرصدة وحركة الأصناف', master: 'الأصناف والعملاء والموردين', cs: 'خدمة العملاء', marketing: 'الحملات والعروض', hr: 'الحضور والمرتبات', reports: 'التقارير والقوائم المالية', users: 'المستخدمين والصلاحيات', settings: 'إعدادات البرنامج', prcfg: 'بيانات الشركة وشكل الإيصال والخصم', comp: 'أسعار المنافسين ومقارنة الأصناف واقتراح العروض', pricelist: 'أسعار اليوم للعملاء — أكتر من إصدار في اليوم', offers: 'إنشاء العروض واعتمادها وتوقيتها', offmag: 'مجلة العروض برابط ثابت للعملاء', offperf: 'البيع قبل العرض وأثناءه والربح الإضافي', ulog: 'مين دخل ومين عمل إيه وإمتى', cards: 'طباعة كروت أسعار الاستاند بالباركود' };
 function mItem(m, sub) { return '<a href="#" class="mi' + (sub ? ' sub' : '') + '" data-k="' + m[0] + '" title="' + m[1] + '" onclick="go(\'' + m[0] + '\');return false">' + ic(m[0]) + '<span class="ml">' + m[1] + '</span></a>'; }
 function buildMenu() {
   var vis = MENU.filter(function (m) { return !m[2] || can(m[2]); }), by = {}; vis.forEach(function (m) { by[m[0]] = m; });
@@ -2360,6 +2567,7 @@ XOD.forEach(function (d) { if (d.id === 'mkt' && d.r) d.r.push(['أسعار ال
 XOD.forEach(function (d) { var bi = { sales: ['التحليلات التفصيلية', 's'], pur: ['تحليلات المشتريات والموردين', 'p'], stock: ['سياسة المخزون والنواقص (حد أدنى/أقصى)', 'rp'], acc: ['التحليلات والمصروفات والتدفق', 'ex'] }[d.id]; if (bi && d.r) d.r.push([bi[0], 'reports', "pgBI('" + bi[1] + "')", 'reports']); });
 XOD.forEach(function (d) { if ((d.id === 'sales' || d.id === 'stock' || d.id === 'acc') && d.r) d.r.unshift(['تقارير التشغيل', 'reports', 'pgOps()', 'reports']); });
 XOD.forEach(function (d) { if (d.id === 'sales') d.o.push(['استيراد من خضري', 'khodary', "go('khodary')", 'settings']); });
+XOD.forEach(function (d) { if (d.id !== 'stock') return; if (d.a) d.a.push(['معايير تحويل الأصناف', 'conv', "pgConv('rc')", 'stock']); if (d.o) d.o.push(['تحويل صنف (تجهيز)', 'conv', "pgConv('new')", 'stock']); if (d.r) d.r.push(['سجل التحويلات وتكلفتها', 'conv', "pgConv('log')", 'stock']); });
 XOD.splice(1, 0, { id: 'off', t: 'العروض والأسعار', i: 'offers',
   a: [['عرض جديد واعتماده', 'offers', "pgComp('off')", 'marketing'], ['تقويم المناسبات', 'offers', "pgComp('off');txOffLoad(txOccEd)", 'marketing']],
   o: [['قائمة أسعار اليوم', 'pricelist', "pgComp('pl')", 'marketing'], ['اقتراح العروض من الرصيد والمنافسين', 'comp', "pgComp('sug')", 'marketing'], ['مجلة العروض', 'offmag', "pgComp('mag')", 'marketing'], ['كروت الأسعار', 'cards', "go('cards')", 'master']],
