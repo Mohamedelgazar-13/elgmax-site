@@ -420,7 +420,8 @@ const T = {
     lots:'الاستلامات والأرقام المرجعية', ref:'الرقم المرجعي', receive:'استلام كمية جديدة', supplier:'المورد', date:'التاريخ', note:'ملاحظة', opening:'رصيد أول', noLots:'مفيش استلامات لسه. كل استلام بياخد رقم مرجعي جديد مايتكررش، وهو اللي بيتطبع على الملصق. كود الصنف بيفضل ثابت.', receiveHelp:'اكتب الكمية المستلمة لكل لون/مقاس. كل سطر فيه كمية هياخد رقم مرجعي جديد، والكمية هتتضاف لرصيد الصنف.', received:'تم الاستلام وإضافة الملصقات لقائمة الطباعة', printAllLots:'طباعة كل الاستلامات', goPrint:'روح للطباعة', refTitle:'الرقم المرجعي (الكود المطبوع)', refPrefix:'بادئة الرقم المرجعي', refDigits:'عدد الخانات', refNext:'الرقم التالي', openingAll:'رقم مرجعي لكل الأصناف الحالية (رصيد أول)', openingHelp:'بيدي كل لون/مقاس مالوش استلامات رقم مرجعي «رصيد أول» بكميته الحالية، من غير ما يغيّر الكمية. استخدمه مرة واحدة بعد الاستيراد.', openingDone:'تم إنشاء أرقام مرجعية:', E_NO_ITEMS:'اكتب كمية لصنف واحد على الأقل',
     bulkimg:'رفع صور جماعي', bulkHelp:'اختار مجموعة صور مرة واحدة، والبرنامج يربط كل صورة بالصنف من اسم الملف: كود الموديل أو كود الصنف (لون/مقاس) أو الباركود أو اسم الصنف. اللون يتعرف لو مكتوب في اسم الملف. واللي مايتربطش اختار له الصنف بإيدك قبل الرفع.', bulkNames:'أمثلة لأسماء الملفات', pickImgs:'اختر الصور', file:'الملف', match:'الصنف المرتبط', how:'الربط', mExact:'مطابق', mApprox:'تقريبي — راجعه', mNone:'غير مرتبط', mManual:'يدوي', uploadAll:'رفع الصور المرتبطة', uploadedN:'تم رفع', skippedN:'غير مرتبطة', pickProduct:'اكتب كود أو اسم الصنف...', bulkEmpty:'اسحب الصور هنا أو اضغط لاختيارها', clearList:'مسح القائمة',
     importFile:'اختر ملف الإكسل من جهازك', importOr:'أو لو نسخت البيانات في تاب «استيراد» داخل الجوجل شيت:', importSheet:'استيراد من تاب «استيراد»', readingFile:'جاري قراءة الملف...', rowsFound:'صف أصناف في شيت', importConfirm:'استيراد', E_LIB:'تعذر تحميل قارئ الإكسل — تأكد من الإنترنت', E_NO_ROWS:'الملف مفيهوش صف عناوين فيه «الكود»',
-    E_BAD_LOGIN:'اسم المستخدم أو كلمة المرور غير صحيحة', E_SESSION_EXPIRED:'انتهت الجلسة، سجل الدخول مرة أخرى', E_NO_PERMISSION:'ليس لديك صلاحية', E_NAME_REQUIRED:'الاسم مطلوب', E_DUPLICATE_CODE:'الكود مستخدم من قبل', E_DUPLICATE_BARCODE:'الباركود مستخدم من قبل', E_IN_USE:'لا يمكن الحذف — مرتبط بمجموعات أو أصناف', E_BAD_PARENT:'لا يمكن نقل المجموعة تحت نفسها', E_LAST_ADMIN:'لازم يفضل مدير واحد على الأقل', E_USERNAME_TAKEN:'اسم المستخدم موجود', E_USERNAME_REQUIRED:'اسم المستخدم مطلوب', E_PASSWORD_REQUIRED:'كلمة المرور مطلوبة', E_BAD_PASSWORD:'كلمة المرور الحالية غير صحيحة', E_PASSWORD_SHORT:'كلمة المرور قصيرة (4 أحرف على الأقل)', E_CANNOT_DELETE_SELF:'لا يمكنك حذف نفسك', E_IMPORT_SHEET_MISSING:'لم يتم العثور على تاب «استيراد»', E_IMPORT_BAD_HEADER:'صف العناوين غير موجود (عمود الكود)', E_PATTERN_NEEDS_N:'النمط لازم يحتوي على {N}', E_DEPT_REQUIRED:'القسم مطلوب', E_NOT_FOUND:'غير موجود'
+    E_BAD_LOGIN:'اسم المستخدم أو كلمة المرور غير صحيحة', E_SESSION_EXPIRED:'انتهت الجلسة، سجل الدخول مرة أخرى', E_NO_PERMISSION:'ليس لديك صلاحية', E_NAME_REQUIRED:'الاسم مطلوب', E_DUPLICATE_CODE:'الكود مستخدم من قبل', E_DUPLICATE_BARCODE:'الباركود مستخدم من قبل', E_IN_USE:'لا يمكن الحذف — مرتبط بمجموعات أو أصناف', E_BAD_PARENT:'لا يمكن نقل المجموعة تحت نفسها', E_LAST_ADMIN:'لازم يفضل مدير واحد على الأقل', E_USERNAME_TAKEN:'اسم المستخدم موجود', E_USERNAME_REQUIRED:'اسم المستخدم مطلوب', E_PASSWORD_REQUIRED:'كلمة المرور مطلوبة', E_BAD_PASSWORD:'كلمة المرور الحالية غير صحيحة', E_PASSWORD_SHORT:'كلمة المرور قصيرة (4 أحرف على الأقل)', E_CANNOT_DELETE_SELF:'لا يمكنك حذف نفسك', E_IMPORT_SHEET_MISSING:'لم يتم العثور على تاب «استيراد»', E_IMPORT_BAD_HEADER:'صف العناوين غير موجود (عمود الكود)', E_PATTERN_NEEDS_N:'النمط لازم يحتوي على {N}', E_DEPT_REQUIRED:'القسم مطلوب', E_NOT_FOUND:'غير موجود',
+     saBtn:'منتجات شوبيفاي الاكتف ومجموعاتها', saLoading:'بيقرا المنتجات الاكتف من شوبيفاي…', saHelp:'المنتجات النشطة في المتجر بس. «المجموعة الأساسية» = المجموعة التلقائية اللي شرطها Type = نوع المنتج. تقدر تضيف المنتج لمجموعات تانية: المجموعة اليدوي بيدخلها على طول، والتلقائي بيدخلها بالـ Tag بتاعها (والـ Tag ده بيتحفظ في البرنامج ويتبعت مع كل مزامنة). المجموعات العربي القديمة بتظهر بالأحمر ومش بنضيف لها. أي إضافة أو إزالة بتتعمل في المتجر على طول بعد التأكيد.', saActive:'منتج اكتف', saMulti:'في أكتر من مجموعة', saSingle:'في المجموعة الأساسية بس', saNoMain:'مالوش مجموعة أساسية', saNoMainTip:'نوع المنتج (Type) مش شرط لأي مجموعة تلقائي — ظبّطه من «توحيد المجموعات»', saMainCol:'المجموعة الأساسية', saOtherCols:'مجموعات تانية', saInCol:'في مجموعة', saReload:'تحديث من المتجر', saAddCol:'مجموعة', saRemove:'شيله من المجموعة دي', saPickCol:'اختار المجموعة', saBulkAdd:'ضيف المحدد للمجموعة', saBulkRm:'شيل المحدد منها', saStarHint:'مجموعة تلقائي مافيهاش شرط Tag — أول إضافة بتزود لها شرط «Tag = اسمها» (أي شرط)', saNotOurs:'مش في البرنامج', saAt:'آخر قراءة', saRmMain:'المجموعة الأساسية (بالـ Type) — تتغير من توحيد المجموعات', saRmRule:'داخلها بشرط تاني (زي الـ Type) — مش بالـ Tag', saRmProg:'داخلها بـ Tag من البرنامج (القسم/المجموعة) — المزامنة هترجّعه', saRmLocked:'المجموعة شروطها «كل الشروط» — التعديل من شوبيفاي', saRmOther:'داخلها بشرط مش بنقدر نحسبه (سعر/وزن…)', saMdManual:'مجموعة يدوي', saMdTag:'تلقائي — بالـ Tag: {t}', saMdAddTag:'تلقائي — هيتضاف لها شرط Tag: {t}', saMdLocked:'مقفولة', saNothingAdd:'المحدد كله في المجموعة دي بالفعل', saNothingRm:'مفيش من المحدد حاجة ينفع تطلع من المجموعة دي', saConfirmAdd:'هيتضاف {n} منتج لمجموعة «{c}» في المتجر. نكمل؟', saConfirmRm:'هيتشال {n} منتج من مجموعة «{c}» في المتجر. نكمل؟', saConfirmRule:'المجموعة «{c}» هيتضاف لها شرط «Tag = {t}» (أي شرط) — المنتجات اللي فيها دلوقتي بتفضل زي ما هي.', saSkipped:'{n} منتج اتساب (موجود بالفعل أو مش بيطلع)', saResult:'نتيجة التعديل', saDoneN:'اتعدل'
   },
   en: {
     appSub:'Items & Barcode System', login:'Sign in', username:'Username', password:'Password', enter:'Sign in',
@@ -460,7 +461,8 @@ const T = {
     lots:'Receipts & reference numbers', ref:'Reference no.', receive:'Receive new quantity', supplier:'Supplier', date:'Date', note:'Note', opening:'Opening', noLots:'No receipts yet. Each receipt gets a new, never-repeated reference number that is printed on the label. The SKU stays the same.', receiveHelp:'Enter the received quantity for each color/size. Every line with a quantity gets a new reference number and the quantity is added to stock.', received:'Received — labels added to the print queue', printAllLots:'Print all receipts', goPrint:'Go to printing', refTitle:'Reference number (printed code)', refPrefix:'Reference prefix', refDigits:'Digits', refNext:'Next number', openingAll:'Reference numbers for all current items (opening)', openingHelp:'Gives every color/size with no receipts an "opening" reference number with its current quantity, without changing stock. Use it once after importing.', openingDone:'Reference numbers created:', E_NO_ITEMS:'Enter a quantity for at least one item',
     bulkimg:'Bulk image upload', bulkHelp:'Pick many images at once. Each image is linked to a product from its file name: model code, SKU (color/size), barcode or product name. A color written in the file name is detected too. Pick the product manually for anything not matched before uploading.', bulkNames:'File name examples', pickImgs:'Pick images', file:'File', match:'Linked product', how:'Match', mExact:'Exact', mApprox:'Approximate — check', mNone:'Not linked', mManual:'Manual', uploadAll:'Upload linked images', uploadedN:'Uploaded', skippedN:'not linked', pickProduct:'Type a code or product name...', bulkEmpty:'Drop images here or click to pick', clearList:'Clear list',
     importFile:'Choose the Excel file from your device', importOr:'Or, if you pasted the data into a tab named "استيراد" in the Google Sheet:', importSheet:'Import from tab "استيراد"', readingFile:'Reading file...', rowsFound:'item rows in sheet', importConfirm:'Import', E_LIB:'Could not load the Excel reader — check your internet', E_NO_ROWS:'No header row with «الكود» found in the file',
-    E_BAD_LOGIN:'Wrong username or password', E_SESSION_EXPIRED:'Session expired, please sign in again', E_NO_PERMISSION:'You do not have permission', E_NAME_REQUIRED:'Name is required', E_DUPLICATE_CODE:'Code already used', E_DUPLICATE_BARCODE:'Barcode already used', E_IN_USE:'Cannot delete — has groups or products', E_BAD_PARENT:'A group cannot be moved under itself', E_LAST_ADMIN:'At least one admin is required', E_USERNAME_TAKEN:'Username already exists', E_USERNAME_REQUIRED:'Username is required', E_PASSWORD_REQUIRED:'Password is required', E_BAD_PASSWORD:'Current password is wrong', E_PASSWORD_SHORT:'Password too short (min 4)', E_CANNOT_DELETE_SELF:'You cannot delete yourself', E_IMPORT_SHEET_MISSING:'Tab "استيراد" not found', E_IMPORT_BAD_HEADER:'Header row (code column) not found', E_PATTERN_NEEDS_N:'Pattern must contain {N}', E_DEPT_REQUIRED:'Department is required', E_NOT_FOUND:'Not found'
+    E_BAD_LOGIN:'Wrong username or password', E_SESSION_EXPIRED:'Session expired, please sign in again', E_NO_PERMISSION:'You do not have permission', E_NAME_REQUIRED:'Name is required', E_DUPLICATE_CODE:'Code already used', E_DUPLICATE_BARCODE:'Barcode already used', E_IN_USE:'Cannot delete — has groups or products', E_BAD_PARENT:'A group cannot be moved under itself', E_LAST_ADMIN:'At least one admin is required', E_USERNAME_TAKEN:'Username already exists', E_USERNAME_REQUIRED:'Username is required', E_PASSWORD_REQUIRED:'Password is required', E_BAD_PASSWORD:'Current password is wrong', E_PASSWORD_SHORT:'Password too short (min 4)', E_CANNOT_DELETE_SELF:'You cannot delete yourself', E_IMPORT_SHEET_MISSING:'Tab "استيراد" not found', E_IMPORT_BAD_HEADER:'Header row (code column) not found', E_PATTERN_NEEDS_N:'Pattern must contain {N}', E_DEPT_REQUIRED:'Department is required', E_NOT_FOUND:'Not found',
+     saBtn:'Active Shopify products & collections', saLoading:'Reading active products from Shopify…', saHelp:'Active store products only. Main collection = the automated collection whose condition is Type = the product type. Add a product to more collections: manual ones directly, automated ones through their tag (kept in the program and sent with every sync). Old Arabic collections show in red and cannot be added to. Every add/remove is done in the store right after you confirm.', saActive:'Active products', saMulti:'In more than one collection', saSingle:'Main collection only', saNoMain:'No main collection', saNoMainTip:'The product Type is not a condition of any automated collection', saMainCol:'Main collection', saOtherCols:'Other collections', saInCol:'In collection', saReload:'Reload from store', saAddCol:'collection', saRemove:'Remove from this collection', saPickCol:'Pick a collection', saBulkAdd:'Add selected', saBulkRm:'Remove selected', saStarHint:'Automated collection without a tag condition — the first add gives it a «Tag = its name» condition (any condition)', saNotOurs:'Not in program', saAt:'Last read', saRmMain:'Main collection (by Type)', saRmRule:'In it by another condition (e.g. Type)', saRmProg:'In it by a tag the program sends', saRmLocked:'Collection uses «all conditions» — edit in Shopify', saRmOther:'In it by a condition we cannot evaluate', saMdManual:'Manual collection', saMdTag:'Automated — tag: {t}', saMdAddTag:'Automated — tag condition will be added: {t}', saMdLocked:'Locked', saNothingAdd:'All selected are already in this collection', saNothingRm:'None of the selected can leave this collection', saConfirmAdd:'{n} products will be added to «{c}» in the store. Continue?', saConfirmRm:'{n} products will be removed from «{c}» in the store. Continue?', saConfirmRule:'Collection «{c}» gets a «Tag = {t}» condition (any condition) — its current products stay.', saSkipped:'{n} skipped (already in / cannot leave)', saResult:'Result', saDoneN:'Updated'
   }
 };
 const t = k => (T[S.lang] && T[S.lang][k]) || T.ar[k] || k;
@@ -1252,6 +1254,128 @@ async function metaOpen() {
   };
   load();
 }
+/* ---------- تقرير منتجات شوبيفاي الاكتف: صورة، الاسم، المجموعة الأساسية، وإضافته لأكتر من مجموعة ---------- */
+const SA = { data: null, q: '', main: '', inCol: '', f: '', pg: 0, per: 100, sel: new Set(), bulk: '' };
+async function pgShActive() {
+  const box = $('#saBox'); if (!box) return;
+  if (!SA.data) {
+    box.innerHTML = `<div class="empty">${t('saLoading')} <b id="saN">0</b></div>`;
+    try {
+      let after = '', cols = null, rows = [];
+      do { const r = await call('shopify.activeList', { after }, true); if (r.cols) cols = r.cols; rows = rows.concat(r.rows); after = r.after; const n = $('#saN'); if (n) n.textContent = rows.length; } while (after);
+      SA.data = { cols, rows, at: new Date() };
+    } catch (e) { box.innerHTML = `<div class="empty" style="color:var(--bad)">${esc(errMsg(e))}</div>`; return; }
+    if (RPT.mode !== 'shAct') return;
+  }
+  saRender();
+}
+function saRender() {
+  const box = $('#saBox'); if (!box || !SA.data) return;
+  const C = SA.data.cols, CM = new Map(C.map(c => [c.id, c])), R = SA.data.rows, adm = can('admin');
+  const cT = id => (CM.get(id) || {}).title || '';
+  const others = r => r.cols.filter(x => x.id !== r.main);
+  const FL = { '': () => true, noMain: r => !r.main, multi: r => others(r).length > 0, single: r => !others(r).length, noImg: r => !r.img };
+  const q = cbxNorm(SA.q);
+  const list = R.filter(r => FL[SA.f](r) && (!SA.main || (SA.main === '-' ? !r.main : r.main === SA.main)) && (!SA.inCol || r.cols.some(x => x.id === SA.inCol)) && (!q || cbxNorm([r.title, r.code, r.type, r.vendor].join(' ')).includes(q)));
+  const pages = Math.max(1, Math.ceil(list.length / SA.per)); if (SA.pg >= pages) SA.pg = pages - 1;
+  const view = list.slice(SA.pg * SA.per, (SA.pg + 1) * SA.per);
+  // المجموعات اللي ينفع نضيف لها: الإنجليزي (التلقائي والي يدوي) — العربي اليدوي القديم بيتشال فمش بنضيف له
+  const addable = C.filter(c => c.mode !== 'locked' && !(c.ar && !c.smart)).sort((a, b) => String(a.title).localeCompare(String(b.title)));
+  const mainCnt = {}; R.forEach(r => { const k = r.main || '-'; mainCnt[k] = (mainCnt[k] || 0) + 1; });
+  const mains = C.filter(c => mainCnt[c.id]).sort((a, b) => String(a.title).localeCompare(String(b.title)));
+  const RM = { main: t('saRmMain'), rule: t('saRmRule'), prog: t('saRmProg'), locked: t('saRmLocked'), other: t('saRmOther') };
+  const modeTip = c => c.mode === 'manual' ? t('saMdManual') : c.mode === 'tag' ? t('saMdTag').replace('{t}', c.tag) : c.mode === 'addTag' ? t('saMdAddTag').replace('{t}', c.tag) : t('saMdLocked');
+  const chip = (r, x) => { const c = CM.get(x.id); if (!c) return ''; return `<span class="badge ${c.ar && !c.smart ? 'bad' : ''}" title="${esc(x.rm === 'ok' ? modeTip(c) : RM[x.rm] || '')}" style="margin:2px;display:inline-flex;align-items:center;gap:4px">${esc(c.title)}${adm && x.rm === 'ok' ? `<a href="#" data-sarm="${esc(r.id)}" data-c="${esc(c.id)}" title="${t('saRemove')}" style="color:var(--bad);text-decoration:none;font-weight:700">×</a>` : x.rm !== 'ok' ? ic('key', 'width:11px;opacity:.5') : ''}</span>`; };
+  const addSel = r => !adm ? '' : `<select class="in" data-saadd="${esc(r.id)}" style="width:auto;min-width:130px;max-width:190px;padding:4px 8px;font-size:13px"><option value="">+ ${t('saAddCol')}</option>${addable.filter(c => !r.cols.some(x => x.id === c.id)).map(c => `<option value="${esc(c.id)}">${esc(c.title)}${c.mode === 'addTag' ? ' *' : ''}</option>`).join('')}</select>`;
+  const cnt = k => R.filter(FL[k]).length;
+  const stat = (lbl, v, k, cls) => `<div class="card stat" data-saf="${k}" style="cursor:pointer;padding:10px 14px;margin:0;min-width:150px;${SA.f === k ? 'outline:2px solid var(--pri);' : ''}"><div><b class="${cls || ''}" style="font-size:1.4em">${v.toLocaleString('en-US')}</b><span class="muted small" style="display:block">${lbl}</span></div></div>`;
+  const allSel = view.length && view.every(r => SA.sel.has(r.id));
+  box.innerHTML = `<div class="card" style="margin-bottom:14px"><div class="small muted">${t('saHelp')}</div></div>
+    <div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:12px">${stat(t('saActive'), R.length, '')}${stat(t('saMulti'), cnt('multi'), 'multi')}${stat(t('saSingle'), cnt('single'), 'single')}${stat(t('saNoMain'), cnt('noMain'), 'noMain', cnt('noMain') ? 'bad' : '')}${stat(t('statNoImg'), cnt('noImg'), 'noImg', cnt('noImg') ? 'bad' : '')}</div>
+    <div class="card">
+      <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px">
+        <input class="in" id="saQ" placeholder="${t('search')}…" value="${esc(SA.q)}" style="max-width:240px">
+        <select class="in" id="saMain" style="width:auto;max-width:230px"><option value="">${t('saMainCol')}: ${t('all')}</option>${mains.map(c => `<option value="${esc(c.id)}" ${SA.main === c.id ? 'selected' : ''}>${esc(c.title)} (${mainCnt[c.id]})</option>`).join('')}${mainCnt['-'] ? `<option value="-" ${SA.main === '-' ? 'selected' : ''}>${t('saNoMain')} (${mainCnt['-']})</option>` : ''}</select>
+        <select class="in srch" id="saIn" style="width:auto;min-width:170px;max-width:230px"><option value="">${t('saInCol')}: ${t('all')}</option>${C.slice().sort((a, b) => String(a.title).localeCompare(String(b.title))).map(c => `<option value="${esc(c.id)}" ${SA.inCol === c.id ? 'selected' : ''}>${esc(c.title)}</option>`).join('')}</select>
+        <span class="badge pri">${list.length.toLocaleString('en-US')}</span>
+        <span style="flex:1"></span>
+        <button class="btn" id="saReload">${ic('search')} ${t('saReload')}</button>
+        <button class="btn" id="saXl">${ic('upload')} Excel</button>
+      </div>
+      ${adm ? `<div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px;padding:8px 10px;background:var(--hover);border-radius:10px">
+        <span class="small"><b>${SA.sel.size}</b> ${t('mtSelected')}</span>
+        <a href="#" class="small" id="saSelF">${t('mtSelFiltered')} (${list.length})</a>${SA.sel.size ? `<a href="#" class="small" id="saSelX" style="color:var(--bad)">${t('clear')}</a>` : ''}
+        <select class="in srch" id="saBulk" style="width:auto;min-width:200px;max-width:260px"><option value="">${t('saPickCol')}</option>${addable.map(c => `<option value="${esc(c.id)}" ${SA.bulk === c.id ? 'selected' : ''}>${esc(c.title)}${c.mode === 'addTag' ? ' *' : ''}</option>`).join('')}</select>
+        <button class="btn pri sm" id="saBulkAdd" ${SA.sel.size && SA.bulk ? '' : 'disabled'}>${ic('plus')} ${t('saBulkAdd')}</button>
+        <button class="btn sm" id="saBulkRm" ${SA.sel.size && SA.bulk ? '' : 'disabled'} style="color:var(--bad)">${ic('x')} ${t('saBulkRm')}</button>
+        <span class="small muted">* ${t('saStarHint')}</span></div>` : ''}
+      <div class="scroll-x" style="max-height:calc(100vh - 330px);min-height:300px;overflow:auto"><table class="tbl small"><thead style="position:sticky;top:0;background:var(--card);z-index:1"><tr>
+        ${adm ? `<th><input type="checkbox" id="saAll" ${allSel ? 'checked' : ''}></th>` : ''}<th></th><th>${t('name')}</th><th>${t('saMainCol')}</th><th>${t('saOtherCols')}</th></tr></thead><tbody>
+      ${view.map(r => `<tr>
+        ${adm ? `<td><input type="checkbox" data-sasel="${esc(r.id)}" ${SA.sel.has(r.id) ? 'checked' : ''}></td>` : ''}
+        <td>${r.img ? `<img src="${esc(r.img)}" loading="lazy" style="width:52px;height:52px;object-fit:cover;border-radius:8px">` : `<div style="width:52px;height:52px;border-radius:8px;background:var(--hover);display:grid;place-items:center">${ic('img', 'width:18px;opacity:.4')}</div>`}</td>
+        <td style="min-width:220px;white-space:normal"><div style="font-weight:600">${esc(r.title)}</div><div class="muted" style="font-size:11.5px">${r.pid ? `<a href="#" data-a="rptOpen" data-id="${esc(r.pid)}" class="mono">${esc(r.code)}</a> · ` : `<span class="badge">${t('saNotOurs')}</span> `}${esc(r.type || '—')}${r.inv != null ? ' · ' + t('qty') + ': ' + r.inv : ''}</div></td>
+        <td>${r.main ? `<span class="badge ok">${esc(cT(r.main))}</span>` : `<span class="badge bad" title="${t('saNoMainTip')}">${t('saNoMain')}</span>`}</td>
+        <td style="min-width:260px;white-space:normal">${others(r).map(x => chip(r, x)).join('') || '<span class="muted small">—</span>'} ${addSel(r)}</td></tr>`).join('')}
+      </tbody></table></div>
+      ${!list.length ? `<div class="empty">${t('noProducts')}</div>` : ''}
+      ${pages > 1 ? `<div class="row" style="justify-content:center;margin-top:12px"><button class="btn sm" id="saPrev" ${SA.pg ? '' : 'disabled'}>‹</button><span class="small">${SA.pg + 1} / ${pages}</span><button class="btn sm" id="saNext" ${SA.pg < pages - 1 ? '' : 'disabled'}>›</button></div>` : ''}
+      <div class="small muted" style="margin-top:8px">${t('saAt')}: ${SA.data.at.toLocaleString('en-GB')}</div>
+    </div>`;
+  let tm;
+  $('#saQ', box).oninput = e => { clearTimeout(tm); tm = setTimeout(() => { SA.q = e.target.value; SA.pg = 0; saRender(); const el = $('#saQ'); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }, 300); };
+  $('#saMain', box).onchange = e => { SA.main = e.target.value; SA.pg = 0; saRender(); };
+  $('#saIn', box).onchange = e => { SA.inCol = e.target.value; SA.pg = 0; saRender(); };
+  $$('[data-saf]', box).forEach(el => el.onclick = () => { SA.f = SA.f === el.dataset.saf ? '' : el.dataset.saf; SA.pg = 0; saRender(); });
+  $('#saReload', box).onclick = () => { SA.data = null; SA.sel.clear(); pgShActive(); };
+  if ($('#saPrev', box)) { $('#saPrev', box).onclick = () => { SA.pg--; saRender(); }; $('#saNext', box).onclick = () => { SA.pg++; saRender(); }; }
+  $('#saXl', box).onclick = async () => {
+    await loadXLSX();
+    const head = [t('name'), t('code'), t('saMainCol'), t('saOtherCols'), 'Type', t('qty'), 'Image'];
+    const ws = XLSX.utils.aoa_to_sheet([head].concat(list.map(r => [r.title, r.code, r.main ? cT(r.main) : '', others(r).map(x => cT(x.id)).join(' | '), r.type, r.inv == null ? '' : r.inv, r.img])));
+    ws['!cols'] = [40, 14, 22, 50, 18, 8, 30].map(w => ({ wch: w })); ws['!autofilter'] = { ref: 'A1:G1' }; ws['!views'] = [{ RTL: S.lang === 'ar' }];
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'active'); XLSX.writeFile(wb, 'shopify-active-collections-' + new Date().toISOString().slice(0, 10) + '.xlsx');
+  };
+  if (!adm) return;
+  $('#saAll', box).onchange = e => { view.forEach(r => e.target.checked ? SA.sel.add(r.id) : SA.sel.delete(r.id)); saRender(); };
+  $$('[data-sasel]', box).forEach(el => el.onchange = () => { el.checked ? SA.sel.add(el.dataset.sasel) : SA.sel.delete(el.dataset.sasel); saRender(); });
+  $('#saSelF', box).onclick = e => { e.preventDefault(); list.forEach(r => SA.sel.add(r.id)); saRender(); };
+  if ($('#saSelX', box)) $('#saSelX', box).onclick = e => { e.preventDefault(); SA.sel.clear(); saRender(); };
+  $('#saBulk', box).onchange = e => { SA.bulk = e.target.value; saRender(); };
+  $('#saBulkAdd', box).onclick = () => saApply([...SA.sel], SA.bulk, 'add');
+  $('#saBulkRm', box).onclick = () => saApply([...SA.sel], SA.bulk, 'rm');
+  $$('[data-saadd]', box).forEach(el => el.onchange = () => { if (el.value) saApply([el.dataset.saadd], el.value, 'add'); });
+  $$('[data-sarm]', box).forEach(el => el.onclick = e => { e.preventDefault(); saApply([el.dataset.sarm], el.dataset.c, 'rm'); });
+}
+/** يطبّق في المتجر على دفعات (20 منتج كل نداء) ويحدّث الصفوف */
+async function saApply(ids, cid, kind) {
+  const c = SA.data.cols.find(x => x.id === cid); if (!c || !ids.length) return;
+  const RW = new Map(SA.data.rows.map(r => [r.id, r]));
+  // الإزالة: اللي ينفع يطلع بس — والإضافة: اللي مش فيها بس
+  const ok = ids.filter(id => { const r = RW.get(id); if (!r) return false; const x = r.cols.find(z => z.id === cid); return kind === 'add' ? !x : x && x.rm === 'ok'; });
+  const skip = ids.length - ok.length;
+  if (!ok.length) { toast(t(kind === 'add' ? 'saNothingAdd' : 'saNothingRm'), 'bad'); return saRender(); }
+  let msg = t(kind === 'add' ? 'saConfirmAdd' : 'saConfirmRm').replace('{n}', ok.length).replace('{c}', c.title);
+  if (kind === 'add' && c.mode === 'addTag') msg += '\n' + t('saConfirmRule').replace('{c}', c.title).replace('{t}', c.tag);
+  if (skip) msg += '\n' + t('saSkipped').replace('{n}', skip);
+  if (!(await confirmBox(msg))) return saRender();
+  busy(true);
+  const sum = { done: 0, errors: [] };
+  try {
+    let rest = ok.map(id => ({ id, title: (RW.get(id) || {}).title, add: kind === 'add' ? [cid] : [], rm: kind === 'rm' ? [cid] : [] }));
+    while (rest.length) {
+      const chunk = rest.slice(0, 20);
+      const r = await call('shopify.activeSet', { items: chunk }, true);
+      r.rows.forEach(n => { const o = RW.get(n.id); if (o) Object.assign(o, { cols: n.cols, main: n.main, tags: n.tags }); });
+      if (r.rules.length) r.rules.forEach(tl => { const cc = SA.data.cols.find(x => x.title === tl); if (cc) cc.mode = 'tag'; });
+      sum.done += r.done; sum.errors = sum.errors.concat(r.errors);
+      rest = rest.slice(chunk.length - (r.left || 0));
+    }
+  } catch (e) { sum.errors.push(errMsg(e)); } finally { busy(false); }
+  if (sum.errors.length) modal(t('saResult'), `<p>${t('saDoneN')}: <b>${sum.done}</b></p><div class="small" style="color:var(--bad);max-height:300px;overflow:auto">${sum.errors.map(esc).join('<br>')}</div>`, [{ label: t('close') }]);
+  else toast(t('saDoneN') + ': ' + sum.done, 'ok');
+  saRender();
+}
 /* ---------- تقرير آخر تحديث للكمية: إدارة كام، شوبيفاي كان كام، بقى كام ---------- */
 async function stockReport() {
   const ov = modal(t('srTitle'), `<div id="srBox"><div class="empty">…</div></div>`, [{ label: t('close') }], { wide: true, noFocus: true });
@@ -1628,8 +1752,9 @@ function pgReport() {
   const shAct = p => !can('admin') ? '' : p.off ? `<button class="btn sm" data-a="rptExcl" data-id="${esc(p.id)}" data-v="0" title="${t('rUnExclTip')}">${ic('check')} ${t('rUnExcl')}</button>` : (p.sh || p.se) ? `<button class="btn sm" data-a="rptExcl" data-id="${esc(p.id)}" data-v="1" title="${t('rExclTip')}" style="color:var(--bad)">${ic('x')} ${t('rExcl')}</button>` : `<button class="btn sm pri" data-a="rptShop" data-id="${esc(p.id)}" data-v="1" title="${t('shPickAdd')}">${ic('plus')} Shopify</button>`;
   const edB = p => p.ne >= p.vc && p.vc ? `<span class="badge ok">✓ ${p.ne}/${p.vc}</span>` : p.ne ? `<span class="badge pri">${p.ne}/${p.vc}</span>` : `<span class="badge bad">0/${p.vc}</span>`;
   const sel = (id, list, cur, lab) => `<select class="in ${id === 'rsup' ? 'srch' : ''}" id="${id}" style="max-width:220px"><option value="">${lab}</option>${list.map(x => `<option value="${esc(x.id)}" ${cur === x.id ? 'selected' : ''}>${esc(x.nameAr || x.name)}</option>`).join('')}</select>`;
-  const modeBar = `<div class="row" style="gap:6px;margin-bottom:12px"><button class="btn ${RPT.mode !== 'codes' ? 'pri' : ''}" data-a="rptMode" data-v="models">${ic('img')} ${t('rModels')}</button><button class="btn ${RPT.mode === 'codes' ? 'pri' : ''}" data-a="rptMode" data-v="codes">${ic('tag')} ${t('rCodes')}</button></div>`;
+  const modeBar = `<div class="row" style="gap:6px;margin-bottom:12px"><button class="btn ${RPT.mode !== 'codes' ? 'pri' : ''}" data-a="rptMode" data-v="models">${ic('img')} ${t('rModels')}</button><button class="btn ${RPT.mode === 'codes' ? 'pri' : ''}" data-a="rptMode" data-v="codes">${ic('tag')} ${t('rCodes')}</button><button class="btn ${RPT.mode === 'shAct' ? 'pri' : ''}" data-a="rptMode" data-v="shAct">${ic('layers')} ${t('saBtn')}</button></div>`;
   if (RPT.mode === 'codes') { $('#content').innerHTML = modeBar + '<div id="codesBox"><div class="empty">…</div></div>'; return pgCodes(); }
+  if (RPT.mode === 'shAct') { $('#content').innerHTML = modeBar + '<div id="saBox"><div class="empty">…</div></div>'; return pgShActive(); }
   // كل نظام لوحده: عام / إدارة / Shopify / الطراوي — بمؤشراته وأعمدته وأزراره
   const SY = RPT.sys || 'all';
   const sysBar = `<div class="row" style="margin-bottom:12px"><div class="systabs">${[['all', t('rSysAll')], ['edara', t('lsEdara')], ['shopify', 'Shopify'], ['erp', t('lsErp')]].map(([k, l]) => `<a class="${SY === k ? 'on' : ''}" data-a="rptSys" data-k="${k}">${l}</a>`).join('')}</div></div>`;
