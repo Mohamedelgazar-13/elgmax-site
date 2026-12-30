@@ -2697,7 +2697,7 @@ function boot() {
 var TM = { t0: (window.performance ? performance.now() : 0), m: [], sh: [] };
 function tmark(n) { try { TM.m.push([n, Math.round(performance.now() - TM.t0)]); } catch (e) {} }
 var LE = { ready: false, loading: false, cfg: null, code: null, data: {}, meta: {}, vers: {}, maxAt: '', win: null, frame: null, timer: null, stats: { local: 0, fallback: 0 } };
-var LE_READ = { whoami: 1, getMaster: 1, mList: 1, repsReport: 1, getSettings: 1, getInvoice: 1, listInvoices: 1, listVouchers: 1, listJournal: 1, getJournal: 1, stockBalance: 1, stockCard: 1, stockCountPrepare: 1, drawerPrepare: 1, listDrawers: 1, attList: 1, attendanceDay: 1, advanceList: 1, payrollPrepare: 1, ticketList: 1, customer360: 1, campList: 1, campReport: 1, audience: 1, bcOptions: 1, bcSource: 1, bcAudience: 1, bcList: 1, trialBalance: 1, ledger: 1, incomeStatement: 1, balanceSheet: 1, ratios: 1, partyStatement: 1, partiesReport: 1, salesAnalysis: 1, purchaseAnalysis: 1, treasuryBalances: 1, dashboard: 1 };
+var LE_READ = { whoami: 1, getMaster: 1, mList: 1, repsReport: 1, getSettings: 1, getInvoice: 1, listInvoices: 1, listVouchers: 1, listJournal: 1, getJournal: 1, stockBalance: 1, stockCard: 1, stockCountPrepare: 1, drawerPrepare: 1, listDrawers: 1, attList: 1, attendanceDay: 1, advanceList: 1, payrollPrepare: 1, ticketList: 1, customer360: 1, campList: 1, campReport: 1, audience: 1, bcOptions: 1, bcSource: 1, bcAudience: 1, bcList: 1, trialBalance: 1, ledger: 1, incomeStatement: 1, balanceSheet: 1, ratios: 1, partyStatement: 1, partiesReport: 1, salesAnalysis: 1, purchaseAnalysis: 1, treasuryBalances: 1, dashboard: 1, convRecipes: 1, convList: 1, biReport: 1, compList: 1, compCompare: 1, txOffPerf: 1, onlineStatus: 1 };
 function leFlag(k) { try { var v = localStorage.getItem(k); return v === null ? '' : String(v).replace(/^"|"$/g, ''); } catch (e) { return ''; } }
 function leHdr() { return { apikey: LE.cfg.key, Authorization: 'Bearer ' + LE.cfg.token }; }
 function leGet(path, xh, cnt) { var h = leHdr(); if (xh) Object.keys(xh).forEach(function (k) { h[k] = xh[k]; }); return fetch(LE.cfg.url + '/rest/v1/' + path, { headers: h }).then(function (r) { if (!r.ok) throw new Error('SB ' + r.status); if (cnt) { var m = /\/(\d+)$/.exec(r.headers.get('content-range') || ''); return m ? Number(m[1]) : 0; } return r.json(); }); }
@@ -2860,9 +2860,13 @@ function leLocal(fn, args) {
   LE.stats.local++; return out === null ? null : JSON.parse(out);
 }
 var _api = api;
-var LE_NOWAIT = { mSave: 1, mDel: 1, txLinkBg: 1 };   // الشاشة بتتحدّث لوحدها بعدها (mPatch + تحديث في الخلفية)
+function leAfterWrite() { var w = LE.after = Promise.race([lePoll(true), new Promise(function (r) { setTimeout(r, 6000); })]).catch(function () {}).then(function () { if (LE.after === w) LE.after = null; }); return w; }
 api = function (fn) {
   var args = Array.prototype.slice.call(arguments, 1);
+  if (LE.ready && LE_READ[fn] && LE.after) {   // فيه حفظ لسه بيتحدّث محليًا: القراءة تستناه علشان تطلع بالجديد
+    var a0 = arguments, q0 = !!window.__apiQuiet; if (!q0) busy(1);
+    return LE.after.then(function () { if (!q0) busy(-1); var o = window.__apiQuiet; window.__apiQuiet = q0 ? 1 : o; try { return api.apply(null, a0); } finally { window.__apiQuiet = o; } });
+  }
   if (LE.ready && LE_READ[fn]) {
     var r = leLocal(fn, [TK].concat(args));
     if (r !== undefined) {
@@ -2882,7 +2886,8 @@ api = function (fn) {
     });
   }
   var p = _api.apply(null, [fn].concat(args));
-  if (LE.ready && !LE_READ[fn] && fn !== 'logout' && fn !== 'ping' && !LE_NOWAIT[fn]) return p.then(function (res) { return Promise.race([lePoll(true), new Promise(function (r) { setTimeout(r, 6000); })]).then(function () { return res; }); });
+  // بعد أي حفظ: الشاشة ترجع على طول، وتحديث البيانات المحلية بيكمل في الخلفية — وأول قراءة بعده بتستناه (6 ثواني بالكتير) علشان تطلع بالجديد
+  if (LE.ready && !LE_READ[fn] && fn !== 'logout' && fn !== 'ping') return p.then(function (res) { leAfterWrite(); return res; });
   return p;
 };
 var _buildApp = buildApp; buildApp = function () { try { leStart(); } catch (e) {} var r = _buildApp.apply(this, arguments); setTimeout(function () { try { scAuto(); } catch (e) {} }, 800); return r; };
