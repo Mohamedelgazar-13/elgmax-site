@@ -15176,6 +15176,60 @@ ROUTES.appearance = function (c) {
 </script>
 <script>
 /* ---------- استيراد الجرد / الأرصدة الافتتاحية من Excel أو Google Sheet ---------- */
+function loadZip() {
+  if (window.JSZip) return Promise.resolve(window.JSZip);
+  return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'; s.onload = function () { res(window.JSZip); }; s.onerror = function () { rej(S.lang === 'en' ? 'Could not load the zip library' : 'مكتبة الضغط مش بتحمل — جرّب تاني'); }; document.head.appendChild(s); });
+}
+/* إكسيل بخانات مقفولة: الأكواد والأسماء متتعدلش، والمفتوح بس الخانات اللي في edit + سطور فاضية مفتوحة للإضافة (ExcelJS) */
+function loadExcelJS() {
+  if (window.ExcelJS) return Promise.resolve(window.ExcelJS);
+  return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js'; s.onload = function () { res(window.ExcelJS); }; s.onerror = function () { rej(S.lang === 'en' ? 'Could not load the Excel library' : 'مكتبة الإكسيل مش بتحمل — جرّب تاني'); }; document.head.appendChild(s); });
+}
+function saveBlob(blob, name) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
+function lockedXlsx(specs) {
+  return loadExcelJS().then(function (EJ) {
+    var wb = new EJ.Workbook(); wb.creator = 'ELG MAX';
+    specs.forEach(function (sp) {
+      var ws = wb.addWorksheet(sp.name, { views: [{ rightToLeft: true, state: 'frozen', ySplit: sp.edit.length ? 1 : 0 }] });
+      var ncol = Math.max.apply(null, sp.aoa.map(function (r) { return r.length; }).concat([sp.w.length]));
+      sp.aoa.forEach(function (r) { ws.addRow(r.map(function (v) { return v === '' ? null : v; })); });
+      for (var e = 0; e < sp.extra; e++) ws.addRow([]);
+      ws.columns.forEach(function (cl, i) { cl.width = sp.w[i] || 16; });
+      var hr = ws.getRow(1); if (sp.edit.length) { hr.font = { bold: true, color: { argb: 'FFFFFFFF' } }; hr.height = 30; for (var h = 1; h <= ncol; h++) { var hc = hr.getCell(h); hc.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F3A5F' } }; hc.alignment = { wrapText: true, vertical: 'middle', horizontal: 'center' }; } }
+      var last = sp.aoa.length + sp.extra;
+      for (var r = 2; r <= last; r++) {
+        var free = r > sp.aoa.length;   // السطور الفاضية تحت: مفتوحة كلها (اسم مش موجود في القايمة)
+        for (var c0 = 0; c0 < ncol; c0++) { if (free || sp.edit.indexOf(c0) >= 0) { var cell = ws.getRow(r).getCell(c0 + 1); cell.protection = { locked: false }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: free ? 'FFF8FAFC' : 'FFFFF7E6' } }; } }
+      }
+      (sp.formulas || []).forEach(function (fm) { for (var r2 = 2; r2 <= last; r2++) { var q = fm.q + r2, p0 = fm.p + r2; ws.getRow(r2).getCell(fm.c + 1).value = { formula: 'IF(OR(' + q + '="",' + p0 + '=""),"",' + q + '*' + p0 + ')' }; } });
+      ws.protect('', { selectLockedCells: true, selectUnlockedCells: true, formatColumns: true, autoFilter: true, sort: false, insertRows: false, deleteRows: false });
+    });
+    return wb.xlsx.writeBuffer();
+  });
+}
+/* قالب رصيد مخزني بالأكواد والأسماء الحالية (بكر / مستلزمات / منتج تام): الكمية والسعر (والوحدة) بس اللي تتكتب، والقيمة معادلة */
+function stockTplSpec(k, h) {
+  var head = h[0], ix = function (n0) { return head.indexOf(n0); }, qi = ix('الكمية'), pi = ix('السعر'), vi = ix('القيمة'), ui = ix('الوحدة'), di = ix('تاريخ التوريد');
+  var L = function (i) { var s0 = '', n0 = i + 1; while (n0 > 0) { var m = (n0 - 1) % 26; s0 = String.fromCharCode(65 + m) + s0; n0 = Math.floor((n0 - 1) / 26); } return s0; };
+  var edit = [qi, pi, ui, di].filter(function (i) { return i >= 0; });
+  return { name: { REEL: 'بكر', SUP: 'مستلزمات', FG: 'منتج تام' }[k] || k, aoa: h, w: head.map(function (x) { return /اسم|الصنف|الشركة|العميل/.test(x) ? 34 : 13; }), edit: edit, extra: 100,
+    formulas: vi >= 0 && qi >= 0 && pi >= 0 ? [{ c: vi, q: L(qi), p: L(pi) }] : [] };
+}
+/* كل قوالب الأرصدة الافتتاحية في ملف مضغوط واحد: المخازن (بكر / مستلزمات وأحبار وتعبئة وقطع غيار / منتج تام) + المالية (كل حسابات الشجرة) */
+function allTemplatesZip() {
+  toast(S.lang === 'en' ? 'Preparing templates…' : 'بجهّز القوالب…', 'ok');
+  var K = [['REEL', '1-رصيد-مخزن-البكر'], ['SUP', '2-رصيد-المستلزمات-والأحبار-والتعبئة-وقطع-الغيار'], ['FG', '3-رصيد-المنتج-التام']];
+  var Z = null;
+  Promise.all([loadZip()].concat(K.map(function (k) { return api('stock.importTemplate', { kind: k[0] }); }))).then(function (R) {
+    Z = new R[0]();
+    var jobs = K.map(function (k, i) { return lockedXlsx([stockTplSpec(k[0], R[1 + i])]).then(function (buf) { Z.file(k[1] + '.xlsx', buf); }); });
+    if (typeof openingTplSpecs === 'function') jobs.push(lockedXlsx(openingTplSpecs()).then(function (buf) { Z.file('4-الأرصدة-الافتتاحية-المالية.xlsx', buf); }));
+    return Promise.all(jobs);
+  }).then(function () {
+    Z.file('اقرأني.txt', '\ufeff' + ['قوالب الأرصدة الافتتاحية — ' + (S.meta.settings.COMPANY_NAME || ''), '', '1، 2، 3: المخازن — اكتب الكمية والسعر قدام كل صنف/بكرة، والسطر اللي ملوش كمية بيتساب.', '4: الحسابات — كل ورقة قسم (خزائن وبنوك، عملاء، موردين، سلف وعهد، شركاء، شيكات، وباقي حسابات الشجرة). اكتب الرصيد بس.', '', 'الأكواد والأسماء مقفولة، والخانات الملونة بس هي اللي تتكتب. لو فيه صنف أو اسم مش موجود اكتبه في السطور الفاضية آخر الورقة.', 'ابعت الملفات بعد التعبئة لمحمد، والرفع من حسابه بس.'].join('\r\n'));
+    return Z.generateAsync({ type: 'blob' });
+  }).then(function (blob) { saveBlob(blob, 'قوالب-الأرصدة-الافتتاحية.zip'); }).catch(fail);
+}
 function loadXLSX() {
   if (window.XLSX) return Promise.resolve(window.XLSX);
   return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = function () { res(window.XLSX); }; s.onerror = function () { rej(S.lang === 'en' ? 'Could not load the Excel reader (needs internet)' : 'مقدرتش أحمّل قارئ ملفات Excel — محتاج نت'); }; document.head.appendChild(s); });
@@ -15192,7 +15246,7 @@ ROUTES.stockimport = function (c) {
     '<div class="fld" style="grid-column:span 2"><label>' + L2('ملف Excel أو CSV', 'Excel / CSV file') + '</label><input type="file" class="in" id="imFile" accept=".xlsx,.xls,.csv"><select class="in hidden" id="imSheet" style="margin-top:4px"></select></div>' +
     '<div class="fld" style="grid-column:span 2"><label>' + L2('أو رابط Google Sheet', 'or Google Sheet link') + '</label><input class="in" id="imUrl" dir="ltr" placeholder="https://docs.google.com/spreadsheets/d/..."><input class="in" id="imUrlSheet" placeholder="' + L2('اسم الورقة (اختياري)', 'Sheet name (optional)') + '" style="margin-top:4px"></div></div>' +
     '<div class="toolbar" style="margin-top:8px"><label class="chk"><input type="checkbox" id="imNewItems" checked> ' + L2('إنشاء الأصناف الناقصة', 'Create missing items') + '</label><label class="chk"><input type="checkbox" id="imNewCust" checked> ' + L2('إنشاء العملاء الناقصين (أصحاب الأمانات)', 'Create missing customers') + '</label><label class="chk" id="imMissW"><input type="checkbox" id="imMissing"> ' + L2('اللي في الدفتر ومش في الملف = عجز', 'Missing from file = shortage') + '</label><label class="chk"><input type="checkbox" id="imIgnore"> ' + L2('تجاهل السطور اللي فيها أخطاء', 'Skip rows with errors') + '</label>' +
-    '<span class="sp"></span><button class="btn ghost" id="imTpl">' + L2('⬇ تحميل القالب', '⬇ Template') + '</button><button class="btn" id="imPrev">' + L2('معاينة', 'Preview') + '</button><button class="btn p" id="imGo" disabled>' + L2('إنشاء المستندات', 'Create documents') + '</button></div>' +
+    '<span class="sp"></span><button class="btn ghost" id="imTpl">' + L2('⬇ تحميل القالب', '⬇ Template') + '</button><button class="btn ghost" data-allzip="1">' + L2('🗜️ كل القوالب (zip)', '🗜️ All templates (zip)') + '</button><button class="btn" id="imPrev">' + L2('معاينة', 'Preview') + '</button><button class="btn p" id="imGo" disabled>' + L2('إنشاء المستندات', 'Create documents') + '</button></div>' +
     '<p class="small muted">' + L2('الكميات السالبة والصفر مش بتتسجل، وسطور Total بتتشال لوحدها. البكر اللي عمود "الشركة" فيه اسم غير الشركة بيدخل مخزن الأمانات باسم العميل. المستندات بتطلع مسودة وتمشي في الدورة العادية (تنفيذ ← مراجعة ← ترحيل).', 'Negative and zero quantities are skipped; Total rows are ignored. Reels owned by another company go to the consignment store under that customer. Documents are created as drafts and follow the normal cycle.') + '</p></div><div id="imOut"></div><div id="imHist"></div>';
   function opts() { return { ownName: $('#imOwn').value, createItems: $('#imNewItems').checked, createParties: $('#imNewCust').checked, missingAsZero: $('#imMissing').checked, ignoreErrors: $('#imIgnore').checked }; }
   function payload() { var p = { mode: $('#imMode').value, kind: $('#imKind').value, date: $('#imDate').value, opts: opts(), fileName: fileName }; if ($('#imUrl').value.trim()) { p.url = $('#imUrl').value.trim(); p.sheet = $('#imUrlSheet').value.trim(); } else p.rows = rows; return p; }
@@ -15225,18 +15279,12 @@ ROUTES.stockimport = function (c) {
   // القالب نازل بالأكواد والأسماء الحالية: الكمية × السعر = القيمة (معادلة في الإكسيل)
   $('#imTpl').onclick = function () {
     var k = $('#imKind').value || 'REEL';
-    Promise.all([api('stock.importTemplate', { kind: k }), loadXLSX()]).then(function (res) {
-      var h = res[0], X = res[1], head = h[0], qi = head.indexOf('الكمية'), pi = head.indexOf('السعر'), vi = head.indexOf('القيمة');
-      var col = function (i) { return X.utils.encode_col(i); };
-      var ws = X.utils.aoa_to_sheet(h.map(function (r) { return r.map(function (v) { return v === '' ? null : v; }); }));
-      if (vi >= 0 && qi >= 0 && pi >= 0) for (var r = 1; r < h.length; r++) ws[X.utils.encode_cell({ r: r, c: vi })] = { t: 'n', f: 'IF(OR(' + col(qi) + (r + 1) + '="",' + col(pi) + (r + 1) + '=""),"",' + col(qi) + (r + 1) + '*' + col(pi) + (r + 1) + ')' };
-      ws['!cols'] = head.map(function (x) { return { wch: /اسم|الصنف|الشركة|العميل/.test(x) ? 34 : 12 }; });
-      var wb = X.utils.book_new(); wb.Workbook = { Views: [{ RTL: true }] };
-      X.utils.book_append_sheet(wb, ws, { REEL: 'بكر', SUP: 'مستلزمات', FG: 'منتج تام' }[k] || k);
-      X.writeFile(wb, 'قالب_رصيد_' + ({ REEL: 'البكر', SUP: 'المستلزمات', FG: 'المنتج_التام' }[k] || k) + '.xlsx');
-      toast((S.lang === 'en' ? 'Template rows: ' : 'القالب فيه ') + (h.length - 1) + (S.lang === 'en' ? '' : ' صنف — اكتب الكمية والسعر قدام كل واحد'), 'ok');
+    api('stock.importTemplate', { kind: k }).then(function (h) {
+      return lockedXlsx([stockTplSpec(k, h)]).then(function (buf) { saveBlob(new Blob([buf]), 'قالب_رصيد_' + ({ REEL: 'البكر', SUP: 'المستلزمات', FG: 'المنتج_التام' }[k] || k) + '.xlsx');
+        toast((S.lang === 'en' ? 'Template rows: ' : 'القالب فيه ') + (h.length - 1) + (S.lang === 'en' ? '' : ' صنف — اكتب الكمية والسعر قدام كل واحد'), 'ok'); });
     }).catch(fail);
   };
+  $$('[data-allzip]', c).forEach(function (b) { b.onclick = allTemplatesZip; });
   var ST = { ok: ['ok', L2('تمام', 'OK')], new: ['info', L2('جديد', 'New')], err: ['bad', L2('خطأ', 'Error')], skip: ['muted', L2('متجاهل', 'Skipped')], missing: ['warn', L2('عجز', 'Missing')] };
   function show(R) {
     var cnt = R.count, kindL = { REEL: L2('بكر', 'Reels'), SUP: L2('مستلزمات', 'Supplies'), FG: L2('منتج تام', 'Finished goods') }[R.kind];
@@ -16326,6 +16374,50 @@ ROUTES.bankrec = function (c) {
 };
 
 /* ---------- الأرصدة الافتتاحية ---------- */
+/* نموذج الأرصدة الافتتاحية (المالية): بيتبني من الأدلة اللي في البرنامج — بيستخدمه زرار «تنزيل نموذج Excel» وزرار «كل القوالب (zip)» */
+var OPEN_TPL = { cash: ['الخزينة / البنك (كود أو اسم)', 'الرصيد'], cust: ['العميل (كود أو اسم)', 'الرصيد (مدين موجب)', 'تاريخ الفاتورة', 'ملاحظات'], supp: ['المورد (كود أو اسم)', 'الرصيد (دائن موجب)', 'تاريخ الفاتورة', 'ملاحظات'],
+      emp: ['الموظف (كود أو اسم)', 'النوع (سلفة / عهدة)', 'الرصيد'], partner: ['الشريك', 'الرصيد (دائن موجب)', 'الحساب (اختياري)', 'ملاحظات'], chqR: ['العميل (كود أو اسم)', 'رقم الشيك', 'البنك', 'تاريخ الاستحقاق', 'المبلغ'],
+      chqP: ['المورد (كود أو اسم)', 'رقم الشيك', 'البنك', 'تاريخ الاستحقاق', 'المبلغ'], other: ['الحساب (كود أو اسم)', 'مدين', 'دائن', 'ملاحظات'] };
+var OPEN_TPN = { cash: 'الخزائن والبنوك', cust: 'العملاء', supp: 'الموردين', emp: 'السلف والعهد', partner: 'جاري الشركاء', chqR: 'شيكات واردة', chqP: 'شيكات صادرة', other: 'حسابات أخرى' };
+/* بترجع وصف الأوراق: الاسم + الصفوف + عرض الأعمدة + الأعمدة اللي تتكتب (الباقي مقفول) + سطور فاضية مفتوحة للإضافة */
+function openingTplSpecs() {
+  var specs = [];
+  var TPL = OPEN_TPL, TPN = OPEN_TPN, od = String(S.meta.settings.OPEN_DATE || '').substring(0, 10);
+  var acc = function (key) { var m = M('GLMap').filter(function (g) { return g.key === key; })[0]; return m ? String(m.account) : ''; };
+  var cbs = M('CashBanks').filter(function (b) { return b.kind === 'CASH' || b.kind === 'BANK'; });
+
+      var act = function (r) { return !(r.active === false || r.active === 'FALSE' || r.active === 'false'); };
+      var put = function (name, aoa, w, edit, extra) { specs.push({ name: name.substring(0, 31), aoa: aoa, w: w || aoa[0].map(function () { return 22; }), edit: edit || [], extra: extra || 0 }); };
+      put('تعليمات', [['نموذج الأرصدة الافتتاحية — ' + (S.meta.settings.COMPANY_NAME || '')], ['تاريخ الأرصدة: ' + (od || '—')], [''],
+        ['• كل ورقة قسم: اكتب الرصيد بس جنب كل اسم، وسيب الباقي فاضي. متغيّرش أسماء الأوراق ولا العناوين.'], ['• العملاء: الرصيد مدين بالموجب (علينا له = بالسالب). الموردين: الرصيد دائن بالموجب.'],
+        ['• السلف والعهد: اكتب «سلفة» أو «عهدة» في عمود النوع.'], ['• الشيكات: سطر لكل شيك برقمه وبنكه وتاريخ استحقاقه.'],
+        ['• «حسابات أخرى»: كل حسابات الميزانية من شجرة الحسابات (أصول ثابتة ومجمع الإهلاك، رأس المال، القروض، الضرائب، المستحقات...) — مدين أو دائن.'],
+        ['• العملاء والموردين والخزائن والبنوك والسلف ليهم أوراقهم لوحدهم ومش مكررين في «حسابات أخرى».'],
+        ['• لو اسم مش موجود في البرنامج اكتبه زي ما هو، وهيظهر قبل الرفع علشان يتضاف أو يتصحح.'], ['• البرنامج بيوضح إجمالي المدين والدائن والفرق قبل إنشاء القيد، والفرق بيروح لحساب الأرصدة الافتتاحية.'],
+        ['• الأكواد والأسماء مقفولة، والخانات اللي تتكتب هي الرصيد بس. لو فيه اسم ناقص اكتبه في السطور الفاضية تحت.'], ['• الرفع على البرنامج من حساب الأدمن بس.']], [110]);
+      put(TPN.cash, [TPL.cash].concat(cbs.map(function (b) { return [b.nameAr || b.code, '']; })), [34, 18], [1], 5);
+      put(TPN.cust, [['العميل (كود أو اسم)', 'اسم العميل', 'الرصيد (مدين موجب)', 'تاريخ الفاتورة', 'ملاحظات']].concat(M('Customers').filter(act).sort(function (a, b) { return String(a.nameAr || '').localeCompare(String(b.nameAr || '')); }).map(function (x) { return [String(x.code), x.nameAr || '', '', '', '']; })), [18, 40, 18, 16, 24], [2, 3, 4], 40);
+      put(TPN.supp, [['المورد (كود أو اسم)', 'اسم المورد', 'الرصيد (دائن موجب)', 'تاريخ الفاتورة', 'ملاحظات']].concat(M('Suppliers').filter(act).sort(function (a, b) { return String(a.nameAr || '').localeCompare(String(b.nameAr || '')); }).map(function (x) { return [String(x.code), x.nameAr || '', '', '', '']; })), [18, 40, 18, 16, 24], [2, 3, 4], 40);
+      put(TPN.emp, [['الموظف (كود أو اسم)', 'اسم الموظف', 'النوع (سلفة / عهدة)', 'الرصيد']].concat(M('Employees').filter(function (e) { return !e.status || e.status === 'ACTIVE' || e.status === 'نشط'; }).map(function (x) { return [String(x.code), x.name || x.nameAr || '', '', '']; })), [18, 36, 18, 16], [2, 3], 30);
+      put(TPN.partner, [TPL.partner], [28, 18, 18, 24], [0, 1, 2, 3], 30);
+      put(TPN.chqR, [TPL.chqR], [28, 16, 18, 16, 16], [0, 1, 2, 3, 4], 200);
+      put(TPN.chqP, [TPL.chqP], [28, 16, 18, 16, 16], [0, 1, 2, 3, 4], 200);
+      /* حسابات الميزانية الفرعية من الشجرة، من غير اللي ليها أوراق لوحدها (العملاء/الموردين/العاملين والخزائن والبنوك) */
+      var A = M('Accounts'), byC = {}; A.forEach(function (a) { byC[String(a.code)] = a; });
+      var hasKid = {}; A.forEach(function (a) { if (a.parent) hasKid[String(a.parent)] = 1; });
+      var skip = {}; cbs.forEach(function (b) { if (b.account) skip[String(b.account)] = 1; }); ['AR', 'AP', 'ADV', 'OPEN_EQ'].forEach(function (k) { var a0 = acc(k); if (a0) skip[a0] = 1; }); skip['12502'] = 1;
+      /* المخزون وتحت التشغيل ووسيط المشتريات بيتسجلوا من أرصدة المخازن (قالب المخازن) — مش هنا علشان مايتكرروش */
+      M('GLMap').forEach(function (g) { if (/^(INV_(RAW|SUP|PKG|SPR|FG|WST|EXT|CONS|WIP)|WIP|GRNI)$/.test(String(g.key || '')) && g.account) skip[String(g.account)] = 1; }); M('Warehouses').forEach(function (w) { var a1 = w.glKey ? acc(w.glKey) : ''; if (a1) skip[a1] = 1; });
+      var root = function (a) { var x = a, g = 0; while (x && x.parent && byC[String(x.parent)] && g++ < 12) x = byC[String(x.parent)]; return x || a; };
+      var par = function (a) { return a.parent && byC[String(a.parent)] ? byC[String(a.parent)].nameAr : ''; };
+      var leaves = A.filter(function (a) { var lf = a.isLeaf === true || a.isLeaf === 'TRUE' || (a.isLeaf === undefined || a.isLeaf === '' ? !hasKid[String(a.code)] : false); return lf && act(a) && !skip[String(a.code)] && ['CUST', 'SUPP', 'EMP'].indexOf(String(a.sub || '')) < 0 && String(root(a).final || a.final || 'BS') !== 'IS'; })
+        .sort(function (a, b) { return String(a.code).localeCompare(String(b.code)); });
+      var G = {}, ord = []; leaves.forEach(function (a) { var r0 = root(a), k = String(r0.code); if (!G[k]) { G[k] = { name: r0.nameAr || k, rows: [] }; ord.push(k); } G[k].rows.push([String(a.code), a.nameAr || '', par(a), '', '', '']); });
+      if (!ord.length) put(TPN.other, [TPL.other], [28, 16, 16, 24], [0, 1, 2, 3], 50);
+      ord.forEach(function (k) { put('حسابات أخرى - ' + G[k].name, [['الحساب (كود أو اسم)', 'اسم الحساب', 'المجموعة', 'مدين', 'دائن', 'ملاحظات']].concat(G[k].rows), [16, 40, 30, 16, 16, 24], [3, 4, 5], 15); });
+
+  return specs;
+}
 ROUTES.opening = function (c) {
   setTitle(t('openingT'));
   var W = {}; try { W = JSON.parse(LS.get('openWiz', '{}')) || {}; } catch (e) { W = {}; }
@@ -16359,7 +16451,7 @@ ROUTES.opening = function (c) {
     /* استيراد: Excel / Google Sheet بنفس النموذج — أو ربط بملف القيود (برنامج التقارير) — والمقارنة وترحيل الفروق */
     var en = S.lang === 'en';
     h += '<div class="card"><h3>📥 ' + (en ? 'Import opening balances' : 'استيراد الأرصدة الافتتاحية') + '</h3><p class="small muted">' + (en ? 'Fill the sections below from an Excel file or a Google Sheet (same template: one sheet per section), or pull them from the journal file of the reports program up to the day before the opening date. Names are matched to the master data; anything missing is marked and can be added with one click.' : 'املأ الأقسام اللي تحت من ملف Excel أو Google Sheet (نفس النموذج: شيت لكل قسم)، أو اسحبها من ملف القيود بتاع برنامج التقارير لحد اليوم اللي قبل تاريخ بداية الفترة. الأسماء بتتطابق مع الأدلة، واللي مش موجود بيتعلّم بالأحمر وتقدر تضيفه بدوسة.') + '</p>' +
-      '<div class="toolbar" style="flex-wrap:wrap;gap:6px"><button class="btn" id="oiTpl">⬇️ ' + (en ? 'Download Excel template' : 'تنزيل نموذج Excel') + '</button><button class="btn" id="oiXls">📂 ' + (en ? 'Import from Excel' : 'استيراد من Excel') + '</button><button class="btn" id="oiGs">🔗 ' + (en ? 'Import from Google Sheet' : 'استيراد من Google Sheet') + '</button><button class="btn p" id="oiJr">🧾 ' + (en ? 'Pull from the journal (reports program)' : 'سحب من ملف القيود (برنامج التقارير)') + '</button><button class="btn" id="oiStk">🏬 ' + (en ? 'Opening stock from a physical count' : 'رصيد أول المخزون من الجرد (برنامج التقارير)') + '</button><button class="btn" onclick="go(\'openingcmp\')">📊 ' + (en ? 'Comparison report' : 'تقرير المقارنة') + '</button>' +
+      '<div class="toolbar" style="flex-wrap:wrap;gap:6px"><button class="btn" id="oiTpl">⬇️ ' + (en ? 'Download Excel template' : 'تنزيل نموذج Excel') + '</button><button class="btn" data-allzip="1">🗜️ ' + (en ? 'All templates (zip)' : 'كل القوالب (ملف مضغوط)') + '</button><button class="btn" id="oiXls">📂 ' + (en ? 'Import from Excel' : 'استيراد من Excel') + '</button><button class="btn" id="oiGs">🔗 ' + (en ? 'Import from Google Sheet' : 'استيراد من Google Sheet') + '</button><button class="btn p" id="oiJr">🧾 ' + (en ? 'Pull from the journal (reports program)' : 'سحب من ملف القيود (برنامج التقارير)') + '</button><button class="btn" id="oiStk">🏬 ' + (en ? 'Opening stock from a physical count' : 'رصيد أول المخزون من الجرد (برنامج التقارير)') + '</button><button class="btn" onclick="go(\'openingcmp\')">📊 ' + (en ? 'Comparison report' : 'تقرير المقارنة') + '</button>' +
       '<label class="small" style="display:inline-flex;gap:4px;align-items:center">' + (en ? 'Mode' : 'الطريقة') + ' <select class="in" id="oiMode" style="width:auto;padding:4px 8px"><option value="replace">' + (en ? 'Replace sections' : 'استبدال الأقسام') + '</option><option value="append">' + (en ? 'Add to existing' : 'إضافة على الموجود') + '</option></select></label><input type="file" id="oiFile" accept=".xlsx,.xls,.csv" class="hidden"></div><div id="oiRes"></div></div>';
     // stock
     h += '<div class="card"><h3>' + (S.lang === 'en' ? 'Opening stock by warehouse' : 'رصيد أول المدة للمخازن') + '</h3><div class="grid g4">' + M('Warehouses').filter(function (w) { return w.type !== 'EXT'; }).map(function (w) {
@@ -16415,10 +16507,8 @@ ROUTES.opening = function (c) {
     if ($('#odSave')) $('#odSave').onclick = function () { api('table.save', { t: 'Settings', row: { key: 'OPEN_DATE', value: $('#odIn').value, note: 'تاريخ بداية الفترة' } }).then(function () { return reloadMeta(); }).then(function () { toast(t('saved'), 'ok'); route(); }).catch(fail); };
     /* ---------- الاستيراد ---------- */
     var SEC = [['cash', /خزائن|خزينه|خزنه|بنوك|بنك|نقدي/], ['cust', /عملاء/], ['supp', /موردين|موردون/], ['emp', /سلف|عهد/], ['partner', /شركاء|شريك/], ['chqR', /شيكات وارده|اوراق قبض|وارده/], ['chqP', /شيكات صادره|اوراق دفع|صادره/], ['other', /حسابات|اخرى|باقي/]];
-    var TPL = { cash: ['الخزينة / البنك (كود أو اسم)', 'الرصيد'], cust: ['العميل (كود أو اسم)', 'الرصيد (مدين موجب)', 'تاريخ الفاتورة', 'ملاحظات'], supp: ['المورد (كود أو اسم)', 'الرصيد (دائن موجب)', 'تاريخ الفاتورة', 'ملاحظات'],
-      emp: ['الموظف (كود أو اسم)', 'النوع (سلفة / عهدة)', 'الرصيد'], partner: ['الشريك', 'الرصيد (دائن موجب)', 'الحساب (اختياري)', 'ملاحظات'], chqR: ['العميل (كود أو اسم)', 'رقم الشيك', 'البنك', 'تاريخ الاستحقاق', 'المبلغ'],
-      chqP: ['المورد (كود أو اسم)', 'رقم الشيك', 'البنك', 'تاريخ الاستحقاق', 'المبلغ'], other: ['الحساب (كود أو اسم)', 'مدين', 'دائن', 'ملاحظات'] };
-    var TPN = { cash: 'الخزائن والبنوك', cust: 'العملاء', supp: 'الموردين', emp: 'السلف والعهد', partner: 'جاري الشركاء', chqR: 'شيكات واردة', chqP: 'شيكات صادرة', other: 'حسابات أخرى' };
+    var TPL = OPEN_TPL;
+    var TPN = OPEN_TPN;
     function iso(v) { v = String(v || '').trim(); if (!v) return ''; if (/^\d{4}-\d{2}-\d{2}/.test(v)) return v.substring(0, 10); var m = v.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/); if (m) { var y = m[3].length === 2 ? '20' + m[3] : m[3]; return y + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2); } if (/^\d{5}$/.test(v)) { var d0 = new Date(Date.UTC(1899, 11, 30) + n(v) * 864e5); return d0.toISOString().substring(0, 10); } return v; }
     function num(v) { var x = String(v === undefined || v === null ? '' : v).replace(/[,\s٬]/g, '').replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }); var neg = /^\(.*\)$/.test(x); x = x.replace(/[()]/g, ''); var r = parseFloat(x); return isFinite(r) ? (neg ? -r : r) : 0; }
     function who(t2, v) { v = String(v || '').trim(); if (!v) return ''; if (mapOf(t2)[v]) return v; var nn = nA(v), hit = M(t2).filter(function (x) { return nA(x.nameAr || x.name) === nn; })[0]; return hit ? hit.code : v; }
@@ -16475,35 +16565,8 @@ ROUTES.opening = function (c) {
     }
     /* نموذج الأرصدة الافتتاحية: ورقة لكل قسم، ومتملي من الأدلة اللي في البرنامج (الخزائن والبنوك، العملاء، الموردين، العاملين،
        وكل حسابات الميزانية الفرعية من شجرة الحسابات مقسمة على المجموعات الرئيسية) — المسئول يكتب الرصيد بس */
-    $('#oiTpl').onclick = function () { loadXLSX().then(function (X) { var wb = X.utils.book_new(); wb.Workbook = { Views: [{ RTL: true }] };
-      var act = function (r) { return !(r.active === false || r.active === 'FALSE' || r.active === 'false'); };
-      var put = function (name, aoa, w) { var ws = X.utils.aoa_to_sheet(aoa); ws['!cols'] = (w || aoa[0].map(function () { return 22; })).map(function (x) { return { wch: x }; }); X.utils.book_append_sheet(wb, ws, name.substring(0, 31)); };
-      put('تعليمات', [['نموذج الأرصدة الافتتاحية — ' + (S.meta.settings.COMPANY_NAME || '')], ['تاريخ الأرصدة: ' + (od || '—')], [''],
-        ['• كل ورقة قسم: اكتب الرصيد بس جنب كل اسم، وسيب الباقي فاضي. متغيّرش أسماء الأوراق ولا العناوين.'], ['• العملاء: الرصيد مدين بالموجب (علينا له = بالسالب). الموردين: الرصيد دائن بالموجب.'],
-        ['• السلف والعهد: اكتب «سلفة» أو «عهدة» في عمود النوع.'], ['• الشيكات: سطر لكل شيك برقمه وبنكه وتاريخ استحقاقه.'],
-        ['• «حسابات أخرى»: كل حسابات الميزانية من شجرة الحسابات (أصول ثابتة ومجمع الإهلاك، رأس المال، القروض، الضرائب، المستحقات...) — مدين أو دائن.'],
-        ['• العملاء والموردين والخزائن والبنوك والسلف ليهم أوراقهم لوحدهم ومش مكررين في «حسابات أخرى».'],
-        ['• لو اسم مش موجود في البرنامج اكتبه زي ما هو، وهيظهر قبل الرفع علشان يتضاف أو يتصحح.'], ['• البرنامج بيوضح إجمالي المدين والدائن والفرق قبل إنشاء القيد، والفرق بيروح لحساب الأرصدة الافتتاحية.'],
-        ['• الرفع على البرنامج من حساب الأدمن بس.']], [110]);
-      put(TPN.cash, [TPL.cash].concat(cbs.map(function (b) { return [b.nameAr || b.code, '']; })), [34, 18]);
-      put(TPN.cust, [['العميل (كود أو اسم)', 'اسم العميل', 'الرصيد (مدين موجب)', 'تاريخ الفاتورة', 'ملاحظات']].concat(M('Customers').filter(act).sort(function (a, b) { return String(a.nameAr || '').localeCompare(String(b.nameAr || '')); }).map(function (x) { return [String(x.code), x.nameAr || '', '', '', '']; })), [18, 40, 18, 16, 24]);
-      put(TPN.supp, [['المورد (كود أو اسم)', 'اسم المورد', 'الرصيد (دائن موجب)', 'تاريخ الفاتورة', 'ملاحظات']].concat(M('Suppliers').filter(act).sort(function (a, b) { return String(a.nameAr || '').localeCompare(String(b.nameAr || '')); }).map(function (x) { return [String(x.code), x.nameAr || '', '', '', '']; })), [18, 40, 18, 16, 24]);
-      put(TPN.emp, [['الموظف (كود أو اسم)', 'اسم الموظف', 'النوع (سلفة / عهدة)', 'الرصيد']].concat(M('Employees').filter(function (e) { return !e.status || e.status === 'ACTIVE' || e.status === 'نشط'; }).map(function (x) { return [String(x.code), x.name || x.nameAr || '', '', '']; })), [18, 36, 18, 16]);
-      put(TPN.partner, [TPL.partner], [28, 18, 18, 24]);
-      put(TPN.chqR, [TPL.chqR], [28, 16, 18, 16, 16]);
-      put(TPN.chqP, [TPL.chqP], [28, 16, 18, 16, 16]);
-      /* حسابات الميزانية الفرعية من الشجرة، من غير اللي ليها أوراق لوحدها (العملاء/الموردين/العاملين والخزائن والبنوك) */
-      var A = M('Accounts'), byC = {}; A.forEach(function (a) { byC[String(a.code)] = a; });
-      var hasKid = {}; A.forEach(function (a) { if (a.parent) hasKid[String(a.parent)] = 1; });
-      var skip = {}; cbs.forEach(function (b) { if (b.account) skip[String(b.account)] = 1; }); ['AR', 'AP', 'ADV', 'OPEN_EQ'].forEach(function (k) { var a0 = acc(k); if (a0) skip[a0] = 1; }); skip['12502'] = 1;
-      var root = function (a) { var x = a, g = 0; while (x && x.parent && byC[String(x.parent)] && g++ < 12) x = byC[String(x.parent)]; return x || a; };
-      var par = function (a) { return a.parent && byC[String(a.parent)] ? byC[String(a.parent)].nameAr : ''; };
-      var leaves = A.filter(function (a) { var lf = a.isLeaf === true || a.isLeaf === 'TRUE' || (a.isLeaf === undefined || a.isLeaf === '' ? !hasKid[String(a.code)] : false); return lf && act(a) && !skip[String(a.code)] && ['CUST', 'SUPP', 'EMP'].indexOf(String(a.sub || '')) < 0 && String(root(a).final || a.final || 'BS') !== 'IS'; })
-        .sort(function (a, b) { return String(a.code).localeCompare(String(b.code)); });
-      var G = {}, ord = []; leaves.forEach(function (a) { var r0 = root(a), k = String(r0.code); if (!G[k]) { G[k] = { name: r0.nameAr || k, rows: [] }; ord.push(k); } G[k].rows.push([String(a.code), a.nameAr || '', par(a), '', '', '']); });
-      if (!ord.length) put(TPN.other, [TPL.other], [28, 16, 16, 24]);
-      ord.forEach(function (k) { put('حسابات أخرى - ' + G[k].name, [['الحساب (كود أو اسم)', 'اسم الحساب', 'المجموعة', 'مدين', 'دائن', 'ملاحظات']].concat(G[k].rows), [16, 40, 30, 16, 16, 24]); });
-      X.writeFile(wb, 'نموذج الأرصدة الافتتاحية.xlsx'); }).catch(fail); };
+    $('#oiTpl').onclick = function () { lockedXlsx(openingTplSpecs()).then(function (buf) { saveBlob(new Blob([buf]), 'نموذج الأرصدة الافتتاحية.xlsx'); }).catch(fail); };
+    $$('[data-allzip]', c).forEach(function (b) { b.onclick = allTemplatesZip; });
     $('#oiXls').onclick = function () { if (ADM_ONLY()) return; $('#oiFile').click(); };
     $('#oiFile').onchange = function () { var f = this.files[0]; if (!f) return; loadXLSX().then(function (X) { var rd = new FileReader(); rd.onload = function (e) { try { var wb = X.read(new Uint8Array(e.target.result), { type: 'array', cellDates: false }), S2 = {};
       wb.SheetNames.forEach(function (sn) { S2[sn] = X.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: false, defval: '' }); }); applyAll(S2, f.name); } catch (err) { fail(err); } }; rd.readAsArrayBuffer(f); }).catch(fail); };

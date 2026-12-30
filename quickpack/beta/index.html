@@ -15180,27 +15180,55 @@ function loadZip() {
   if (window.JSZip) return Promise.resolve(window.JSZip);
   return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'; s.onload = function () { res(window.JSZip); }; s.onerror = function () { rej(S.lang === 'en' ? 'Could not load the zip library' : 'مكتبة الضغط مش بتحمل — جرّب تاني'); }; document.head.appendChild(s); });
 }
-/* قالب رصيد مخزني بالأكواد والأسماء الحالية (بكر / مستلزمات / منتج تام) — القيمة معادلة الكمية × السعر */
-function stockTplWb(X, k, h) {
-  var head = h[0], qi = head.indexOf('الكمية'), pi = head.indexOf('السعر'), vi = head.indexOf('القيمة'), col = function (i) { return X.utils.encode_col(i); };
-  var ws = X.utils.aoa_to_sheet(h.map(function (r) { return r.map(function (v) { return v === '' ? null : v; }); }));
-  if (vi >= 0 && qi >= 0 && pi >= 0) for (var r = 1; r < h.length; r++) ws[X.utils.encode_cell({ r: r, c: vi })] = { t: 'n', f: 'IF(OR(' + col(qi) + (r + 1) + '="",' + col(pi) + (r + 1) + '=""),"",' + col(qi) + (r + 1) + '*' + col(pi) + (r + 1) + ')' };
-  ws['!cols'] = head.map(function (x) { return { wch: /اسم|الصنف|الشركة|العميل/.test(x) ? 34 : 12 }; });
-  var wb = X.utils.book_new(); wb.Workbook = { Views: [{ RTL: true }] };
-  X.utils.book_append_sheet(wb, ws, { REEL: 'بكر', SUP: 'مستلزمات', FG: 'منتج تام' }[k] || k);
-  return wb;
+/* إكسيل بخانات مقفولة: الأكواد والأسماء متتعدلش، والمفتوح بس الخانات اللي في edit + سطور فاضية مفتوحة للإضافة (ExcelJS) */
+function loadExcelJS() {
+  if (window.ExcelJS) return Promise.resolve(window.ExcelJS);
+  return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js'; s.onload = function () { res(window.ExcelJS); }; s.onerror = function () { rej(S.lang === 'en' ? 'Could not load the Excel library' : 'مكتبة الإكسيل مش بتحمل — جرّب تاني'); }; document.head.appendChild(s); });
+}
+function saveBlob(blob, name) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
+function lockedXlsx(specs) {
+  return loadExcelJS().then(function (EJ) {
+    var wb = new EJ.Workbook(); wb.creator = 'ELG MAX';
+    specs.forEach(function (sp) {
+      var ws = wb.addWorksheet(sp.name, { views: [{ rightToLeft: true, state: 'frozen', ySplit: sp.edit.length ? 1 : 0 }] });
+      var ncol = Math.max.apply(null, sp.aoa.map(function (r) { return r.length; }).concat([sp.w.length]));
+      sp.aoa.forEach(function (r) { ws.addRow(r.map(function (v) { return v === '' ? null : v; })); });
+      for (var e = 0; e < sp.extra; e++) ws.addRow([]);
+      ws.columns.forEach(function (cl, i) { cl.width = sp.w[i] || 16; });
+      var hr = ws.getRow(1); if (sp.edit.length) { hr.font = { bold: true, color: { argb: 'FFFFFFFF' } }; hr.height = 30; for (var h = 1; h <= ncol; h++) { var hc = hr.getCell(h); hc.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F3A5F' } }; hc.alignment = { wrapText: true, vertical: 'middle', horizontal: 'center' }; } }
+      var last = sp.aoa.length + sp.extra;
+      for (var r = 2; r <= last; r++) {
+        var free = r > sp.aoa.length;   // السطور الفاضية تحت: مفتوحة كلها (اسم مش موجود في القايمة)
+        for (var c0 = 0; c0 < ncol; c0++) { if (free || sp.edit.indexOf(c0) >= 0) { var cell = ws.getRow(r).getCell(c0 + 1); cell.protection = { locked: false }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: free ? 'FFF8FAFC' : 'FFFFF7E6' } }; } }
+      }
+      (sp.formulas || []).forEach(function (fm) { for (var r2 = 2; r2 <= last; r2++) { var q = fm.q + r2, p0 = fm.p + r2; ws.getRow(r2).getCell(fm.c + 1).value = { formula: 'IF(OR(' + q + '="",' + p0 + '=""),"",' + q + '*' + p0 + ')' }; } });
+      ws.protect('', { selectLockedCells: true, selectUnlockedCells: true, formatColumns: true, autoFilter: true, sort: false, insertRows: false, deleteRows: false });
+    });
+    return wb.xlsx.writeBuffer();
+  });
+}
+/* قالب رصيد مخزني بالأكواد والأسماء الحالية (بكر / مستلزمات / منتج تام): الكمية والسعر (والوحدة) بس اللي تتكتب، والقيمة معادلة */
+function stockTplSpec(k, h) {
+  var head = h[0], ix = function (n0) { return head.indexOf(n0); }, qi = ix('الكمية'), pi = ix('السعر'), vi = ix('القيمة'), ui = ix('الوحدة'), di = ix('تاريخ التوريد');
+  var L = function (i) { var s0 = '', n0 = i + 1; while (n0 > 0) { var m = (n0 - 1) % 26; s0 = String.fromCharCode(65 + m) + s0; n0 = Math.floor((n0 - 1) / 26); } return s0; };
+  var edit = [qi, pi, ui, di].filter(function (i) { return i >= 0; });
+  return { name: { REEL: 'بكر', SUP: 'مستلزمات', FG: 'منتج تام' }[k] || k, aoa: h, w: head.map(function (x) { return /اسم|الصنف|الشركة|العميل/.test(x) ? 34 : 13; }), edit: edit, extra: 100,
+    formulas: vi >= 0 && qi >= 0 && pi >= 0 ? [{ c: vi, q: L(qi), p: L(pi) }] : [] };
 }
 /* كل قوالب الأرصدة الافتتاحية في ملف مضغوط واحد: المخازن (بكر / مستلزمات وأحبار وتعبئة وقطع غيار / منتج تام) + المالية (كل حسابات الشجرة) */
 function allTemplatesZip() {
   toast(S.lang === 'en' ? 'Preparing templates…' : 'بجهّز القوالب…', 'ok');
   var K = [['REEL', '1-رصيد-مخزن-البكر'], ['SUP', '2-رصيد-المستلزمات-والأحبار-والتعبئة-وقطع-الغيار'], ['FG', '3-رصيد-المنتج-التام']];
-  Promise.all([loadXLSX(), loadZip()].concat(K.map(function (k) { return api('stock.importTemplate', { kind: k[0] }); }))).then(function (R) {
-    var X = R[0], Z = new R[1](), opt = { type: 'array', bookType: 'xlsx' };
-    K.forEach(function (k, i) { Z.file(k[1] + '.xlsx', X.write(stockTplWb(X, k[0], R[2 + i]), opt)); });
-    if (typeof openingTplWb === 'function') Z.file('4-الأرصدة-الافتتاحية-المالية.xlsx', X.write(openingTplWb(X), opt));
-    Z.file('اقرأني.txt', '\ufeff' + ['قوالب الأرصدة الافتتاحية — ' + (S.meta.settings.COMPANY_NAME || ''), '', '1، 2، 3: المخازن — اكتب الكمية والسعر قدام كل صنف/بكرة، والسطر اللي ملوش كمية بيتساب.', '4: الحسابات — كل ورقة قسم (خزائن وبنوك، عملاء، موردين، سلف وعهد، شركاء، شيكات، وباقي حسابات الشجرة). اكتب الرصيد بس.', '', 'متغيّرش أسماء الأعمدة ولا الأوراق. ابعت الملفات بعد التعبئة لمحمد، والرفع من حسابه بس.'].join('\r\n'));
+  var Z = null;
+  Promise.all([loadZip()].concat(K.map(function (k) { return api('stock.importTemplate', { kind: k[0] }); }))).then(function (R) {
+    Z = new R[0]();
+    var jobs = K.map(function (k, i) { return lockedXlsx([stockTplSpec(k[0], R[1 + i])]).then(function (buf) { Z.file(k[1] + '.xlsx', buf); }); });
+    if (typeof openingTplSpecs === 'function') jobs.push(lockedXlsx(openingTplSpecs()).then(function (buf) { Z.file('4-الأرصدة-الافتتاحية-المالية.xlsx', buf); }));
+    return Promise.all(jobs);
+  }).then(function () {
+    Z.file('اقرأني.txt', '\ufeff' + ['قوالب الأرصدة الافتتاحية — ' + (S.meta.settings.COMPANY_NAME || ''), '', '1، 2، 3: المخازن — اكتب الكمية والسعر قدام كل صنف/بكرة، والسطر اللي ملوش كمية بيتساب.', '4: الحسابات — كل ورقة قسم (خزائن وبنوك، عملاء، موردين، سلف وعهد، شركاء، شيكات، وباقي حسابات الشجرة). اكتب الرصيد بس.', '', 'الأكواد والأسماء مقفولة، والخانات الملونة بس هي اللي تتكتب. لو فيه صنف أو اسم مش موجود اكتبه في السطور الفاضية آخر الورقة.', 'ابعت الملفات بعد التعبئة لمحمد، والرفع من حسابه بس.'].join('\r\n'));
     return Z.generateAsync({ type: 'blob' });
-  }).then(function (blob) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'قوالب-الأرصدة-الافتتاحية.zip'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }).catch(fail);
+  }).then(function (blob) { saveBlob(blob, 'قوالب-الأرصدة-الافتتاحية.zip'); }).catch(fail);
 }
 function loadXLSX() {
   if (window.XLSX) return Promise.resolve(window.XLSX);
@@ -15251,16 +15279,9 @@ ROUTES.stockimport = function (c) {
   // القالب نازل بالأكواد والأسماء الحالية: الكمية × السعر = القيمة (معادلة في الإكسيل)
   $('#imTpl').onclick = function () {
     var k = $('#imKind').value || 'REEL';
-    Promise.all([api('stock.importTemplate', { kind: k }), loadXLSX()]).then(function (res) {
-      var h = res[0], X = res[1], head = h[0], qi = head.indexOf('الكمية'), pi = head.indexOf('السعر'), vi = head.indexOf('القيمة');
-      var col = function (i) { return X.utils.encode_col(i); };
-      var ws = X.utils.aoa_to_sheet(h.map(function (r) { return r.map(function (v) { return v === '' ? null : v; }); }));
-      if (vi >= 0 && qi >= 0 && pi >= 0) for (var r = 1; r < h.length; r++) ws[X.utils.encode_cell({ r: r, c: vi })] = { t: 'n', f: 'IF(OR(' + col(qi) + (r + 1) + '="",' + col(pi) + (r + 1) + '=""),"",' + col(qi) + (r + 1) + '*' + col(pi) + (r + 1) + ')' };
-      ws['!cols'] = head.map(function (x) { return { wch: /اسم|الصنف|الشركة|العميل/.test(x) ? 34 : 12 }; });
-      var wb = X.utils.book_new(); wb.Workbook = { Views: [{ RTL: true }] };
-      X.utils.book_append_sheet(wb, ws, { REEL: 'بكر', SUP: 'مستلزمات', FG: 'منتج تام' }[k] || k);
-      X.writeFile(wb, 'قالب_رصيد_' + ({ REEL: 'البكر', SUP: 'المستلزمات', FG: 'المنتج_التام' }[k] || k) + '.xlsx');
-      toast((S.lang === 'en' ? 'Template rows: ' : 'القالب فيه ') + (h.length - 1) + (S.lang === 'en' ? '' : ' صنف — اكتب الكمية والسعر قدام كل واحد'), 'ok');
+    api('stock.importTemplate', { kind: k }).then(function (h) {
+      return lockedXlsx([stockTplSpec(k, h)]).then(function (buf) { saveBlob(new Blob([buf]), 'قالب_رصيد_' + ({ REEL: 'البكر', SUP: 'المستلزمات', FG: 'المنتج_التام' }[k] || k) + '.xlsx');
+        toast((S.lang === 'en' ? 'Template rows: ' : 'القالب فيه ') + (h.length - 1) + (S.lang === 'en' ? '' : ' صنف — اكتب الكمية والسعر قدام كل واحد'), 'ok'); });
     }).catch(fail);
   };
   $$('[data-allzip]', c).forEach(function (b) { b.onclick = allTemplatesZip; });
@@ -16358,41 +16379,44 @@ var OPEN_TPL = { cash: ['الخزينة / البنك (كود أو اسم)', 'ا�
       emp: ['الموظف (كود أو اسم)', 'النوع (سلفة / عهدة)', 'الرصيد'], partner: ['الشريك', 'الرصيد (دائن موجب)', 'الحساب (اختياري)', 'ملاحظات'], chqR: ['العميل (كود أو اسم)', 'رقم الشيك', 'البنك', 'تاريخ الاستحقاق', 'المبلغ'],
       chqP: ['المورد (كود أو اسم)', 'رقم الشيك', 'البنك', 'تاريخ الاستحقاق', 'المبلغ'], other: ['الحساب (كود أو اسم)', 'مدين', 'دائن', 'ملاحظات'] };
 var OPEN_TPN = { cash: 'الخزائن والبنوك', cust: 'العملاء', supp: 'الموردين', emp: 'السلف والعهد', partner: 'جاري الشركاء', chqR: 'شيكات واردة', chqP: 'شيكات صادرة', other: 'حسابات أخرى' };
-function openingTplWb(X) {
-  var wb = X.utils.book_new(); wb.Workbook = { Views: [{ RTL: true }] };
+/* بترجع وصف الأوراق: الاسم + الصفوف + عرض الأعمدة + الأعمدة اللي تتكتب (الباقي مقفول) + سطور فاضية مفتوحة للإضافة */
+function openingTplSpecs() {
+  var specs = [];
   var TPL = OPEN_TPL, TPN = OPEN_TPN, od = String(S.meta.settings.OPEN_DATE || '').substring(0, 10);
   var acc = function (key) { var m = M('GLMap').filter(function (g) { return g.key === key; })[0]; return m ? String(m.account) : ''; };
   var cbs = M('CashBanks').filter(function (b) { return b.kind === 'CASH' || b.kind === 'BANK'; });
 
       var act = function (r) { return !(r.active === false || r.active === 'FALSE' || r.active === 'false'); };
-      var put = function (name, aoa, w) { var ws = X.utils.aoa_to_sheet(aoa); ws['!cols'] = (w || aoa[0].map(function () { return 22; })).map(function (x) { return { wch: x }; }); X.utils.book_append_sheet(wb, ws, name.substring(0, 31)); };
+      var put = function (name, aoa, w, edit, extra) { specs.push({ name: name.substring(0, 31), aoa: aoa, w: w || aoa[0].map(function () { return 22; }), edit: edit || [], extra: extra || 0 }); };
       put('تعليمات', [['نموذج الأرصدة الافتتاحية — ' + (S.meta.settings.COMPANY_NAME || '')], ['تاريخ الأرصدة: ' + (od || '—')], [''],
         ['• كل ورقة قسم: اكتب الرصيد بس جنب كل اسم، وسيب الباقي فاضي. متغيّرش أسماء الأوراق ولا العناوين.'], ['• العملاء: الرصيد مدين بالموجب (علينا له = بالسالب). الموردين: الرصيد دائن بالموجب.'],
         ['• السلف والعهد: اكتب «سلفة» أو «عهدة» في عمود النوع.'], ['• الشيكات: سطر لكل شيك برقمه وبنكه وتاريخ استحقاقه.'],
         ['• «حسابات أخرى»: كل حسابات الميزانية من شجرة الحسابات (أصول ثابتة ومجمع الإهلاك، رأس المال، القروض، الضرائب، المستحقات...) — مدين أو دائن.'],
         ['• العملاء والموردين والخزائن والبنوك والسلف ليهم أوراقهم لوحدهم ومش مكررين في «حسابات أخرى».'],
         ['• لو اسم مش موجود في البرنامج اكتبه زي ما هو، وهيظهر قبل الرفع علشان يتضاف أو يتصحح.'], ['• البرنامج بيوضح إجمالي المدين والدائن والفرق قبل إنشاء القيد، والفرق بيروح لحساب الأرصدة الافتتاحية.'],
-        ['• الرفع على البرنامج من حساب الأدمن بس.']], [110]);
-      put(TPN.cash, [TPL.cash].concat(cbs.map(function (b) { return [b.nameAr || b.code, '']; })), [34, 18]);
-      put(TPN.cust, [['العميل (كود أو اسم)', 'اسم العميل', 'الرصيد (مدين موجب)', 'تاريخ الفاتورة', 'ملاحظات']].concat(M('Customers').filter(act).sort(function (a, b) { return String(a.nameAr || '').localeCompare(String(b.nameAr || '')); }).map(function (x) { return [String(x.code), x.nameAr || '', '', '', '']; })), [18, 40, 18, 16, 24]);
-      put(TPN.supp, [['المورد (كود أو اسم)', 'اسم المورد', 'الرصيد (دائن موجب)', 'تاريخ الفاتورة', 'ملاحظات']].concat(M('Suppliers').filter(act).sort(function (a, b) { return String(a.nameAr || '').localeCompare(String(b.nameAr || '')); }).map(function (x) { return [String(x.code), x.nameAr || '', '', '', '']; })), [18, 40, 18, 16, 24]);
-      put(TPN.emp, [['الموظف (كود أو اسم)', 'اسم الموظف', 'النوع (سلفة / عهدة)', 'الرصيد']].concat(M('Employees').filter(function (e) { return !e.status || e.status === 'ACTIVE' || e.status === 'نشط'; }).map(function (x) { return [String(x.code), x.name || x.nameAr || '', '', '']; })), [18, 36, 18, 16]);
-      put(TPN.partner, [TPL.partner], [28, 18, 18, 24]);
-      put(TPN.chqR, [TPL.chqR], [28, 16, 18, 16, 16]);
-      put(TPN.chqP, [TPL.chqP], [28, 16, 18, 16, 16]);
+        ['• الأكواد والأسماء مقفولة، والخانات اللي تتكتب هي الرصيد بس. لو فيه اسم ناقص اكتبه في السطور الفاضية تحت.'], ['• الرفع على البرنامج من حساب الأدمن بس.']], [110]);
+      put(TPN.cash, [TPL.cash].concat(cbs.map(function (b) { return [b.nameAr || b.code, '']; })), [34, 18], [1], 5);
+      put(TPN.cust, [['العميل (كود أو اسم)', 'اسم العميل', 'الرصيد (مدين موجب)', 'تاريخ الفاتورة', 'ملاحظات']].concat(M('Customers').filter(act).sort(function (a, b) { return String(a.nameAr || '').localeCompare(String(b.nameAr || '')); }).map(function (x) { return [String(x.code), x.nameAr || '', '', '', '']; })), [18, 40, 18, 16, 24], [2, 3, 4], 40);
+      put(TPN.supp, [['المورد (كود أو اسم)', 'اسم المورد', 'الرصيد (دائن موجب)', 'تاريخ الفاتورة', 'ملاحظات']].concat(M('Suppliers').filter(act).sort(function (a, b) { return String(a.nameAr || '').localeCompare(String(b.nameAr || '')); }).map(function (x) { return [String(x.code), x.nameAr || '', '', '', '']; })), [18, 40, 18, 16, 24], [2, 3, 4], 40);
+      put(TPN.emp, [['الموظف (كود أو اسم)', 'اسم الموظف', 'النوع (سلفة / عهدة)', 'الرصيد']].concat(M('Employees').filter(function (e) { return !e.status || e.status === 'ACTIVE' || e.status === 'نشط'; }).map(function (x) { return [String(x.code), x.name || x.nameAr || '', '', '']; })), [18, 36, 18, 16], [2, 3], 30);
+      put(TPN.partner, [TPL.partner], [28, 18, 18, 24], [0, 1, 2, 3], 30);
+      put(TPN.chqR, [TPL.chqR], [28, 16, 18, 16, 16], [0, 1, 2, 3, 4], 200);
+      put(TPN.chqP, [TPL.chqP], [28, 16, 18, 16, 16], [0, 1, 2, 3, 4], 200);
       /* حسابات الميزانية الفرعية من الشجرة، من غير اللي ليها أوراق لوحدها (العملاء/الموردين/العاملين والخزائن والبنوك) */
       var A = M('Accounts'), byC = {}; A.forEach(function (a) { byC[String(a.code)] = a; });
       var hasKid = {}; A.forEach(function (a) { if (a.parent) hasKid[String(a.parent)] = 1; });
       var skip = {}; cbs.forEach(function (b) { if (b.account) skip[String(b.account)] = 1; }); ['AR', 'AP', 'ADV', 'OPEN_EQ'].forEach(function (k) { var a0 = acc(k); if (a0) skip[a0] = 1; }); skip['12502'] = 1;
+      /* المخزون وتحت التشغيل ووسيط المشتريات بيتسجلوا من أرصدة المخازن (قالب المخازن) — مش هنا علشان مايتكرروش */
+      M('GLMap').forEach(function (g) { if (/^(INV_(RAW|SUP|PKG|SPR|FG|WST|EXT|CONS|WIP)|WIP|GRNI)$/.test(String(g.key || '')) && g.account) skip[String(g.account)] = 1; }); M('Warehouses').forEach(function (w) { var a1 = w.glKey ? acc(w.glKey) : ''; if (a1) skip[a1] = 1; });
       var root = function (a) { var x = a, g = 0; while (x && x.parent && byC[String(x.parent)] && g++ < 12) x = byC[String(x.parent)]; return x || a; };
       var par = function (a) { return a.parent && byC[String(a.parent)] ? byC[String(a.parent)].nameAr : ''; };
       var leaves = A.filter(function (a) { var lf = a.isLeaf === true || a.isLeaf === 'TRUE' || (a.isLeaf === undefined || a.isLeaf === '' ? !hasKid[String(a.code)] : false); return lf && act(a) && !skip[String(a.code)] && ['CUST', 'SUPP', 'EMP'].indexOf(String(a.sub || '')) < 0 && String(root(a).final || a.final || 'BS') !== 'IS'; })
         .sort(function (a, b) { return String(a.code).localeCompare(String(b.code)); });
       var G = {}, ord = []; leaves.forEach(function (a) { var r0 = root(a), k = String(r0.code); if (!G[k]) { G[k] = { name: r0.nameAr || k, rows: [] }; ord.push(k); } G[k].rows.push([String(a.code), a.nameAr || '', par(a), '', '', '']); });
-      if (!ord.length) put(TPN.other, [TPL.other], [28, 16, 16, 24]);
-      ord.forEach(function (k) { put('حسابات أخرى - ' + G[k].name, [['الحساب (كود أو اسم)', 'اسم الحساب', 'المجموعة', 'مدين', 'دائن', 'ملاحظات']].concat(G[k].rows), [16, 40, 30, 16, 16, 24]); });
+      if (!ord.length) put(TPN.other, [TPL.other], [28, 16, 16, 24], [0, 1, 2, 3], 50);
+      ord.forEach(function (k) { put('حسابات أخرى - ' + G[k].name, [['الحساب (كود أو اسم)', 'اسم الحساب', 'المجموعة', 'مدين', 'دائن', 'ملاحظات']].concat(G[k].rows), [16, 40, 30, 16, 16, 24], [3, 4, 5], 15); });
 
-  return wb;
+  return specs;
 }
 ROUTES.opening = function (c) {
   setTitle(t('openingT'));
@@ -16541,7 +16565,7 @@ ROUTES.opening = function (c) {
     }
     /* نموذج الأرصدة الافتتاحية: ورقة لكل قسم، ومتملي من الأدلة اللي في البرنامج (الخزائن والبنوك، العملاء، الموردين، العاملين،
        وكل حسابات الميزانية الفرعية من شجرة الحسابات مقسمة على المجموعات الرئيسية) — المسئول يكتب الرصيد بس */
-    $('#oiTpl').onclick = function () { loadXLSX().then(function (X) { X.writeFile(openingTplWb(X), 'نموذج الأرصدة الافتتاحية.xlsx'); }).catch(fail); };
+    $('#oiTpl').onclick = function () { lockedXlsx(openingTplSpecs()).then(function (buf) { saveBlob(new Blob([buf]), 'نموذج الأرصدة الافتتاحية.xlsx'); }).catch(fail); };
     $$('[data-allzip]', c).forEach(function (b) { b.onclick = allTemplatesZip; });
     $('#oiXls').onclick = function () { if (ADM_ONLY()) return; $('#oiFile').click(); };
     $('#oiFile').onchange = function () { var f = this.files[0]; if (!f) return; loadXLSX().then(function (X) { var rd = new FileReader(); rd.onload = function (e) { try { var wb = X.read(new Uint8Array(e.target.result), { type: 'array', cellDates: false }), S2 = {};
