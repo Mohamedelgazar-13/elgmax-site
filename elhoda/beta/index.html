@@ -2130,7 +2130,7 @@ function renderStockReports(){
 }
 function fillCollections(){fillSelect("colCustomer",DB.customers,"CustomerID","CustomerName","اختر العميل");loadCustomerOpenSales();}
 function loadCustomerOpenSales(){var c=$("colCustomer");if(!c||!c.value){fillSelect("colSale",[],"SaleID","SaleNo","اختر أمر البيع");return;}call("getOpenSalesForCustomerPage",c.value,function(a){fillSelect("colSale",a||[],"SaleID","SaleNo","اختر أمر البيع");});}
-function collectCustomer(){var p={customerId:$("colCustomer").value,saleId:$("colSale").value,amount:Number($("colAmount").value)||0,method:$("colMethod").value,cashAccountId:$("colCashAccount").value,notes:$("colNotes").value};if(!p.customerId||p.amount<=0||!p.cashAccountId){alert("اختر العميل وحساب التحصيل وأدخل مبلغًا صحيحًا.");return;}call("addCollection",p,function(r){$("colAmount").value="";$("colNotes").value="";$("colCashAccount").value="";refreshCurrentPage();alert("تم تسجيل التحصيل "+r.collectionNo);if(confirm("هل تريد طباعة إيصال التحصيل الآن؟"))printCollection(r.collectionId);});}
+function collectCustomer(){var p={customerId:$("colCustomer").value,saleId:$("colSale").value,amount:Number($("colAmount").value)||0,method:$("colMethod").value,cashAccountId:$("colCashAccount").value,notes:$("colNotes").value};if(!p.customerId||p.amount<=0||!p.cashAccountId){alert("اختر العميل وحساب التحصيل وأدخل مبلغًا صحيحًا.");return;}call("addCollection",p,function(r){$("colAmount").value="";$("colNotes").value="";$("colCashAccount").value="";refreshCurrentPage();if(typeof apColV62==="function"&&apColV62(p,r))return;alert("تم تسجيل التحصيل "+r.collectionNo);if(confirm("هل تريد طباعة إيصال التحصيل الآن؟"))printCollection(r.collectionId);});}
 function loadSupplierOpenPurchases(){var s=$("spSupplier");if(!s||!s.value){fillSelect("spPurchase",[],"PurchaseID","PurchaseNo","سداد عام للمورد");return;}call("getOpenPurchasesForSupplierPage",s.value,function(a){fillSelect("spPurchase",a||[],"PurchaseID","PurchaseNo","سداد عام للمورد");});}
 function fillReturnSources(){
   call("getReturnSources",undefined,function(r){
@@ -2521,6 +2521,7 @@ function paySupplier(){
   if(!p.supplierId||p.amount<=0||!p.cashAccountId){alert("اختر المورد وحساب السداد وأدخل مبلغًا صحيحًا.");return;}
   call("addSupplierPayment",p,function(r){
     $("spAmount").value="";$("spNotes").value="";$("spPaymentAccount").value="";loadSupplierOpenPurchases();refreshCurrentPage();
+    if(typeof apSpayV62==="function"&&apSpayV62(p,r))return;
     alert("تم تسجيل السداد "+r.paymentNo);if(confirm("هل تريد طباعة إيصال صرف المورد الآن؟"))printSupplierPayment(r.paymentId);
   });
 }
@@ -2932,6 +2933,7 @@ function saveCashVoucher(type){
   call('createCashVoucher',{voucherType:type,date:$(p+'Date').value,cashAccountId:cash,description:$(p+'Desc').value,lines:lines},function(r){
     $(p+'Desc').value='';$(p+'Lines').querySelectorAll('.line').forEach(function(x){x.remove();});addCashLine(p+'Lines',p);
     loadPageData(p==='cr'?'cashReceipt':'cashPayment',true);
+    if(typeof apCvV62==='function'&&apCvV62(type,r))return;
     alert('تم حفظ واعتماد الإذن '+r.voucherNo+' (قيد '+r.journalNo+').');
     if(confirm('هل تريد طباعة الإذن الآن؟'))printCashVoucher(r.voucherId);
   });
@@ -5538,7 +5540,7 @@ function xoDept47(id,k){var di=-1,d=null;XO47.depts.forEach(function(x,i){if(x.i
  var ks=XO47.kinds.filter(function(x){return xoItems47(d,x[0]).length;}),show=k?ks.filter(function(x){return x[0]===k;}):ks;
  var html='<div class="page-title"><h1><span class="p47-ic">'+ic47(d.ic)+'</span>'+d.n+(k?' — '+(XO47.kinds.filter(function(x){return x[0]===k;})[0]||[])[1]:'')+'</h1><button class="btn muted" onclick="s47Home()">كل الأقسام</button></div>'+xoChips47(d,k);
  if(!k&&typeof xoTrackLoad47==='function')html+='<h3 class="xo-sec">متابعة الدورة المستندية</h3><div class="t47-grid">'+tileHtml47('flow','متابعة الدورة المستندية — '+d.n,'',col,"xoTrack47('"+d.id+"')")+'</div>';
- show.forEach(function(x){var ex=x[0]==='o'?(d.anchors||[]).filter(function(a){return a.style.display!=='none';}):[];html+='<h3 class="xo-sec">'+x[1]+'</h3><div class="t47-grid">'+xoItems47(d,x[0]).map(function(n){return tileHtml47(navIcon47(n),n.getAttribute('data-label')||n.textContent,'',col,"xoGo47('"+n.getAttribute('data-page')+"')");}).join('')+ex.map(function(a,j){return tileHtml47(navIcon47(a),a.getAttribute('data-label')||a.textContent,'',col,'XO47.depts[0].anchors['+XO47.depts[0].anchors.indexOf(a)+'].click()');}).join('')+'</div>';});
+ show.forEach(function(x){var ex=x[0]==='o'?(d.anchors||[]).filter(function(a){return a.style.display!=='none';}):[];html+='<h3 class="xo-sec">'+x[1]+'</h3><div class="t47-grid">'+xoItems47(d,x[0]).map(function(n){return tileHtml47(navIcon47(n),n.getAttribute('data-label')||n.textContent,'',col,"xoGo47('"+n.getAttribute('data-page')+"')");}).join('')+ex.map(function(a,j){return tileHtml47(navIcon47(a),a.getAttribute('data-label')||a.textContent,'',col,'XO47.depts['+di+'].anchors['+d.anchors.indexOf(a)+'].click()');}).join('')+'</div>';});
  s.innerHTML=html;var a=document.querySelector('.side .nav[data-xk="'+id+':'+k+'"]');if(a)a.classList.add('active');}
 function xoGo47(pg){var n=xoNav47(pg);if(n)n.click();}
 function xoTrack47(id){var d=XO47.depts.filter(function(x){return x.id===id;})[0];if(!d)return;var s=xoPage47();CURRENT_PAGE='xo47';
@@ -5958,6 +5960,9 @@ convertBookingV42=function(id){
    وطريقة الحفظ بـ EPK.init({...}).
    الحقول الاختيارية في جسم المستند بتتعلّم بكلاس pf-<field> وبتستخبى لو
    الحقل مقفول (مثال: <tr class="pf-disc">).
+   الطباعة مع الحفظ (اختياري — EPK.init({onSaveUi:true, onSaveDefault:1})): المستند يتطبع
+   أول ما يتحفظ. الاختيار للبرنامج كله ← لكل مستند ← لكل جهاز، والبرنامج يسأل EPK.onSave(k).
+   المستندات اللي ليها الاختيار في الشاشة: اللي فيها saved:1 في تعريفها.
    ================================================================ */
 (function (W) {
   'use strict';
@@ -5975,7 +5980,7 @@ convertBookingV42=function(id){
     def: { fmt: 'a4', font: 13, copies: 1, head: 'side', color: '', note: '', logo: 'm', lgw: 60, bot: 3, show: { logo: 1, co: 1, slogan: 1, addr: 1, tax: 1, branch: 1, party: 1, user: 1, status: 1, unit: 1, price: 1, disc: 1, pays: 1, notes: 1, sig: 1, printedBy: 1, elg: 1 } },
     docs: {}
   };
-  var O = { app: 'app', docs: [], get: null, save: null, logo: null, coDefault: null, color: null, canEdit: null, sample: null, user: null, groups: null };
+  var O = { app: 'app', docs: [], get: null, save: null, logo: null, coDefault: null, color: null, canEdit: null, sample: null, user: null, groups: null, onSaveUi: false, onSaveDefault: 0, onDev: null };
   var S = { cfg: null, sel: '', ed: null };
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -6020,6 +6025,17 @@ convertBookingV42=function(id){
     return r;
   }
   function title(k, fallback) { var d = doc(k), sv = (cfg().docs || {})[k] || {}; return sv.title || fallback || d.title || ''; }
+  /* الطباعة مع الحفظ: اختيار الجهاز ← المستند ← ثابت المستند في البرنامج ← الافتراضي ← افتراضي البرنامج */
+  function on01(v) { return v === 1 || v === '1' || v === true ? 1 : (v === 0 || v === '0' || v === false ? 0 : null); }
+  function onSave(k) {
+    var c = cfg(), d = docDef(k) || {}, sv = (c.docs && c.docs[k]) || {}, dv = dev(), base = c.def || {}, v;
+    v = on01(dv.onSave); if (v != null) return !!v;
+    v = on01(sv.onSave); if (v != null) return !!v;
+    v = on01(d.onSave); if (v != null) return !!v;
+    v = on01(base.onSave); if (v != null) return !!v;
+    return !!on01(fnv(O.onSaveDefault, 0));
+  }
+  function osDef(p) { var v = on01(p && p.onSave); return v != null ? v : (on01(fnv(O.onSaveDefault, 0)) ? 1 : 0); }
   /* اللوجو من غير الفراغ الأبيض/الشفاف اللي حواليه — بيتعمل مرة ويتحفظ */
   var LGT = {};
   function trimLogo(src) {
@@ -6162,6 +6178,7 @@ convertBookingV42=function(id){
       '<label class="f">المقاس<select id="epk_fmt" data-epk>' + opts(FMTS, p.fmt) + '</select></label>' +
       rng('epk_font', 'حجم الخط (تكبير وتصغير الكلام)', p.font || 13, 9, 22, 0.5, '') +
       '<label class="f">عدد النسخ<select id="epk_cp" data-epk>' + opts([[1, 1], [2, 2], [3, 3], [4, 4], [5, 5]], p.copies || 1) + '</select></label>' +
+      (O.onSaveUi ? '<label class="f">الطباعة مع الحفظ<select id="epk_osv" data-epk>' + opts([['1', 'أيوه — المستند يتطبع أول ما يتحفظ'], ['0', 'لأ — أدوس طباعة لوحدي']], String(osDef(p))) + '</select></label>' : '') +
       '<label class="f">شكل الرأس<select id="epk_head" data-epk>' + opts([['side', 'الاسم يمين واللوجو شمال'], ['center', 'في النص']], p.head) + '</select></label>' +
       rng('epk_lgw', 'عرض اللوجو (% من عرض الإيصال)', Number(p.lgw) || ({ s: 28, m: 42, l: 60, xl: 80 }[p.logo] || 60), 15, 100, 1, '%') + rng('epk_bot', 'مسافة بعد آخر الإيصال (مم)', p.bot == null || p.bot === '' ? 3 : p.bot, 0, 30, 1, ' مم') +
       '<label class="f">لون الخط تحت الرأس<input type="color" id="epk_col" value="' + esc(p.color || fnv(O.color, '') || '#1f6feb') + '" data-epk></label></div>' +
@@ -6171,7 +6188,8 @@ convertBookingV42=function(id){
       '<p class="epk-mu">أي خانة فاضية في المستند بتاخد من التنسيق الافتراضي.</p></div>' +
       '<div class="epk-card"><h3>على الجهاز ده بس</h3><div class="epk-g3">' +
       '<label class="f">مقاس الطباعة على الجهاز ده<select id="epk_dfmt">' + opts([['', 'زي إعدادات البرنامج']].concat(FMTS), dv.fmt || '') + '</select></label>' +
-      '<label class="f">عدد النسخ على الجهاز ده<select id="epk_dcp">' + opts([['', 'زي إعدادات البرنامج'], [1, 1], [2, 2], [3, 3]], dv.copies || '') + '</select></label></div>' +
+      '<label class="f">عدد النسخ على الجهاز ده<select id="epk_dcp">' + opts([['', 'زي إعدادات البرنامج'], [1, 1], [2, 2], [3, 3]], dv.copies || '') + '</select></label>' +
+      (O.onSaveUi ? '<label class="f">الطباعة مع الحفظ على الجهاز ده<select id="epk_dos">' + opts([['', 'زي إعدادات البرنامج'], ['1', 'أيوه — يطبع مع الحفظ'], ['0', 'لأ — الجهاز ده مش عليه طابعة']], dv.onSave == null ? '' : String(dv.onSave)) + '</select></label>' : '') + '</div>' +
       '<p class="epk-mu">مفيد لجهاز الكاشير اللي عليه طابعة إيصالات، والأجهزة التانية تفضل A4. بيتحفظ على الجهاز فوراً.</p></div>' +
       
       '</div><div class="epk-card epk-pv"><h3>معاينة: <span id="epk_pvt"></span></h3><div class="epk-pvb" id="epk_pv"></div>' +
@@ -6181,7 +6199,10 @@ convertBookingV42=function(id){
     el.querySelector('#epk_test').onclick = function () { readForm(); var b = sampleBody(S.sel); print(S.sel, docTitle(S.sel), b.body, { cfg: S.ed, d: doc(S.sel, S.ed), noSig: b.noSig, sig: b.sig }); };
     var sv = el.querySelector('#epk_save'); if (sv) sv.onclick = doSave; var sv2 = el.querySelector('#epk_save2'); if (sv2) sv2.onclick = doSave; S.dirty = false;
     el.querySelector('#epk_dfmt').onchange = el.querySelector('#epk_dcp').onchange = function () {
-      var d = dev(); d.fmt = el.querySelector('#epk_dfmt').value; d.copies = el.querySelector('#epk_dcp').value; lsSet(devKey(), d); preview();
+      var d = dev(); d.fmt = el.querySelector('#epk_dfmt').value; d.copies = el.querySelector('#epk_dcp').value; lsSet(devKey(), d); preview(); if (O.onDev) fnv(function () { O.onDev(d); });
+    };
+    var dos = el.querySelector('#epk_dos'); if (dos) dos.onchange = function () {
+      var d = dev(); if (dos.value === '') delete d.onSave; else d.onSave = dos.value; lsSet(devKey(), d); toastMsg('✔ اتحفظ على الجهاز ده'); if (O.onDev) fnv(function () { O.onDev(d); });
     };
     preview();
   }
@@ -6207,7 +6228,8 @@ convertBookingV42=function(id){
       '<label class="f">حجم الخط<input type="number" id="epk_dfo" min="0" max="22" value="' + (sv.font || '') + '" placeholder="افتراضي" data-epk></label>' +
       '<label class="f">عدد النسخ<select id="epk_dco" data-epk>' + opts([['', 'افتراضي'], [1, 1], [2, 2], [3, 3], [4, 4], [5, 5]], sv.copies || '') + '</select></label>' +
       '<label class="f">التوقيعات (بفاصلة)<input id="epk_dsg" value="' + esc(Array.isArray(sv.sig) ? sv.sig.join('، ') : (sv.sig || '')) + '" placeholder="' + esc((d.sig || []).join('، ')) + '" data-epk></label>' +
-      '<label class="f">ملاحظة أسفل المستند ده<input id="epk_dnt" value="' + esc(sv.note || '') + '" placeholder="' + esc(d.note || 'زي الافتراضي') + '" data-epk></label></div>' +
+      '<label class="f">ملاحظة أسفل المستند ده<input id="epk_dnt" value="' + esc(sv.note || '') + '" placeholder="' + esc(d.note || 'زي الافتراضي') + '" data-epk></label>' +
+      (O.onSaveUi && d.saved ? '<label class="f">الطباعة مع الحفظ<select id="epk_dsv" data-epk>' + opts([['', on01(d.onSave) != null ? (on01(d.onSave) ? 'افتراضي (أيوه)' : 'افتراضي (لأ)') : 'زي الافتراضي'], ['1', 'أيوه — يتطبع أول ما يتحفظ'], ['0', 'لأ']], sv.onSave == null ? '' : String(sv.onSave)) + '</select></label>' : '') + '</div>' +
       '<div class="epk-cks">' + FIELDS.filter(function (f) { return fl.indexOf(f[0]) > -1 || ['logo', 'co', 'slogan', 'addr', 'tax', 'sig', 'printedBy', 'elg'].indexOf(f[0]) > -1; }).map(function (f) { return tri(f[0], f[1]); }).join('') + '</div>' +
       '<div class="epk-row"><button class="epk-btn alt" id="epk_dclr" type="button">رجّع المستند ده للافتراضي</button></div>';
     box.querySelector('#epk_dclr').onclick = function () { delete S.ed.docs[S.sel]; S.dirty = true; dirtyMark(); drawList(); drawDoc(); preview(); };
@@ -6215,12 +6237,13 @@ convertBookingV42=function(id){
   function val(id) { var e = S.root.querySelector('#' + id); return e ? e.value : ''; }
   function readForm() {
     if (!S.root || !S.root.querySelector('#epk_name')) return S.ed;
-    var c = S.ed; c.co = { name: val('epk_name'), nameEn: val('epk_en'), slogan: val('epk_slg'), address: val('epk_adr'), phones: val('epk_ph'), wa: val('epk_wa'), email: val('epk_em'), tax: val('epk_tax'), cr: val('epk_cr'), footer: val('epk_ft') };
+    var c = S.ed, osv0 = (c.def || {}).onSave; c.co = { name: val('epk_name'), nameEn: val('epk_en'), slogan: val('epk_slg'), address: val('epk_adr'), phones: val('epk_ph'), wa: val('epk_wa'), email: val('epk_em'), tax: val('epk_tax'), cr: val('epk_cr'), footer: val('epk_ft') };
     var sh = {}; Array.prototype.forEach.call(S.root.querySelectorAll('[data-epk-sh]'), function (e) { sh[e.getAttribute('data-epk-sh')] = e.checked ? 1 : 0; });
     c.def = { fmt: val('epk_fmt'), font: Number(val('epk_font')) || 13, copies: Number(val('epk_cp')) || 1, head: val('epk_head'), lgw: Math.max(15, Math.min(100, Number(val('epk_lgw')) || 60)), bot: Math.max(0, Math.min(30, Number(val('epk_bot')) || 0)), color: val('epk_col'), note: val('epk_note'), show: sh };
+    var osv = S.root.querySelector('#epk_osv') ? val('epk_osv') : osv0; if (osv != null && osv !== '') c.def.onSave = osv;
     if (S.sel && S.root.querySelector('#epk_dt')) {
       var ds = {}; Array.prototype.forEach.call(S.root.querySelectorAll('[data-epk-dsh]'), function (e) { if (e.value !== '') ds[e.getAttribute('data-epk-dsh')] = Number(e.value); });
-      var o = { title: val('epk_dt').trim(), fmt: val('epk_dfm'), font: Number(val('epk_dfo')) || 0, copies: Number(val('epk_dco')) || 0, sig: val('epk_dsg').trim(), note: val('epk_dnt'), show: ds }, keep = {};
+      var sv0 = c.docs[S.sel] || {}, o = { title: val('epk_dt').trim(), fmt: val('epk_dfm'), font: Number(val('epk_dfo')) || 0, copies: Number(val('epk_dco')) || 0, sig: val('epk_dsg').trim(), note: val('epk_dnt'), onSave: S.root.querySelector('#epk_dsv') ? val('epk_dsv') : (sv0.onSave == null ? '' : String(sv0.onSave)), show: ds }, keep = {};
       Object.keys(o).forEach(function (k) { var v = o[k]; if (k === 'show' ? Object.keys(v).length : (v !== '' && v !== 0)) keep[k] = v; });
       if (keep.sig) keep.sig = keep.sig.split(/[,،]/).map(function (x) { return x.trim(); }).filter(Boolean);
       if (Object.keys(keep).length) c.docs[S.sel] = keep; else delete c.docs[S.sel];
@@ -6266,7 +6289,7 @@ convertBookingV42=function(id){
   function saved(c) { O._stale = sig0(fnv(O.get, null)); O._saved = c ? clone(c) : null; S.cfg = null; }
   var api = {
     ver: 1, init: init, saved: saved, cfg: cfg, reset: reset, doc: doc, title: title, head: head, foot: foot, sig: sig, css: css, wrap: wrapBody, page: page, print: print, screen: screen,
-    esc: esc, FIELDS: FIELDS, FMTS: FMTS, isReceipt: function (k) { return isRc(doc(k).fmt); }, docs: function () { return O.docs; }
+    onSave: onSave, esc: esc, FIELDS: FIELDS, FMTS: FMTS, isReceipt: function (k) { return isRc(doc(k).fmt); }, docs: function () { return O.docs; }
   };
   W.EPK = api;
 })(typeof window !== 'undefined' ? window : this);
@@ -6281,22 +6304,23 @@ convertBookingV42=function(id){
    - prep(): بياخد جسم المستند زي ما البرنامج بيبنيه (div.head + meta + جدول + totals + sign)
      ويشيل الرأس والتوقيعات القديمة (EPK بيحطهم) ويعلّم الحقول الاختيارية بكلاس pf-<field>.
    - الإعدادات محفوظة في Settings ← PRINT_CFG_EPK وبتوصل مع getBrandingV32 (printCfg).
+   - V62: saved:1 = المستند بيتطبع من الحفظ، وليه اختيار «الطباعة مع الحفظ» (EPK.onSave). تذكرة رقم الانتظار onSave:1 (بتتطبع لوحدها زي الأول إلا لو اتقفلت ليها أو للجهاز).
    ===================================================================== */
 var HODA_EPK = (function () {
   'use strict';
   var A = 'elhoda';
   var DOCS = [
-    { k: 'SALINV', t: 'فاتورة بيع', g: 'المبيعات', fields: ['party', 'branch', 'price', 'disc', 'pays', 'notes'], sig: ['البائع', 'العميل', 'المخزن'], party: 'العميل', prefix: 'SAL' },
+    { k: 'SALINV', t: 'فاتورة بيع', g: 'المبيعات', fields: ['party', 'branch', 'price', 'disc', 'pays', 'notes'], sig: ['البائع', 'العميل', 'المخزن'], party: 'العميل', prefix: 'SAL', saved: 1 },
     { k: 'SO', t: 'أمر بيع', g: 'المبيعات', fields: ['party', 'branch', 'status', 'user', 'price', 'disc', 'pays', 'notes'], sig: ['إعداد المبيعات', 'اعتماد', 'استلام المخزن'], party: 'العميل', prefix: 'SO' },
     { k: 'SONP', t: 'أمر بيع - نسخة صرف بدون أسعار', g: 'المبيعات', fields: ['party', 'branch', 'status', 'notes'], sig: ['إعداد المبيعات', 'أمين المخزن', 'المستلم'], party: 'العميل', noPrice: true, prefix: 'SO' },
-    { k: 'BOOK', t: 'إيصال حجز', g: 'المبيعات', fields: ['party', 'branch', 'status', 'price', 'pays', 'notes'], sig: ['المستلم منه', 'الكاشير'], party: 'العميل', prefix: 'BK' },
+    { k: 'BOOK', t: 'إيصال حجز', g: 'المبيعات', fields: ['party', 'branch', 'status', 'price', 'pays', 'notes'], sig: ['المستلم منه', 'الكاشير'], party: 'العميل', prefix: 'BK', saved: 1 },
     { k: 'ISS', t: 'أمر صرف مخزني', g: 'المخازن', fields: ['party', 'branch', 'status', 'notes'], sig: ['أمين المخزن', 'مراجع', 'المستلم'], party: 'العميل', noPrice: true, prefix: 'ISS' },
-    { k: 'PURINV', t: 'فاتورة شراء', g: 'المشتريات', fields: ['party', 'branch', 'price', 'disc', 'pays', 'notes'], sig: ['المشتريات', 'المورد', 'أمين المخزن'], party: 'المورد', prefix: 'PUR' },
+    { k: 'PURINV', t: 'فاتورة شراء', g: 'المشتريات', fields: ['party', 'branch', 'price', 'disc', 'pays', 'notes'], sig: ['المشتريات', 'المورد', 'أمين المخزن'], party: 'المورد', prefix: 'PUR', saved: 1 },
     { k: 'PO', t: 'أمر شراء / استلام', g: 'المشتريات', fields: ['party', 'branch', 'status', 'price', 'disc', 'pays'], sig: ['المشتريات', 'المورد', 'أمين المخزن'], party: 'المورد', prefix: 'PUR' },
-    { k: 'COL', t: 'إيصال استلام نقدية من عميل', g: 'الخزينة والتحصيل', fields: ['party', 'pays', 'notes'], sig: ['المستلم', 'المراجع', 'العميل'], party: 'العميل', prefix: 'COL' },
-    { k: 'SPAY', t: 'إيصال صرف نقدية / سداد مورد', g: 'الخزينة والتحصيل', fields: ['party', 'notes'], sig: ['أمين الخزينة', 'المراجع', 'المورد'], party: 'المورد', prefix: 'PAY' },
-    { k: 'CVR', t: 'استلام نقدية', g: 'الخزينة والتحصيل', fields: ['notes'], sig: ['أمين الخزينة', 'المراجع', 'المستلم / المستفيد'], prefix: 'CV' },
-    { k: 'CVP', t: 'صرف نقدية', g: 'الخزينة والتحصيل', fields: ['notes'], sig: ['أمين الخزينة', 'المراجع', 'المستلم / المستفيد'], prefix: 'CV' },
+    { k: 'COL', t: 'إيصال استلام نقدية من عميل', g: 'الخزينة والتحصيل', fields: ['party', 'pays', 'notes'], sig: ['المستلم', 'المراجع', 'العميل'], party: 'العميل', prefix: 'COL', saved: 1 },
+    { k: 'SPAY', t: 'إيصال صرف نقدية / سداد مورد', g: 'الخزينة والتحصيل', fields: ['party', 'notes'], sig: ['أمين الخزينة', 'المراجع', 'المورد'], party: 'المورد', prefix: 'PAY', saved: 1 },
+    { k: 'CVR', t: 'استلام نقدية', g: 'الخزينة والتحصيل', fields: ['notes'], sig: ['أمين الخزينة', 'المراجع', 'المستلم / المستفيد'], prefix: 'CV', saved: 1 },
+    { k: 'CVP', t: 'صرف نقدية', g: 'الخزينة والتحصيل', fields: ['notes'], sig: ['أمين الخزينة', 'المراجع', 'المستلم / المستفيد'], prefix: 'CV', saved: 1 },
     { k: 'CASHCNT', t: 'محضر جرد خزينة', g: 'الخزينة والتحصيل', fields: ['branch', 'user', 'notes'], sig: ['أمين الخزينة', 'المراجع', 'المدير'] },
     { k: 'JV', t: 'قيد محاسبي', g: 'الحسابات', fields: ['notes'], sig: ['إعداد', 'مراجعة', 'اعتماد'], prefix: 'JV' },
     { k: 'STMT', t: 'كشف حساب', g: 'الحسابات', fields: [], sig: [] },
@@ -6309,11 +6333,11 @@ var HODA_EPK = (function () {
     { k: 'CATRPT', t: 'المبيعات والتحصيل حسب الأقسام', g: 'التقارير', fields: [], sig: [] },
     { k: 'RESV', t: 'كشف حجوزات العملاء', g: 'التقارير', fields: [], sig: [] },
     { k: 'BOOKLIST', t: 'كشف الحجز المسبق', g: 'التقارير', fields: [], sig: [] },
-    { k: 'POS', t: 'إيصال بيع', g: 'الكاشير وأرقام الانتظار', pos: 1, fmt: 'r80', font: 14, fields: ['party', 'user', 'disc', 'pays'], sig: [], party: 'العميل' },
-    { k: 'POSRET', t: 'إيصال مرتجع', g: 'الكاشير وأرقام الانتظار', pos: 1, fmt: 'r80', font: 14, fields: [], sig: [] },
+    { k: 'POS', t: 'إيصال بيع', g: 'الكاشير وأرقام الانتظار', pos: 1, fmt: 'r80', font: 14, fields: ['party', 'user', 'disc', 'pays'], sig: [], party: 'العميل', saved: 1 },
+    { k: 'POSRET', t: 'إيصال مرتجع', g: 'الكاشير وأرقام الانتظار', pos: 1, fmt: 'r80', font: 14, fields: [], sig: [], saved: 1 },
     { k: 'POSSHIFT', t: 'ملخص الوردية', g: 'الكاشير وأرقام الانتظار', pos: 1, fmt: 'r80', font: 14, fields: [], sig: [] },
     { k: 'POSCNT', t: 'محضر جرد خزينة (الكاشير)', m: 'محضر جرد خزينة', g: 'الكاشير وأرقام الانتظار', pos: 1, fmt: 'r80', font: 14, fields: [], sig: [] },
-    { k: 'QTKT', t: 'رقم الانتظار', g: 'الكاشير وأرقام الانتظار', pos: 1, fmt: 'r80', font: 14, fields: [], sig: [], show: { addr: 0, tax: 0, slogan: 0, printedBy: 0, sig: 0 } }
+    { k: 'QTKT', t: 'رقم الانتظار', g: 'الكاشير وأرقام الانتظار', pos: 1, fmt: 'r80', font: 14, fields: [], sig: [], show: { addr: 0, tax: 0, slogan: 0, printedBy: 0, sig: 0 }, saved: 1, onSave: 1 }
   ];
   /* عناوين قديمة مالهاش مستند بنفس الاسم */
   var ALIAS = { 'طباعة تجريبية': 'SALINV', 'تقرير مراجعة النظام': 'report' };
@@ -6538,7 +6562,8 @@ function epkFmtGuessV61(k){
   return EPK.doc(k).fmt;
 }
 EPK.init({
-  app:HODA_EPK.app,docs:HODA_EPK.docs,
+  app:HODA_EPK.app,docs:HODA_EPK.docs,onSaveUi:true,onSaveDefault:1,
+  onSaved:function(){try{apRefreshV62();}catch(e){}},onDev:function(){try{apRefreshV62();}catch(e){}},
   get:function(){return HODA_EPK.parseCfg(BRAND_V32);},
   save:function(cfg){return new Promise(function(ok,bad){
     api_("savePrintCfgEPK",JSON.stringify(cfg),function(r){try{if(r&&r.branding)applyBrandV32(r.branding);}catch(e){}ok(r);},function(e){bad(e&&e.message?e.message:e);});});},
@@ -6563,7 +6588,7 @@ var EPK_BAR_CSS_V61=".printbar{position:fixed;top:8px;left:8px;z-index:9;display
 var EPK_FONTS_V61='<link href="https:\/\/fonts.googleapis.com/css2?family=Tajawal:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Almarai:wght@400;700&family=Noto+Kufi+Arabic:wght@400;700&display=swap" rel="stylesheet">';
 function epkHtmlV61(title,bodyHtml,key,manual){
   var P=HODA_EPK.prep(bodyHtml,key),k=P.k,T=HODA_EPK.titleFor(k,P.h2||title),d=EPK.doc(k),rc=HODA_EPK.isRcFmt(d.fmt);
-  var auto=!manual&&lsGet("erp_print_auto")==="1",cl=lsGet("erp_print_close")!=="0",font=lsGet("erp_font")||"'IBM Plex Sans Arabic'";
+  var auto=!manual&&((typeof epkTakeForceV62==="function"&&epkTakeForceV62(k))||lsGet("erp_print_auto")==="1"),cl=lsGet("erp_print_close")!=="0",font=lsGet("erp_font")||"'IBM Plex Sans Arabic'";
   var css="body{font-family:"+font+",Cairo,Tahoma,Arial,sans-serif}"+HODA_EPK.css(k,d.fmt)+HODA_EPK.rcSigCss(k,d.fmt)+EPK_BAR_CSS_V61;
   var body=(T.sub?'<div class="epk-sub">'+esc(T.sub)+'</div>':'')+P.body;
   var html=EPK.page(k,T.ttl,body,{css:css,sig:P.sig||undefined,noAuto:!auto});
@@ -6643,6 +6668,96 @@ function epkScreenV61(){
   catch(e){el.innerHTML='<div class="notice">تعذر فتح الشاشة: '+esc(e&&e.message||e)+'</div>';}
 }
 if(typeof PG47!=="undefined")PG47.printSettings="file";
+</script>
+<script>
+/* ===================== V62: الطباعة مع الحفظ =====================
+   اختيار في «بيانات الشركة وتنسيق الطباعة» (EPK.onSave): للبرنامج كله ← لكل مستند ← لكل جهاز.
+   لما يكون شغال: «حفظ واعتماد» في البيع والشراء، و«حفظ الحجز»، والتحصيل، وسداد المورد، وأذون استلام/صرف النقدية
+   بيطبعوا المستند على طول بعد الحفظ (من غير «تحب تطبع؟» ومن غير ما تدوس طباعة في المعاينة).
+   لما يكون مقفول: كل حاجة زي الأول. */
+var EPK_FORCE_V62=null;
+function autoPrintV62(k){try{return !!(window.EPK&&EPK.onSave&&EPK.onSave(k));}catch(e){return false;}}
+function epkForceV62(k){EPK_FORCE_V62={k:k,t:Date.now()};}
+function epkTakeForceV62(k){var f=EPK_FORCE_V62;if(f&&f.k===k&&Date.now()-f.t<45000){EPK_FORCE_V62=null;return true;}return false;}
+/* زرار «حفظ واعتماد وطباعة» بيستخبى لما الطباعة مع الحفظ شغالة (لأن «حفظ واعتماد» بقى بيطبع) */
+function apRefreshV62(){
+  try{EPK.reset();}catch(e){}
+  ["SALINV","PURINV","BOOK"].forEach(function(k){try{document.body.classList.toggle("ap62-"+k,autoPrintV62(k));}catch(e){}});
+}
+(function(){
+  var st=document.createElement("style");
+  st.textContent='body.ap62-SALINV button[onclick="saveSaleFromUI(\'معتمد\',true)"],body.ap62-PURINV button[onclick="savePurchaseFromUI(\'معتمد\',true)"],body.ap62-BOOK button[onclick="saveBookingV42UI(true)"]{display:none!important}'+
+    'body.ap62-SALINV button[onclick="saveSaleFromUI(\'معتمد\')"]::after,body.ap62-PURINV button[onclick="savePurchaseFromUI(\'معتمد\')"]::after,body.ap62-BOOK button[onclick="saveBookingV42UI(false)"]::after{content:" + 🖨️ طباعة"}';
+  document.head.appendChild(st);
+})();
+var _applyBrandV62=applyBrandV32;
+applyBrandV32=function(){var r=_applyBrandV62.apply(this,arguments);try{apRefreshV62();}catch(e){}return r;};
+apRefreshV62();
+
+/* البيع والشراء: «حفظ واعتماد» = حفظ واعتماد وطباعة */
+var _saveSaleV62=saveSaleFromUI;
+saveSaleFromUI=function(status,print){
+  var a=[].slice.call(arguments);if(status==="معتمد"&&!print&&autoPrintV62("SALINV"))a[1]=true;
+  return _saveSaleV62.apply(this,a);
+};
+var _savePurchaseV62=savePurchaseFromUI;
+savePurchaseFromUI=function(status,print){
+  var a=[].slice.call(arguments);if(status==="معتمد"&&!print&&autoPrintV62("PURINV"))a[1]=true;
+  return _savePurchaseV62.apply(this,a);
+};
+var _printSaleLocalV62=printSaleLocalV32;
+printSaleLocalV32=function(){if(autoPrintV62("SALINV"))epkForceV62("SALINV");return _printSaleLocalV62.apply(this,arguments);};
+var _printPurchaseLocalV62=printPurchaseLocalV32;
+printPurchaseLocalV32=function(){if(autoPrintV62("PURINV"))epkForceV62("PURINV");return _printPurchaseLocalV62.apply(this,arguments);};
+
+/* الحجز: «حفظ الحجز» بيطبع الإيصال */
+var _saveBookingV62=saveBookingV42UI;
+saveBookingV42UI=function(print){
+  if(autoPrintV62("BOOK")){print=true;epkForceV62("BOOK");}
+  return _saveBookingV62.call(this,print);
+};
+
+/* سجل مؤقت في DB علشان دوال الطباعة الأصلية تلاقيه (الصفحة بتتحدّث في الخلفية بعد الحفظ) */
+function withRecV62(list,rec,fn){var old=DB[list];DB[list]=[rec].concat(old||[]);try{return fn();}finally{DB[list]=old;}}
+var AP_COL_SALE_V62="";
+var _collectCustomerV62=collectCustomer;
+collectCustomer=function(){
+  AP_COL_SALE_V62="";
+  try{var id=$("colSale").value;if(id){var s=(DUE_V36&&DUE_V36.openSales||[]).filter(function(x){return String(x.saleId)===String(id);})[0]||(DB.sales||[]).filter(function(x){return String(x.SaleID)===String(id);})[0];AP_COL_SALE_V62=s?String(s.saleNo||s.SaleNo||id):String(id);}}catch(e){}
+  return _collectCustomerV62.apply(this,arguments);
+};
+function apColV62(p,r){
+  if(!autoPrintV62("COL"))return false;
+  r=r||{};
+  var rec={CollectionID:String(r.collectionNo&&!r.offline?r.collectionNo:(r.collectionId||"")),CollectionDate:todayV11(),CustomerID:p.customerId,SaleNo:AP_COL_SALE_V62,Method:p.method||"",Notes:p.notes||"",Amount:p.amount};
+  toastV31("تم تسجيل التحصيل "+(r.collectionNo||"")+" — جاري الطباعة");
+  var go=function(due){
+    var orig=printWindowDocument;
+    if(due!=null)printWindowDocument=function(t,body){printWindowDocument=orig;return orig(t,String(body).replace('</b></div></div><div class="sign">','</b></div><div><b>المتبقي على العميل بعد التحصيل</b><b>'+money(due)+'</b></div></div><div class="sign">'));};
+    epkForceV62("COL");
+    try{withRecV62("collections",rec,function(){_printCollectionV36(rec.CollectionID);});}finally{printWindowDocument=orig;}
+  };
+  if(navigator.onLine&&!r.offline)api_("getCustomerDueV36",p.customerId,function(d){go(d&&d.totalDue!=null?d.totalDue:null);},function(){go(null);});
+  else go(null);
+  return true;
+}
+function apSpayV62(p,r){
+  if(!autoPrintV62("SPAY"))return false;
+  r=r||{};
+  var pur=(DB.purchases||[]).filter(function(x){return String(x.PurchaseID)===String(p.purchaseId);})[0];
+  var rec={PaymentID:String(r.paymentId||""),PaymentNo:String(r.paymentNo||r.paymentId||""),PaymentDate:todayV11(),SupplierID:p.supplierId,PurchaseID:p.purchaseId?(pur&&pur.PurchaseNo)||p.purchaseId:"",Method:p.method||"",Notes:p.notes||"",Amount:p.amount};
+  toastV31("تم تسجيل السداد "+(r.paymentNo||"")+" — جاري الطباعة");
+  epkForceV62("SPAY");
+  withRecV62("supplierPayments",rec,function(){printSupplierPayment(rec.PaymentID);});
+  return true;
+}
+function apCvV62(type,r){
+  var k=type==="استلام نقدية"?"CVR":"CVP";
+  if(!autoPrintV62(k)||!r||!r.voucherId||r.offline)return false;
+  toastV31("تم حفظ واعتماد الإذن "+(r.voucherNo||"")+" (قيد "+(r.journalNo||"")+") — جاري الطباعة");
+  epkForceV62(k);printCashVoucher(r.voucherId);
+  return true;
+}
 </script>
 </body>
 </html>
