@@ -11780,7 +11780,7 @@ var LINE_DEF = {
   /* تقرير الخط (الكوريجتور): أنواع الهالك لكل أمر زي ورقة المصنع — والتريم بيتحسب من المحضر */
   wasteSheets: { k: 'wasteSheets', t: 'num', w: 90, lbl: ['هالك شيت (عدد)', 'Waste sheets (pcs)'] }, wastePeelKg: { k: 'wastePeelKg', t: 'num', w: 95, lbl: ['هالك قشرة كجم', 'Peel waste kg'] },
   wasteMatKg: { k: 'wasteMatKg', t: 'num', w: 95, lbl: ['هالك حصيرة كجم', 'Mat waste kg'] },
-  reelWidth: { k: 'reelWidth', t: 'num', w: 90, lbl: ['عرض البكر', 'Reel width'] }, strips: { k: 'strips', t: 'num', w: 70, lbl: ['عدد الأوت', 'Outs'] },
+  reelWidth: { k: 'reelWidth', t: 'num', w: 90, lbl: ['عرض البكر', 'Reel width'] }, trimKg: { k: 'trimKg', t: 'num', ro: 1, w: 90, lbl: ['التريم كجم', 'Trim kg'] }, strips: { k: 'strips', t: 'num', w: 70, lbl: ['عدد الأوت', 'Outs'] },
   /* فحص الجودة */
   check: { k: 'check', w: 360, lbl: ['بند الفحص', 'Check'] }, ok: { k: 'ok', w: 130, opts: [['', '', ''], ['OK', '✔ مطابق', '✔ OK'], ['NG', '✖ غير مطابق', '✖ Not OK'], ['NA', 'لا ينطبق', 'N/A']], lbl: ['النتيجة', 'Result'] },
   note: { k: 'note', w: 200, lbl: ['ملاحظات', 'Notes'] },
@@ -11795,7 +11795,7 @@ function stgCols(cols, ph) {
   o.splice.apply(o, [at, 0].concat(add));
   if (ph !== 'CORR') { var u = o.indexOf('unitWt'); if (u >= 0) o.splice(u, 0, 'unitWtBefore'); }
   if (!ph || ph === 'FIN') { var nt = o.indexOf('notes'); o.splice(nt < 0 ? o.length : nt, 0, 'ups'); }
-  if (!ph || ph === 'CORR') { var nw = o.indexOf('notes'); o.splice(nw < 0 ? o.length : nw, 0, 'wasteSheets', 'wastePeelKg', 'wasteMatKg'); }
+  if (!ph || ph === 'CORR') { var ck = o.indexOf('coreKg'); if (ck >= 0) o.splice(ck, 1, 'trimKg'); var nw = o.indexOf('notes'); o.splice(nw < 0 ? o.length : nw, 0, 'wasteSheets', 'wastePeelKg', 'wasteMatKg'); }   /* الكور اتشال من تقرير الخط والتريم مكانه */
   return o;
 }
 function qcLines(stage) { var q = ((S.meta.qcChecks || {})[stage] || {}).items || []; return q.map(function (x) { return { check: x, ok: '', note: '' }; }); }
@@ -11999,6 +11999,8 @@ function docEditor(c, R0) {
   setTitle(docName(type) + (d.no ? ' — ' + d.no : ''));
   CUR_DT = type;
   var cols = lineCols(type), H = hdrFields(type), X = extraFields(type);
+  /* تقرير الخط: الهالك بيتسجل لكل أمر (شيت / قشرة / حصيرة، والتريم محسوب) — خانات الهالك العامة (شيتات / ROTARY / آخر) والنشا مش بتظهر، إلا في تقرير قديم متسجل فيها رقم */
+  if (type === 'STG') X = X.filter(function (f) { return !/^(waste(Sheets|Rotary|Other)Kg|starchKg)$/.test(f[0]) || n((d.extra || {})[f[0]]); });
   if (type === 'STG') cols = stgCols(cols, d.extra.phase);
   /* أمر النقل: بيانات التنفيذ (التحرك والوصول الفعلي والعداد) بتظهر بعد التنفيذ — بتتسجل من زرار «تنفيذ» */
   if (type === 'TRIP' && !d.extra.actualOut && !d.extra.actualIn) X = X.filter(function (x) { return x[4] !== 'exec'; });
@@ -12448,7 +12450,9 @@ function docEditor(c, R0) {
         else if (phx !== 'CORR') { l.wasteQty = ''; l.wasteKg = ''; l.wastePct = ''; }
         if (phx !== 'CORR' && l.avail !== undefined && l.avail !== '' && n(l.inQty) > n(l.avail)) toast(tt('المستلم أكتر من المتاح من المرحلة اللي قبلها: ', 'Received exceeds available: ') + fmt(l.avail), 'err');
         l.goodKg = Math.round(n(l.goodQty) * n(l.unitWt) * 100) / 100;
-        ['unitWt', 'wasteQty', 'goodKg', 'wasteKg', 'wastePct'].forEach(function (k) { var e1 = $('[data-l="' + k + '"][data-i="' + i + '"]', c); if (e1 && document.activeElement !== e1) e1.value = l[k] === undefined ? '' : l[k]; });
+        /* التريم كجم = الطول المتري × (عرض البكر − عرض التشغيل) × وزن المتر المربع — عرض التشغيل والوزن من المحضر */
+        if (phx === 'CORR') { var pl = (d._pl || {})[l.batch]; if (pl) { var rw0 = n(l.reelWidth) || n(pl.rollWidth), op0 = n(pl.opWidth) * (n(l.strips) && n(pl.strips) ? n(l.strips) / n(pl.strips) : 1); l.trimKg = n(l.runMeters) && rw0 && op0 ? Math.round(n(l.runMeters) * Math.max(0, rw0 - op0) * n(pl.gsmTotal) / 100000 * 10) / 10 : ''; } }
+        ['unitWt', 'wasteQty', 'goodKg', 'wasteKg', 'wastePct', 'trimKg'].forEach(function (k) { var e1 = $('[data-l="' + k + '"][data-i="' + i + '"]', c); if (e1 && document.activeElement !== e1) e1.value = l[k] === undefined ? '' : l[k]; });
       });
       var mf = $('[data-x="linMeters"]', c);
       if (mf && phx === 'CORR') { var mm = 0, rmS = sumBy(lines, 'runMeters'); lines.forEach(function (l) { var q = n(l.inQty) || n(l.goodQty), st = n(l.strips) || 1, ln = n(l.sheetLen); if (q && ln) mm = Math.max(mm, Math.ceil(q / st) * ln / 100); }); if (rmS) mm = rmS; mm = Math.round(mm * 10) / 10;
@@ -12525,6 +12529,7 @@ function docEditor(c, R0) {
 
   /* تقرير المرحلة: بيانات التشغيلة والبكر المصروف لها */
   if (type === 'STG' && d.id && d.extra.phase === 'CORR') stgPanel(c, d, lines, ed);
+  if (type === 'STG' && (d.extra.phase || 'CORR') === 'CORR' && lines.some(function (l) { return l.batch; })) api('plan.many', { batches: lines.map(function (l) { return l.batch; }).filter(String) }).then(function (r) { d._pl = {}; (r || []).forEach(function (x) { if (x.plan && x.plan.batch) d._pl[x.plan.batch] = x.plan; }); calc(); }).catch(function () {});
   if (type === 'STG') crewPanel(c, d, ed, lines);
   if (type === 'STG') stopsPanel(c, d, ed);
   if (type === 'STG') stgCostPanels(c, d, lines, ed);
@@ -13491,7 +13496,7 @@ function planEditor(c, G) {
   LAYERS.forEach(function (Ly) {
     var req = p['req' + Ly[0]] || SL['req' + Ly[0]] || '';
     var lnm = layerNames(p.flute), hideL = lnm.single && (Ly[0] === 'Med' || Ly[0] === 'Fl2') && !n(p['g' + Ly[0]]) && !p['p' + Ly[0]];   // سنة واحدة: الحشو والسنة التانية مش بيظهروا (إلا لو متسجل فيهم ورق)
-    h += '<tr data-lyr="' + Ly[0] + '"' + (hideL ? ' style="display:none"' : '') + '><td><b data-lyl="' + Ly[0] + '">' + esc(layerNames(p.flute)[Ly[0]]) + '</b>' + (req ? '<div class="small" style="color:var(--pri)" title="' + tt('من أمر التوريد — بيان استرشادي', 'From the supply order — guide only') + '">📋 ' + esc(req) + '</div>' : '') + '</td><td>' + selHtml(paperOpts, p['p' + Ly[0]], 'data-p="p' + Ly[0] + '" style="min-width:110px;max-width:170px"' + (ed ? '' : ' disabled')) + '</td><td><input class="in num" type="number" step="any" data-p="g' + Ly[0] + '" value="' + esc(p['g' + Ly[0]] || '') + '" style="width:70px"' + (ed ? '' : ' readonly') + '></td>' +
+    h += '<tr data-lyr="' + Ly[0] + '"' + (hideL ? ' style="display:none"' : '') + '><td><b data-lyl="' + Ly[0] + '">' + esc(layerNames(p.flute)[Ly[0]]) + '</b>' + (req ? '<div class="small" style="color:var(--pri)" title="' + tt('من أمر التوريد — بيان استرشادي', 'From the supply order — guide only') + '">📋 ' + esc(req) + '</div>' : '') + '</td><td>' + selHtml(paperOpts, p['p' + Ly[0]], 'data-p="p' + Ly[0] + '" style="min-width:110px;max-width:170px"' + (ed ? '' : ' disabled')) + '<div class="small" data-av="' + Ly[0] + '" style="white-space:normal;max-width:230px"></div></td><td><input class="in num" type="number" step="any" data-p="g' + Ly[0] + '" value="' + esc(p['g' + Ly[0]] || '') + '" style="width:70px"' + (ed ? '' : ' readonly') + '></td>' +
       '<td><input class="in num" type="number" step="any" data-p="rw' + Ly[0] + '" value="' + esc(p['rw' + Ly[0]] || '') + '" style="width:74px" data-rwph="1"' + (ed ? '' : ' readonly') + '><div class="small muted" data-c="trim' + Ly[0] + '" data-trim="1"></div></td><td class="n b" data-c="u' + Ly[0] + '"></td></tr>';
   });
   h += '</tbody><tfoot><tr><td colspan="4">' + t('totalPaper') + '</td><td class="n" data-c="totalPaper"></td></tr></tfoot></table></div>' +
@@ -13561,6 +13566,27 @@ function planEditor(c, G) {
           o.hidden = !all && !ok && o.value !== sel.value;
           o.text = o.dataset.l0 + (kg > 0.5 ? ' — ' + (isEn ? 'in stock ' : 'متاح ') + fmt(kg, 0) + (isEn ? ' kg' : ' كجم') : (all ? (isEn ? ' — none in stock' : ' — مش في المخزن') : ''));
         });
+        /* المتاح في المخزن للطبقة قبل الحفظ: يكفي ولا لأ — ولو ناقص: بدايل من الموجود (عرض تاني أو جرام تاني أو نوع تاني بنفس الجرام) تتختار بضغطة */
+        var box = $('[data-av="' + k + '"]', c); if (!box) return;
+        if (!sel.value || !(need > 0)) { box.innerHTML = ''; return; }
+        var have = paperAvail(sel.value, g, w), kgT = function (x) { return fmt(x, 0) + (isEn ? ' kg' : ' كجم'); };
+        if (have + 0.5 >= need) { box.innerHTML = '<span class="green">✔ ' + (isEn ? 'In stock ' : 'متاح في المخزن ') + kgT(have) + (isEn ? ' — enough' : ' — يكفي') + '</span>'; return; }
+        var grp = {}; STK.forEach(function (x) { var key = x.paperType + '|' + x.gsm + '|' + x.width; grp[key] = (grp[key] || 0) + x.kg; });
+        var opW = n(r.opWidth), alts = Object.keys(grp).map(function (key) {
+          var a = key.split('|'), pt = a[0], gg = n(a[1]), ww = n(a[2]), nd = need * (w && ww ? ww / w : 1) * (g && gg ? gg / g : 1);
+          var rank = pt === sel.value && gg === g ? 0 : pt === sel.value && ww === w ? 1 : gg === g && ww === w ? 2 : pt === sel.value ? 3 : 9;
+          return { pt: pt, g: gg, w: ww, kg: grp[key], need: nd, rank: rank };
+        }).filter(function (x) { return x.rank < 9 && x.kg + 0.5 >= x.need && (!opW || x.w >= opW) && !(x.pt === sel.value && x.g === g && x.w === w); })
+          .sort(function (a, b) { return a.rank - b.rank || Math.abs(a.w - w) - Math.abs(b.w - w) || Math.abs(a.g - g) - Math.abs(b.g - g); }).slice(0, 4);
+        box.innerHTML = '<span class="red">✖ ' + (isEn ? 'In stock ' : 'المتاح ') + kgT(have) + (isEn ? ' — short ' : ' — ناقص ') + kgT(need - have) + '</span>' +
+          (alts.length ? '<div class="muted" style="margin-top:2px">' + (isEn ? 'Use instead (from stock):' : 'تكمّل بدل كده من الموجود:') + '</div>' + alts.map(function (x) {
+            return '<button type="button" class="btn sm" style="margin:2px 0;display:block;text-align:start;white-space:normal" data-alt="' + esc([k, x.pt, x.g, x.w].join('|')) + '">' + esc(nameOf('PaperTypes', x.pt)) + ' ' + x.g + 'g / ' + x.w + (isEn ? ' cm — ' : ' سم — ') + kgT(x.kg) + '</button>';
+          }).join('') : '<div class="muted">' + (isEn ? 'No other paper in stock covers it — make a purchase request.' : 'مفيش ورق تاني في المخزن يكفيها — اعمل طلب شراء.') + '</div>');
+        $$('[data-alt]', box).forEach(function (bt) { bt.onclick = function () {
+          var a = bt.dataset.alt.split('|'), set = function (key, v) { var el = $('[data-p="' + key + '"]', c); if (!el) return; el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+          set('p' + a[0], a[1]); set('g' + a[0], a[2]); set('rw' + a[0], n(a[3]) === n((G.calc || r0).rollWidth) ? '' : a[3]);
+          toast(isEn ? 'Layer changed — save the plan' : 'الطبقة اتغيرت — احفظ المحضر', 'ok');
+        }; });
       });
     };
     api('stock.reels', {}).then(function (rs) {
@@ -15058,8 +15084,7 @@ ROUTES.dailyrep = function (c, arg) {
     var k = function (l, v) { return '<div class="kpi"><div class="l">' + l + '</div><div class="v">' + v + '</div></div>'; };
     var h = '<div class="grid g4" style="margin:8px 0">' + k(tt('أوامر', 'Orders'), fmt(p.orders)) + k(tt('السليم', 'Good'), fmt(p.goodQty)) + k(tt('هالك %', 'Waste %'), fmt(p.wastePct, 2) + '%') + k(tt('ساعات تشغيل / توقف', 'Run / down h'), fmt(p.hours, 1) + ' / ' + fmt(p.downHours, 1));
     if (p.phase === 'CORR') h += k(tt('الطول المتري', 'Lin. m'), fmt(p.runMeters || p.linMeters)) + k(tt('متر / دقيقة', 'm/min'), fmt(p.mPerMin, 1)) + k(tt('الضربات', 'Hits'), fmt(p.hits)) +
-      k(tt('الهالك كجم: شيت / قشرة / حصيرة / تريم', 'Waste kg: sheets / peel / mat / trim'), fmt(p.wSheetsKg, 1) + ' / ' + fmt(p.wPeelKg, 1) + ' / ' + fmt(p.wMatKg, 1) + ' / ' + fmt(p.trimKg, 1)) +
-      (n(p.wasteRotaryKg) || n(p.wasteOtherKg) ? k(tt('هالك روتاري / أخرى كجم (تقارير قديمة)', 'Rotary / other kg (old reports)'), fmt(p.wasteRotaryKg) + ' / ' + fmt(p.wasteOtherKg)) : '');
+      k(tt('الهالك كجم: شيت / قشرة / حصيرة / تريم', 'Waste kg: sheets / peel / mat / trim'), fmt(p.wSheetsKg, 1) + ' / ' + fmt(p.wPeelKg, 1) + ' / ' + fmt(p.wMatKg, 1) + ' / ' + fmt(p.trimKg, 1));
     else h += k(tt('إنتاج / ساعة', 'Pcs / h'), fmt(p.perHour)) + k(tt('الإتاحة %', 'Availability %'), fmt(p.avail, 1) + '%') + k(tt('التوقفات', 'Stops'), fmt(p.stops) + ' — ' + fmt(p.stopMin) + tt(' دقيقة', ' min'));
     return h + '</div>';
   }
