@@ -421,7 +421,7 @@ const T = {
     bulkimg:'رفع صور جماعي', bulkHelp:'اختار مجموعة صور مرة واحدة، والبرنامج يربط كل صورة بالصنف من اسم الملف: كود الموديل أو كود الصنف (لون/مقاس) أو الباركود أو اسم الصنف. اللون يتعرف لو مكتوب في اسم الملف. واللي مايتربطش اختار له الصنف بإيدك قبل الرفع.', bulkNames:'أمثلة لأسماء الملفات', pickImgs:'اختر الصور', file:'الملف', match:'الصنف المرتبط', how:'الربط', mExact:'مطابق', mApprox:'تقريبي — راجعه', mNone:'غير مرتبط', mManual:'يدوي', uploadAll:'رفع الصور المرتبطة', uploadedN:'تم رفع', skippedN:'غير مرتبطة', pickProduct:'اكتب كود أو اسم الصنف...', bulkEmpty:'اسحب الصور هنا أو اضغط لاختيارها', clearList:'مسح القائمة',
     importFile:'اختر ملف الإكسل من جهازك', importOr:'أو لو نسخت البيانات في تاب «استيراد» داخل الجوجل شيت:', importSheet:'استيراد من تاب «استيراد»', readingFile:'جاري قراءة الملف...', rowsFound:'صف أصناف في شيت', importConfirm:'استيراد', E_LIB:'تعذر تحميل قارئ الإكسل — تأكد من الإنترنت', E_NO_ROWS:'الملف مفيهوش صف عناوين فيه «الكود»',
     E_BAD_LOGIN:'اسم المستخدم أو كلمة المرور غير صحيحة', E_SESSION_EXPIRED:'انتهت الجلسة، سجل الدخول مرة أخرى', E_NO_PERMISSION:'ليس لديك صلاحية', E_NAME_REQUIRED:'الاسم مطلوب', E_DUPLICATE_CODE:'الكود مستخدم من قبل', E_DUPLICATE_BARCODE:'الباركود مستخدم من قبل', E_IN_USE:'لا يمكن الحذف — مرتبط بمجموعات أو أصناف', E_BAD_PARENT:'لا يمكن نقل المجموعة تحت نفسها', E_LAST_ADMIN:'لازم يفضل مدير واحد على الأقل', E_USERNAME_TAKEN:'اسم المستخدم موجود', E_USERNAME_REQUIRED:'اسم المستخدم مطلوب', E_PASSWORD_REQUIRED:'كلمة المرور مطلوبة', E_BAD_PASSWORD:'كلمة المرور الحالية غير صحيحة', E_PASSWORD_SHORT:'كلمة المرور قصيرة (4 أحرف على الأقل)', E_CANNOT_DELETE_SELF:'لا يمكنك حذف نفسك', E_IMPORT_SHEET_MISSING:'لم يتم العثور على تاب «استيراد»', E_IMPORT_BAD_HEADER:'صف العناوين غير موجود (عمود الكود)', E_PATTERN_NEEDS_N:'النمط لازم يحتوي على {N}', E_DEPT_REQUIRED:'القسم مطلوب', E_NOT_FOUND:'غير موجود',
-     saBtn:'منتجات شوبيفاي الاكتف ومجموعاتها', saLoading:'بيقرا المنتجات الاكتف من شوبيفاي…', saHelp:'المنتجات النشطة في المتجر بس. «المجموعة الأساسية» = المجموعة التلقائية اللي شرطها Type = نوع المنتج. تقدر تضيف المنتج لمجموعات تانية: المجموعة اليدوي بيدخلها على طول، والتلقائي بيدخلها بالـ Tag بتاعها (والـ Tag ده بيتحفظ في البرنامج ويتبعت مع كل مزامنة). المجموعات العربي القديمة بتظهر بالأحمر ومش بنضيف لها. أي إضافة أو إزالة بتتعمل في المتجر على طول بعد التأكيد.', saActive:'منتج اكتف', saMulti:'في أكتر من مجموعة', saSingle:'في المجموعة الأساسية بس', saNoMain:'مالوش مجموعة أساسية', saNoMainTip:'نوع المنتج (Type) مش شرط لأي مجموعة تلقائي — ظبّطه من «توحيد المجموعات»', saMainCol:'المجموعة الأساسية', saOtherCols:'مجموعات تانية', saInCol:'في مجموعة', saReload:'تحديث من المتجر', saAddCol:'مجموعة', saRemove:'شيله من المجموعة دي', saPickCol:'اختار المجموعة', saBulkAdd:'ضيف المحدد للمجموعة', saBulkRm:'شيل المحدد منها', saStarHint:'مجموعة تلقائي مافيهاش شرط Tag — أول إضافة بتزود لها شرط «Tag = اسمها» (أي شرط)', saNotOurs:'مش في البرنامج', saAt:'آخر قراءة', saRmMain:'المجموعة الأساسية (بالـ Type) — تتغير من توحيد المجموعات', saRmRule:'داخلها بشرط تاني (زي الـ Type) — مش بالـ Tag', saRmProg:'داخلها بـ Tag من البرنامج (القسم/المجموعة) — المزامنة هترجّعه', saRmLocked:'المجموعة شروطها «كل الشروط» — التعديل من شوبيفاي', saRmOther:'داخلها بشرط مش بنقدر نحسبه (سعر/وزن…)', saMdManual:'مجموعة يدوي', saMdTag:'تلقائي — بالـ Tag: {t}', saMdAddTag:'تلقائي — هيتضاف لها شرط Tag: {t}', saMdLocked:'مقفولة', saNothingAdd:'المحدد كله في المجموعة دي بالفعل', saNothingRm:'مفيش من المحدد حاجة ينفع تطلع من المجموعة دي', saConfirmAdd:'هيتضاف {n} منتج لمجموعة «{c}» في المتجر. نكمل؟', saConfirmRm:'هيتشال {n} منتج من مجموعة «{c}» في المتجر. نكمل؟', saConfirmRule:'المجموعة «{c}» هيتضاف لها شرط «Tag = {t}» (أي شرط) — المنتجات اللي فيها دلوقتي بتفضل زي ما هي.', saSkipped:'{n} منتج اتساب (موجود بالفعل أو مش بيطلع)', saResult:'نتيجة التعديل', saDoneN:'اتعدل'
+     saBtn:'منتجات شوبيفاي الاكتف ومجموعاتها', saLoading:'بيقرا المنتجات الاكتف من شوبيفاي…', saHelp:'المنتجات النشطة في المتجر بس. «المجموعة الأساسية» = المجموعة التلقائية اللي شرطها Type = نوع المنتج. تقدر تضيف المنتج لمجموعات تانية: المجموعة اليدوي بيدخلها على طول، والتلقائي بيدخلها بالـ Tag بتاعها (والـ Tag ده بيتحفظ في البرنامج ويتبعت مع كل مزامنة). المجموعات العربي القديمة بتظهر بالأحمر ومش بنضيف لها. تقدر تغيّر المجموعة الأساسية وتضيف أكتر من مجموعة مرة واحدة: التعديل بيتجهز الأول وبعدين ✓ جنب المنتج أو «حفظ الكل».', saActive:'منتج اكتف', saMulti:'في أكتر من مجموعة', saSingle:'في المجموعة الأساسية بس', saNoMain:'مالوش مجموعة أساسية', saNoMainTip:'نوع المنتج (Type) مش شرط لأي مجموعة تلقائي — ظبّطه من «توحيد المجموعات»', saMainCol:'المجموعة الأساسية', saOtherCols:'مجموعات تانية', saInCol:'في مجموعة', saReload:'تحديث من المتجر', saAddCol:'مجموعة', saRemove:'شيله من المجموعة دي', saPickCol:'اختار المجموعة', saBulkAdd:'ضيف المحدد للمجموعة', saBulkRm:'شيل المحدد منها', saStarHint:'مجموعة تلقائي مافيهاش شرط Tag — أول إضافة بتزود لها شرط «Tag = اسمها» (أي شرط)', saNotOurs:'مش في البرنامج', saAt:'آخر قراءة', saRmMain:'المجموعة الأساسية (بالـ Type) — تتغير من توحيد المجموعات', saRmRule:'داخلها بشرط تاني (زي الـ Type) — مش بالـ Tag', saRmProg:'داخلها بـ Tag من البرنامج (القسم/المجموعة) — المزامنة هترجّعه', saRmLocked:'المجموعة شروطها «كل الشروط» — التعديل من شوبيفاي', saRmOther:'داخلها بشرط مش بنقدر نحسبه (سعر/وزن…)', saMdManual:'مجموعة يدوي', saMdTag:'تلقائي — بالـ Tag: {t}', saMdAddTag:'تلقائي — هيتضاف لها شرط Tag: {t}', saMdLocked:'مقفولة', saNothingAdd:'المحدد كله في المجموعة دي بالفعل', saNothingRm:'مفيش من المحدد حاجة ينفع تطلع من المجموعة دي', saConfirmAdd:'هيتضاف {n} منتج لمجموعة «{c}» في المتجر. نكمل؟', saConfirmRm:'هيتشال {n} منتج من مجموعة «{c}» في المتجر. نكمل؟', saConfirmRule:'• المجموعة «{c}» هيتضاف لها شرط «Tag = {t}» (أي شرط) — المنتجات اللي فيها دلوقتي بتفضل زي ما هي.', saSkipped:'{n} منتج اتساب (موجود بالفعل أو مش بيطلع)', saResult:'نتيجة التعديل', saDoneN:'اتحفظ', saUndo:'رجّع', saUndoAll:'إلغاء كل التعديلات', saSaveAll:'حفظ الكل', saPending:'تعديلات لسه ماتحفظتش', saWas:'كانت', saSelClear:'إلغاء التحديد', saPickCols:'اختار مجموعة أو أكتر', saBulkMain:'المجموعة الأساسية للمحدد', saBulkHint:'الجماعي بيجهّز التعديل على المنتجات المحددة، وبعدين «حفظ الكل»', saStaged:'اتجهز {n} تعديل — احفظ بـ ✓ أو «حفظ الكل»', saConfirmSave:'هيتحفظ في المتجر {n} منتج: {a} إضافة لمجموعة، {r} إزالة، {m} تغيير مجموعة أساسية. نكمل؟', saLoseConfirm:'فيه تعديلات لسه ماتحفظتش وهتضيع. نكمل؟', saErrKept:'المنتجات اللي ماتحفظتش فاضلة متعلّمة — صحّحها واحفظ تاني.'
   },
   en: {
     appSub:'Items & Barcode System', login:'Sign in', username:'Username', password:'Password', enter:'Sign in',
@@ -462,7 +462,7 @@ const T = {
     bulkimg:'Bulk image upload', bulkHelp:'Pick many images at once. Each image is linked to a product from its file name: model code, SKU (color/size), barcode or product name. A color written in the file name is detected too. Pick the product manually for anything not matched before uploading.', bulkNames:'File name examples', pickImgs:'Pick images', file:'File', match:'Linked product', how:'Match', mExact:'Exact', mApprox:'Approximate — check', mNone:'Not linked', mManual:'Manual', uploadAll:'Upload linked images', uploadedN:'Uploaded', skippedN:'not linked', pickProduct:'Type a code or product name...', bulkEmpty:'Drop images here or click to pick', clearList:'Clear list',
     importFile:'Choose the Excel file from your device', importOr:'Or, if you pasted the data into a tab named "استيراد" in the Google Sheet:', importSheet:'Import from tab "استيراد"', readingFile:'Reading file...', rowsFound:'item rows in sheet', importConfirm:'Import', E_LIB:'Could not load the Excel reader — check your internet', E_NO_ROWS:'No header row with «الكود» found in the file',
     E_BAD_LOGIN:'Wrong username or password', E_SESSION_EXPIRED:'Session expired, please sign in again', E_NO_PERMISSION:'You do not have permission', E_NAME_REQUIRED:'Name is required', E_DUPLICATE_CODE:'Code already used', E_DUPLICATE_BARCODE:'Barcode already used', E_IN_USE:'Cannot delete — has groups or products', E_BAD_PARENT:'A group cannot be moved under itself', E_LAST_ADMIN:'At least one admin is required', E_USERNAME_TAKEN:'Username already exists', E_USERNAME_REQUIRED:'Username is required', E_PASSWORD_REQUIRED:'Password is required', E_BAD_PASSWORD:'Current password is wrong', E_PASSWORD_SHORT:'Password too short (min 4)', E_CANNOT_DELETE_SELF:'You cannot delete yourself', E_IMPORT_SHEET_MISSING:'Tab "استيراد" not found', E_IMPORT_BAD_HEADER:'Header row (code column) not found', E_PATTERN_NEEDS_N:'Pattern must contain {N}', E_DEPT_REQUIRED:'Department is required', E_NOT_FOUND:'Not found',
-     saBtn:'Active Shopify products & collections', saLoading:'Reading active products from Shopify…', saHelp:'Active store products only. Main collection = the automated collection whose condition is Type = the product type. Add a product to more collections: manual ones directly, automated ones through their tag (kept in the program and sent with every sync). Old Arabic collections show in red and cannot be added to. Every add/remove is done in the store right after you confirm.', saActive:'Active products', saMulti:'In more than one collection', saSingle:'Main collection only', saNoMain:'No main collection', saNoMainTip:'The product Type is not a condition of any automated collection', saMainCol:'Main collection', saOtherCols:'Other collections', saInCol:'In collection', saReload:'Reload from store', saAddCol:'collection', saRemove:'Remove from this collection', saPickCol:'Pick a collection', saBulkAdd:'Add selected', saBulkRm:'Remove selected', saStarHint:'Automated collection without a tag condition — the first add gives it a «Tag = its name» condition (any condition)', saNotOurs:'Not in program', saAt:'Last read', saRmMain:'Main collection (by Type)', saRmRule:'In it by another condition (e.g. Type)', saRmProg:'In it by a tag the program sends', saRmLocked:'Collection uses «all conditions» — edit in Shopify', saRmOther:'In it by a condition we cannot evaluate', saMdManual:'Manual collection', saMdTag:'Automated — tag: {t}', saMdAddTag:'Automated — tag condition will be added: {t}', saMdLocked:'Locked', saNothingAdd:'All selected are already in this collection', saNothingRm:'None of the selected can leave this collection', saConfirmAdd:'{n} products will be added to «{c}» in the store. Continue?', saConfirmRm:'{n} products will be removed from «{c}» in the store. Continue?', saConfirmRule:'Collection «{c}» gets a «Tag = {t}» condition (any condition) — its current products stay.', saSkipped:'{n} skipped (already in / cannot leave)', saResult:'Result', saDoneN:'Updated'
+     saBtn:'Active Shopify products & collections', saLoading:'Reading active products from Shopify…', saHelp:'Active store products only. Main collection = the automated collection whose condition is Type = the product type. Add a product to more collections: manual ones directly, automated ones through their tag (kept in the program and sent with every sync). Old Arabic collections show in red and cannot be added to. You can change the main collection and add several collections at once: changes are staged, then saved with ✓ or Save all.', saActive:'Active products', saMulti:'In more than one collection', saSingle:'Main collection only', saNoMain:'No main collection', saNoMainTip:'The product Type is not a condition of any automated collection', saMainCol:'Main collection', saOtherCols:'Other collections', saInCol:'In collection', saReload:'Reload from store', saAddCol:'collection', saRemove:'Remove from this collection', saPickCol:'Pick a collection', saBulkAdd:'Add selected', saBulkRm:'Remove selected', saStarHint:'Automated collection without a tag condition — the first add gives it a «Tag = its name» condition (any condition)', saNotOurs:'Not in program', saAt:'Last read', saRmMain:'Main collection (by Type)', saRmRule:'In it by another condition (e.g. Type)', saRmProg:'In it by a tag the program sends', saRmLocked:'Collection uses «all conditions» — edit in Shopify', saRmOther:'In it by a condition we cannot evaluate', saMdManual:'Manual collection', saMdTag:'Automated — tag: {t}', saMdAddTag:'Automated — tag condition will be added: {t}', saMdLocked:'Locked', saNothingAdd:'All selected are already in this collection', saNothingRm:'None of the selected can leave this collection', saConfirmAdd:'{n} products will be added to «{c}» in the store. Continue?', saConfirmRm:'{n} products will be removed from «{c}» in the store. Continue?', saConfirmRule:'Collection «{c}» gets a «Tag = {t}» condition (any condition) — its current products stay.', saSkipped:'{n} skipped (already in / cannot leave)', saResult:'Result', saDoneN:'Saved', saUndo:'Undo', saUndoAll:'Discard all changes', saSaveAll:'Save all', saPending:'Unsaved changes', saWas:'Was', saSelClear:'Clear selection', saPickCols:'Pick one or more collections', saBulkMain:'Main collection for selected', saBulkHint:'Bulk actions stage changes on the selected products, then Save all', saStaged:'{n} changes staged — save with ✓ or Save all', saConfirmSave:'{n} products will be saved to the store: {a} collection adds, {r} removals, {m} main collection changes. Continue?', saLoseConfirm:'Unsaved changes will be lost. Continue?', saErrKept:'Products that were not saved stay marked — fix and save again.'
   }
 };
 const t = k => (T[S.lang] && T[S.lang][k]) || T.ar[k] || k;
@@ -1254,8 +1254,10 @@ async function metaOpen() {
   };
   load();
 }
-/* ---------- تقرير منتجات شوبيفاي الاكتف: صورة، الاسم، المجموعة الأساسية، وإضافته لأكتر من مجموعة ---------- */
-const SA = { data: null, q: '', main: '', inCol: '', f: '', pg: 0, per: 100, sel: new Set(), bulk: '' };
+/* ---------- تقرير منتجات شوبيفاي الاكتف: صورة، الاسم، المجموعة الأساسية، وإضافته لأكتر من مجموعة ----------
+ * التعديلات بتتجهز الأول (أخضر = هيتضاف، مشطوب = هيتشال، الأساسية الجديدة) وبتتحفظ بـ ✓ جنب المنتج أو «حفظ الكل»
+ * أي تعديل بيغيّر صف المنتج بس — الصفحة مابتتحملش من الأول */
+const SA = { data: null, q: '', main: '', inCol: '', f: '', pg: 0, per: 100, sel: new Set(), bulk: [], pend: new Map() };
 async function pgShActive() {
   const box = $('#saBox'); if (!box) return;
   if (!SA.data) {
@@ -1263,118 +1265,188 @@ async function pgShActive() {
     try {
       let after = '', cols = null, rows = [];
       do { const r = await call('shopify.activeList', { after }, true); if (r.cols) cols = r.cols; rows = rows.concat(r.rows); after = r.after; const n = $('#saN'); if (n) n.textContent = rows.length; } while (after);
-      SA.data = { cols, rows, at: new Date() };
+      SA.data = { cols, rows, at: new Date() }; SA.pend.clear(); SA.sel.clear();
     } catch (e) { box.innerHTML = `<div class="empty" style="color:var(--bad)">${esc(errMsg(e))}</div>`; return; }
     if (RPT.mode !== 'shAct') return;
   }
   saRender();
 }
-function saRender() {
-  const box = $('#saBox'); if (!box || !SA.data) return;
-  const C = SA.data.cols, CM = new Map(C.map(c => [c.id, c])), R = SA.data.rows, adm = can('admin');
-  const cT = id => (CM.get(id) || {}).title || '';
-  const others = r => r.cols.filter(x => x.id !== r.main);
-  const FL = { '': () => true, noMain: r => !r.main, multi: r => others(r).length > 0, single: r => !others(r).length, noImg: r => !r.img };
-  const q = cbxNorm(SA.q);
-  const list = R.filter(r => FL[SA.f](r) && (!SA.main || (SA.main === '-' ? !r.main : r.main === SA.main)) && (!SA.inCol || r.cols.some(x => x.id === SA.inCol)) && (!q || cbxNorm([r.title, r.code, r.type, r.vendor].join(' ')).includes(q)));
-  const pages = Math.max(1, Math.ceil(list.length / SA.per)); if (SA.pg >= pages) SA.pg = pages - 1;
-  const view = list.slice(SA.pg * SA.per, (SA.pg + 1) * SA.per);
-  // المجموعات اللي ينفع نضيف لها: الإنجليزي (التلقائي والي يدوي) — العربي اليدوي القديم بيتشال فمش بنضيف له
-  const addable = C.filter(c => c.mode !== 'locked' && !(c.ar && !c.smart)).sort((a, b) => String(a.title).localeCompare(String(b.title)));
-  const mainCnt = {}; R.forEach(r => { const k = r.main || '-'; mainCnt[k] = (mainCnt[k] || 0) + 1; });
-  const mains = C.filter(c => mainCnt[c.id]).sort((a, b) => String(a.title).localeCompare(String(b.title)));
+const saCM = () => new Map(SA.data.cols.map(c => [c.id, c]));
+const saOthers = r => r.cols.filter(x => x.id !== r.main);
+/** المجموعات اللي ينفع نضيف لها: الإنجليزي — العربي اليدوي القديم بيتشال فمش بنضيف له */
+const saAddable = () => SA.data.cols.filter(c => c.mode !== 'locked' && !(c.ar && !c.smart)).sort((a, b) => String(a.title).localeCompare(String(b.title)));
+/** المجموعات اللي ينفع تبقى أساسية: تلقائي إنجليزي ليها شرط Type */
+const saMains = () => SA.data.cols.filter(c => c.smart && c.type && !c.ar && c.mode !== 'locked').sort((a, b) => String(a.title).localeCompare(String(b.title)));
+function saP(id) { let p = SA.pend.get(id); if (!p) { p = { add: new Set(), rm: new Set(), main: '' }; SA.pend.set(id, p); } return p; }
+function saDirty(id) { const p = SA.pend.get(id); return !!p && (p.add.size || p.rm.size || p.main); }
+function saClean(id) { if (!saDirty(id)) SA.pend.delete(id); }
+function saRowHtml(r) {
+  const CM = saCM(), adm = can('admin'), p = SA.pend.get(r.id) || { add: new Set(), rm: new Set(), main: '' }, dirty = saDirty(r.id);
   const RM = { main: t('saRmMain'), rule: t('saRmRule'), prog: t('saRmProg'), locked: t('saRmLocked'), other: t('saRmOther') };
   const modeTip = c => c.mode === 'manual' ? t('saMdManual') : c.mode === 'tag' ? t('saMdTag').replace('{t}', c.tag) : c.mode === 'addTag' ? t('saMdAddTag').replace('{t}', c.tag) : t('saMdLocked');
-  const chip = (r, x) => { const c = CM.get(x.id); if (!c) return ''; return `<span class="badge ${c.ar && !c.smart ? 'bad' : ''}" title="${esc(x.rm === 'ok' ? modeTip(c) : RM[x.rm] || '')}" style="margin:2px;display:inline-flex;align-items:center;gap:4px">${esc(c.title)}${adm && x.rm === 'ok' ? `<a href="#" data-sarm="${esc(r.id)}" data-c="${esc(c.id)}" title="${t('saRemove')}" style="color:var(--bad);text-decoration:none;font-weight:700">×</a>` : x.rm !== 'ok' ? ic('key', 'width:11px;opacity:.5') : ''}</span>`; };
-  const addSel = r => !adm ? '' : `<select class="in" data-saadd="${esc(r.id)}" style="width:auto;min-width:130px;max-width:190px;padding:4px 8px;font-size:13px"><option value="">+ ${t('saAddCol')}</option>${addable.filter(c => !r.cols.some(x => x.id === c.id)).map(c => `<option value="${esc(c.id)}">${esc(c.title)}${c.mode === 'addTag' ? ' *' : ''}</option>`).join('')}</select>`;
-  const cnt = k => R.filter(FL[k]).length;
+  const chip = x => { const c = CM.get(x.id); if (!c) return ''; const gone = p.rm.has(x.id);
+    return `<span class="badge ${c.ar && !c.smart ? 'bad' : ''}" title="${esc(x.rm === 'ok' ? modeTip(c) : RM[x.rm] || '')}" style="margin:2px;display:inline-flex;align-items:center;gap:4px;${gone ? 'text-decoration:line-through;opacity:.55' : ''}">${esc(c.title)}${adm && x.rm === 'ok' ? `<a href="#" data-sarm="${esc(x.id)}" title="${gone ? t('saUndo') : t('saRemove')}" style="color:${gone ? 'var(--ok)' : 'var(--bad)'};text-decoration:none;font-weight:700">${gone ? '↺' : '×'}</a>` : x.rm !== 'ok' ? ic('key', 'width:11px;opacity:.5') : ''}</span>`; };
+  const addChip = id => { const c = CM.get(id); return c ? `<span class="badge ok" title="${esc(modeTip(c))}" style="margin:2px;display:inline-flex;align-items:center;gap:4px;border:1px dashed var(--ok)">+ ${esc(c.title)}${c.mode === 'addTag' ? ' *' : ''}<a href="#" data-saunadd="${esc(id)}" style="color:var(--bad);text-decoration:none;font-weight:700">×</a></span>` : ''; };
+  const mainNow = p.main || r.main;
+  const mainCell = !adm ? (r.main ? `<span class="badge ok">${esc((CM.get(r.main) || {}).title || '')}</span>` : `<span class="badge bad">${t('saNoMain')}</span>`)
+    : `<select class="in" data-samain style="width:auto;min-width:140px;max-width:200px;padding:4px 8px;font-size:13px;${p.main ? 'border-color:var(--ok);background:color-mix(in srgb, var(--ok) 12%, transparent)' : !r.main ? 'border-color:var(--bad)' : ''}">${r.main ? '' : `<option value="">${t('saNoMain')}</option>`}${saMains().map(c => `<option value="${esc(c.id)}" ${mainNow === c.id ? 'selected' : ''}>${esc(c.title)}</option>`).join('')}</select>${p.main ? `<div class="small muted" style="font-size:11px">${t('saWas')}: ${esc(r.main ? (CM.get(r.main) || {}).title : t('saNoMain'))}</div>` : ''}`;
+  const have = new Set(r.cols.map(x => x.id).concat([...p.add]));
+  const addSel = !adm ? '' : `<select class="in" data-saadd style="width:auto;min-width:120px;max-width:180px;padding:4px 8px;font-size:13px"><option value="">+ ${t('saAddCol')}</option>${saAddable().filter(c => !have.has(c.id) && c.id !== mainNow).map(c => `<option value="${esc(c.id)}">${esc(c.title)}${c.mode === 'addTag' ? ' *' : ''}</option>`).join('')}</select>`;
+  return `<tr data-sarow="${esc(r.id)}" style="${dirty ? 'background:color-mix(in srgb, var(--pri) 7%, transparent)' : ''}">
+    ${adm ? `<td><input type="checkbox" data-sasel ${SA.sel.has(r.id) ? 'checked' : ''}></td>` : ''}
+    <td>${r.img ? `<img src="${esc(r.img)}" loading="lazy" style="width:52px;height:52px;object-fit:cover;border-radius:8px">` : `<div style="width:52px;height:52px;border-radius:8px;background:var(--hover);display:grid;place-items:center">${ic('img', 'width:18px;opacity:.4')}</div>`}</td>
+    <td style="min-width:200px;white-space:normal"><div style="font-weight:600">${esc(r.title)}</div><div class="muted" style="font-size:11.5px">${r.pid ? `<a href="#" data-a="rptOpen" data-id="${esc(r.pid)}" class="mono">${esc(r.code)}</a> · ` : `<span class="badge">${t('saNotOurs')}</span> `}${esc(r.type || '—')}${r.inv != null ? ' · ' + t('qty') + ': ' + r.inv : ''}</div></td>
+    <td>${mainCell}</td>
+    <td style="min-width:260px;white-space:normal">${saOthers(r).filter(x => x.id !== p.main).map(chip).join('')}${[...p.add].map(addChip).join('')}${!saOthers(r).length && !p.add.size ? '<span class="muted small">—</span> ' : ' '}${addSel}</td>
+    ${adm ? `<td style="white-space:nowrap">${dirty ? `<button class="btn sm pri" data-sasave title="${t('save')}">${ic('check')}</button> <button class="btn sm" data-saundo title="${t('saUndo')}">↺</button>` : ''}</td>` : ''}</tr>`;
+}
+/** يعيد رسم صف واحد + العدادات — من غير ما الصفحة تتحمل من الأول */
+function saRefreshRow(id) {
+  const tr = $$('#saBox tr[data-sarow]').find(x => x.dataset.sarow === id), r = SA.data.rows.find(x => x.id === id);
+  if (tr && r) { const tmp = document.createElement('tbody'); tmp.innerHTML = saRowHtml(r); tr.replaceWith(tmp.firstElementChild); }
+  saBar();
+}
+function saBar() {
+  const n = [...SA.pend.keys()].filter(saDirty).length;
+  const sa = $('#saSaveAll'); if (sa) { sa.disabled = !n; sa.innerHTML = `${ic('check')} ${t('saSaveAll')} (${n})`; }
+  const ua = $('#saUndoAll'); if (ua) ua.style.display = n ? '' : 'none';
+  const sc = $('#saSelN'); if (sc) sc.textContent = SA.sel.size;
+  const ba = $('#saBulkAdd'), br = $('#saBulkRm'), bm = $('#saBulkMain'); const ok = SA.sel.size > 0;
+  if (ba) ba.disabled = !(ok && SA.bulk.length); if (br) br.disabled = !(ok && SA.bulk.length);
+  if (bm) bm.disabled = !ok;
+  const bc = $('#saBulkChips'); if (bc) { const CM = saCM(); bc.innerHTML = SA.bulk.map(id => `<span class="badge pri" style="margin:2px">${esc((CM.get(id) || {}).title || '')} <a href="#" data-sabulkx="${esc(id)}" style="color:var(--bad);text-decoration:none;font-weight:700">×</a></span>`).join(''); }
+}
+function saList() {
+  const R = SA.data.rows, q = cbxNorm(SA.q);
+  const FL = { '': () => true, noMain: r => !r.main, multi: r => saOthers(r).length > 0, single: r => !saOthers(r).length, noImg: r => !r.img, dirty: r => saDirty(r.id) };
+  return R.filter(r => FL[SA.f](r) && (!SA.main || (SA.main === '-' ? !r.main : r.main === SA.main)) && (!SA.inCol || r.cols.some(x => x.id === SA.inCol)) && (!q || cbxNorm([r.title, r.code, r.type, r.vendor].join(' ')).includes(q)));
+}
+function saRender() {
+  const box = $('#saBox'); if (!box || !SA.data) return;
+  const C = SA.data.cols, CM = saCM(), R = SA.data.rows, adm = can('admin');
+  const cT = id => (CM.get(id) || {}).title || '';
+  const list = saList(), pages = Math.max(1, Math.ceil(list.length / SA.per)); if (SA.pg >= pages) SA.pg = pages - 1;
+  const view = list.slice(SA.pg * SA.per, (SA.pg + 1) * SA.per);
+  const mainCnt = {}; R.forEach(r => { const k = r.main || '-'; mainCnt[k] = (mainCnt[k] || 0) + 1; });
+  const mains = C.filter(c => mainCnt[c.id]).sort((a, b) => String(a.title).localeCompare(String(b.title)));
+  const cnt = f => R.filter(f).length;
   const stat = (lbl, v, k, cls) => `<div class="card stat" data-saf="${k}" style="cursor:pointer;padding:10px 14px;margin:0;min-width:150px;${SA.f === k ? 'outline:2px solid var(--pri);' : ''}"><div><b class="${cls || ''}" style="font-size:1.4em">${v.toLocaleString('en-US')}</b><span class="muted small" style="display:block">${lbl}</span></div></div>`;
-  const allSel = view.length && view.every(r => SA.sel.has(r.id));
+  const nNoMain = cnt(r => !r.main), nNoImg = cnt(r => !r.img);
   box.innerHTML = `<div class="card" style="margin-bottom:14px"><div class="small muted">${t('saHelp')}</div></div>
-    <div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:12px">${stat(t('saActive'), R.length, '')}${stat(t('saMulti'), cnt('multi'), 'multi')}${stat(t('saSingle'), cnt('single'), 'single')}${stat(t('saNoMain'), cnt('noMain'), 'noMain', cnt('noMain') ? 'bad' : '')}${stat(t('statNoImg'), cnt('noImg'), 'noImg', cnt('noImg') ? 'bad' : '')}</div>
+    <div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:12px">${stat(t('saActive'), R.length, '')}${stat(t('saMulti'), cnt(r => saOthers(r).length > 0), 'multi')}${stat(t('saSingle'), cnt(r => !saOthers(r).length), 'single')}${stat(t('saNoMain'), nNoMain, 'noMain', nNoMain ? 'bad' : '')}${stat(t('statNoImg'), nNoImg, 'noImg', nNoImg ? 'bad' : '')}${adm ? stat(t('saPending'), [...SA.pend.keys()].filter(saDirty).length, 'dirty', 'pri') : ''}</div>
     <div class="card">
       <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px">
         <input class="in" id="saQ" placeholder="${t('search')}…" value="${esc(SA.q)}" style="max-width:240px">
-        <select class="in" id="saMain" style="width:auto;max-width:230px"><option value="">${t('saMainCol')}: ${t('all')}</option>${mains.map(c => `<option value="${esc(c.id)}" ${SA.main === c.id ? 'selected' : ''}>${esc(c.title)} (${mainCnt[c.id]})</option>`).join('')}${mainCnt['-'] ? `<option value="-" ${SA.main === '-' ? 'selected' : ''}>${t('saNoMain')} (${mainCnt['-']})</option>` : ''}</select>
+        <select class="in" id="saMainF" style="width:auto;max-width:230px"><option value="">${t('saMainCol')}: ${t('all')}</option>${mains.map(c => `<option value="${esc(c.id)}" ${SA.main === c.id ? 'selected' : ''}>${esc(c.title)} (${mainCnt[c.id]})</option>`).join('')}${mainCnt['-'] ? `<option value="-" ${SA.main === '-' ? 'selected' : ''}>${t('saNoMain')} (${mainCnt['-']})</option>` : ''}</select>
         <select class="in srch" id="saIn" style="width:auto;min-width:170px;max-width:230px"><option value="">${t('saInCol')}: ${t('all')}</option>${C.slice().sort((a, b) => String(a.title).localeCompare(String(b.title))).map(c => `<option value="${esc(c.id)}" ${SA.inCol === c.id ? 'selected' : ''}>${esc(c.title)}</option>`).join('')}</select>
         <span class="badge pri">${list.length.toLocaleString('en-US')}</span>
         <span style="flex:1"></span>
+        ${adm ? `<button class="btn pri" id="saSaveAll" disabled>${ic('check')} ${t('saSaveAll')} (0)</button><button class="btn" id="saUndoAll" style="display:none">↺ ${t('saUndoAll')}</button>` : ''}
         <button class="btn" id="saReload">${ic('search')} ${t('saReload')}</button>
         <button class="btn" id="saXl">${ic('upload')} Excel</button>
       </div>
-      ${adm ? `<div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px;padding:8px 10px;background:var(--hover);border-radius:10px">
-        <span class="small"><b>${SA.sel.size}</b> ${t('mtSelected')}</span>
-        <a href="#" class="small" id="saSelF">${t('mtSelFiltered')} (${list.length})</a>${SA.sel.size ? `<a href="#" class="small" id="saSelX" style="color:var(--bad)">${t('clear')}</a>` : ''}
-        <select class="in srch" id="saBulk" style="width:auto;min-width:200px;max-width:260px"><option value="">${t('saPickCol')}</option>${addable.map(c => `<option value="${esc(c.id)}" ${SA.bulk === c.id ? 'selected' : ''}>${esc(c.title)}${c.mode === 'addTag' ? ' *' : ''}</option>`).join('')}</select>
-        <button class="btn pri sm" id="saBulkAdd" ${SA.sel.size && SA.bulk ? '' : 'disabled'}>${ic('plus')} ${t('saBulkAdd')}</button>
-        <button class="btn sm" id="saBulkRm" ${SA.sel.size && SA.bulk ? '' : 'disabled'} style="color:var(--bad)">${ic('x')} ${t('saBulkRm')}</button>
-        <span class="small muted">* ${t('saStarHint')}</span></div>` : ''}
-      <div class="scroll-x" style="max-height:calc(100vh - 330px);min-height:300px;overflow:auto"><table class="tbl small"><thead style="position:sticky;top:0;background:var(--card);z-index:1"><tr>
-        ${adm ? `<th><input type="checkbox" id="saAll" ${allSel ? 'checked' : ''}></th>` : ''}<th></th><th>${t('name')}</th><th>${t('saMainCol')}</th><th>${t('saOtherCols')}</th></tr></thead><tbody>
-      ${view.map(r => `<tr>
-        ${adm ? `<td><input type="checkbox" data-sasel="${esc(r.id)}" ${SA.sel.has(r.id) ? 'checked' : ''}></td>` : ''}
-        <td>${r.img ? `<img src="${esc(r.img)}" loading="lazy" style="width:52px;height:52px;object-fit:cover;border-radius:8px">` : `<div style="width:52px;height:52px;border-radius:8px;background:var(--hover);display:grid;place-items:center">${ic('img', 'width:18px;opacity:.4')}</div>`}</td>
-        <td style="min-width:220px;white-space:normal"><div style="font-weight:600">${esc(r.title)}</div><div class="muted" style="font-size:11.5px">${r.pid ? `<a href="#" data-a="rptOpen" data-id="${esc(r.pid)}" class="mono">${esc(r.code)}</a> · ` : `<span class="badge">${t('saNotOurs')}</span> `}${esc(r.type || '—')}${r.inv != null ? ' · ' + t('qty') + ': ' + r.inv : ''}</div></td>
-        <td>${r.main ? `<span class="badge ok">${esc(cT(r.main))}</span>` : `<span class="badge bad" title="${t('saNoMainTip')}">${t('saNoMain')}</span>`}</td>
-        <td style="min-width:260px;white-space:normal">${others(r).map(x => chip(r, x)).join('') || '<span class="muted small">—</span>'} ${addSel(r)}</td></tr>`).join('')}
+      ${adm ? `<div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px;padding:8px 10px;background:var(--hover);border-radius:10px;align-items:center">
+        <span class="small"><b id="saSelN">${SA.sel.size}</b> ${t('mtSelected')}</span>
+        <a href="#" class="small" id="saSelF">${t('mtSelFiltered')} (${list.length})</a><a href="#" class="small" id="saSelX" style="color:var(--bad)">${t('saSelClear')}</a>
+        <select class="in srch" id="saBulkPick" style="width:auto;min-width:190px;max-width:240px"><option value="">+ ${t('saPickCols')}</option>${saAddable().map(c => `<option value="${esc(c.id)}">${esc(c.title)}${c.mode === 'addTag' ? ' *' : ''}</option>`).join('')}</select>
+        <span id="saBulkChips"></span>
+        <button class="btn sm pri" id="saBulkAdd" disabled>${ic('plus')} ${t('saBulkAdd')}</button>
+        <button class="btn sm" id="saBulkRm" disabled style="color:var(--bad)">${ic('x')} ${t('saBulkRm')}</button>
+        <select class="in" id="saBulkMain" style="width:auto;max-width:220px" disabled><option value="">${t('saBulkMain')}</option>${saMains().map(c => `<option value="${esc(c.id)}">${esc(c.title)}</option>`).join('')}</select>
+        <span class="small muted" style="flex-basis:100%">${t('saBulkHint')} · * ${t('saStarHint')}</span></div>` : ''}
+      <div class="scroll-x" id="saScroll" style="max-height:calc(100vh - 330px);min-height:300px;overflow:auto"><table class="tbl small"><thead style="position:sticky;top:0;background:var(--card);z-index:1"><tr>
+        ${adm ? `<th><input type="checkbox" id="saAll" ${view.length && view.every(r => SA.sel.has(r.id)) ? 'checked' : ''}></th>` : ''}<th></th><th>${t('name')}</th><th>${t('saMainCol')}</th><th>${t('saOtherCols')}</th>${adm ? '<th></th>' : ''}</tr></thead><tbody id="saBody">
+      ${view.map(saRowHtml).join('')}
       </tbody></table></div>
       ${!list.length ? `<div class="empty">${t('noProducts')}</div>` : ''}
       ${pages > 1 ? `<div class="row" style="justify-content:center;margin-top:12px"><button class="btn sm" id="saPrev" ${SA.pg ? '' : 'disabled'}>‹</button><span class="small">${SA.pg + 1} / ${pages}</span><button class="btn sm" id="saNext" ${SA.pg < pages - 1 ? '' : 'disabled'}>›</button></div>` : ''}
       <div class="small muted" style="margin-top:8px">${t('saAt')}: ${SA.data.at.toLocaleString('en-GB')}</div>
     </div>`;
+  saBar();
   let tm;
   $('#saQ', box).oninput = e => { clearTimeout(tm); tm = setTimeout(() => { SA.q = e.target.value; SA.pg = 0; saRender(); const el = $('#saQ'); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }, 300); };
-  $('#saMain', box).onchange = e => { SA.main = e.target.value; SA.pg = 0; saRender(); };
+  $('#saMainF', box).onchange = e => { SA.main = e.target.value; SA.pg = 0; saRender(); };
   $('#saIn', box).onchange = e => { SA.inCol = e.target.value; SA.pg = 0; saRender(); };
   $$('[data-saf]', box).forEach(el => el.onclick = () => { SA.f = SA.f === el.dataset.saf ? '' : el.dataset.saf; SA.pg = 0; saRender(); });
-  $('#saReload', box).onclick = () => { SA.data = null; SA.sel.clear(); pgShActive(); };
+  $('#saReload', box).onclick = async () => { if ([...SA.pend.keys()].some(saDirty) && !(await confirmBox(t('saLoseConfirm')))) return; SA.data = null; pgShActive(); };
   if ($('#saPrev', box)) { $('#saPrev', box).onclick = () => { SA.pg--; saRender(); }; $('#saNext', box).onclick = () => { SA.pg++; saRender(); }; }
   $('#saXl', box).onclick = async () => {
     await loadXLSX();
     const head = [t('name'), t('code'), t('saMainCol'), t('saOtherCols'), 'Type', t('qty'), 'Image'];
-    const ws = XLSX.utils.aoa_to_sheet([head].concat(list.map(r => [r.title, r.code, r.main ? cT(r.main) : '', others(r).map(x => cT(x.id)).join(' | '), r.type, r.inv == null ? '' : r.inv, r.img])));
+    const ws = XLSX.utils.aoa_to_sheet([head].concat(saList().map(r => [r.title, r.code, r.main ? cT(r.main) : '', saOthers(r).map(x => cT(x.id)).join(' | '), r.type, r.inv == null ? '' : r.inv, r.img])));
     ws['!cols'] = [40, 14, 22, 50, 18, 8, 30].map(w => ({ wch: w })); ws['!autofilter'] = { ref: 'A1:G1' }; ws['!views'] = [{ RTL: S.lang === 'ar' }];
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'active'); XLSX.writeFile(wb, 'shopify-active-collections-' + new Date().toISOString().slice(0, 10) + '.xlsx');
   };
   if (!adm) return;
-  $('#saAll', box).onchange = e => { view.forEach(r => e.target.checked ? SA.sel.add(r.id) : SA.sel.delete(r.id)); saRender(); };
-  $$('[data-sasel]', box).forEach(el => el.onchange = () => { el.checked ? SA.sel.add(el.dataset.sasel) : SA.sel.delete(el.dataset.sasel); saRender(); });
-  $('#saSelF', box).onclick = e => { e.preventDefault(); list.forEach(r => SA.sel.add(r.id)); saRender(); };
-  if ($('#saSelX', box)) $('#saSelX', box).onclick = e => { e.preventDefault(); SA.sel.clear(); saRender(); };
-  $('#saBulk', box).onchange = e => { SA.bulk = e.target.value; saRender(); };
-  $('#saBulkAdd', box).onclick = () => saApply([...SA.sel], SA.bulk, 'add');
-  $('#saBulkRm', box).onclick = () => saApply([...SA.sel], SA.bulk, 'rm');
-  $$('[data-saadd]', box).forEach(el => el.onchange = () => { if (el.value) saApply([el.dataset.saadd], el.value, 'add'); });
-  $$('[data-sarm]', box).forEach(el => el.onclick = e => { e.preventDefault(); saApply([el.dataset.sarm], el.dataset.c, 'rm'); });
+  const rowOf = el => { const tr = el.closest('tr[data-sarow]'); return tr ? tr.dataset.sarow : ''; };
+  const body = $('#saBody', box);
+  // كل أحداث الصفوف من مكان واحد — الصف بيتعاد رسمه لوحده
+  body.addEventListener('change', e => {
+    const el = e.target, id = rowOf(el); if (!id) return;
+    if (el.matches('[data-sasel]')) { el.checked ? SA.sel.add(id) : SA.sel.delete(id); return saBar(); }
+    if (el.matches('[data-saadd]') && el.value) { saP(id).add.add(el.value); return saRefreshRow(id); }
+    if (el.matches('[data-samain]')) { const r = SA.data.rows.find(x => x.id === id), p = saP(id); p.main = el.value && el.value !== r.main ? el.value : ''; p.add.delete(el.value); saClean(id); return saRefreshRow(id); }
+  });
+  body.addEventListener('click', e => {
+    const el = e.target.closest('[data-sarm],[data-saunadd],[data-sasave],[data-saundo]'); if (!el) return;
+    e.preventDefault(); const id = rowOf(el); if (!id) return;
+    if (el.matches('[data-sarm]')) { const p = saP(id), c = el.dataset.sarm; p.rm.has(c) ? p.rm.delete(c) : p.rm.add(c); saClean(id); return saRefreshRow(id); }
+    if (el.matches('[data-saunadd]')) { saP(id).add.delete(el.dataset.saunadd); saClean(id); return saRefreshRow(id); }
+    if (el.matches('[data-saundo]')) { SA.pend.delete(id); return saRefreshRow(id); }
+    if (el.matches('[data-sasave]')) return saSave([id]);
+  });
+  $('#saAll', box).onchange = e => { view.forEach(r => e.target.checked ? SA.sel.add(r.id) : SA.sel.delete(r.id)); $$('[data-sasel]', body).forEach(c => c.checked = e.target.checked); saBar(); };
+  $('#saSelF', box).onclick = e => { e.preventDefault(); list.forEach(r => SA.sel.add(r.id)); $$('[data-sasel]', body).forEach(c => c.checked = true); saBar(); };
+  $('#saSelX', box).onclick = e => { e.preventDefault(); SA.sel.clear(); $$('[data-sasel]', body).forEach(c => c.checked = false); const a = $('#saAll', box); if (a) a.checked = false; saBar(); };
+  $('#saBulkPick', box).onchange = e => { const v = e.target.value; if (v && !SA.bulk.includes(v)) SA.bulk.push(v); e.target.value = ''; const inp = e.target.parentNode.querySelector('input'); if (inp) inp.value = ''; saBar(); };
+  $('#saBulkChips', box).addEventListener('click', e => { const x = e.target.closest('[data-sabulkx]'); if (!x) return; e.preventDefault(); SA.bulk = SA.bulk.filter(id => id !== x.dataset.sabulkx); saBar(); });
+  // الجماعي بيجهّز التعديل على المحدد بس — والحفظ بـ «حفظ الكل»
+  const bulkStage = kind => {
+    const RW = new Map(SA.data.rows.map(r => [r.id, r])); let n = 0;
+    SA.sel.forEach(id => { const r = RW.get(id); if (!r) return; const p = saP(id), mainNow = p.main || r.main;
+      SA.bulk.forEach(cid => { const x = r.cols.find(z => z.id === cid);
+        if (kind === 'add' && !x && cid !== mainNow) { p.add.add(cid); n++; }
+        if (kind === 'rm') { if (p.add.delete(cid)) n++; else if (x && x.rm === 'ok') { p.rm.add(cid); n++; } } });
+      saClean(id); saRefreshRow(id); });
+    toast(t('saStaged').replace('{n}', n), n ? 'ok' : 'bad');
+  };
+  $('#saBulkAdd', box).onclick = () => bulkStage('add');
+  $('#saBulkRm', box).onclick = () => bulkStage('rm');
+  $('#saBulkMain', box).onchange = e => { const v = e.target.value; if (!v) return; let n = 0;
+    SA.sel.forEach(id => { const r = SA.data.rows.find(x => x.id === id); if (!r) return; const p = saP(id); p.main = v !== r.main ? v : ''; p.add.delete(v); if (p.main) n++; saClean(id); saRefreshRow(id); });
+    e.target.value = ''; toast(t('saStaged').replace('{n}', n), n ? 'ok' : 'bad'); };
+  $('#saSaveAll', box).onclick = () => saSave([...SA.pend.keys()].filter(saDirty), true);
+  $('#saUndoAll', box).onclick = () => { const ids = [...SA.pend.keys()]; SA.pend.clear(); ids.forEach(saRefreshRow); };
 }
-/** يطبّق في المتجر على دفعات (20 منتج كل نداء) ويحدّث الصفوف */
-async function saApply(ids, cid, kind) {
-  const c = SA.data.cols.find(x => x.id === cid); if (!c || !ids.length) return;
-  const RW = new Map(SA.data.rows.map(r => [r.id, r]));
-  // الإزالة: اللي ينفع يطلع بس — والإضافة: اللي مش فيها بس
-  const ok = ids.filter(id => { const r = RW.get(id); if (!r) return false; const x = r.cols.find(z => z.id === cid); return kind === 'add' ? !x : x && x.rm === 'ok'; });
-  const skip = ids.length - ok.length;
-  if (!ok.length) { toast(t(kind === 'add' ? 'saNothingAdd' : 'saNothingRm'), 'bad'); return saRender(); }
-  let msg = t(kind === 'add' ? 'saConfirmAdd' : 'saConfirmRm').replace('{n}', ok.length).replace('{c}', c.title);
-  if (kind === 'add' && c.mode === 'addTag') msg += '\n' + t('saConfirmRule').replace('{c}', c.title).replace('{t}', c.tag);
-  if (skip) msg += '\n' + t('saSkipped').replace('{n}', skip);
-  if (!(await confirmBox(msg))) return saRender();
-  busy(true);
+/** حفظ المنتجات اللي اتعدلت في المتجر — على دفعات (20 منتج كل نداء)، وكل صف بيتحدث مكانه */
+async function saSave(ids, all) {
+  const CM = saCM(), RW = new Map(SA.data.rows.map(r => [r.id, r]));
+  const items = ids.filter(saDirty).map(id => { const p = SA.pend.get(id); return { id, title: (RW.get(id) || {}).title, main: p.main || undefined, add: [...p.add], rm: [...p.rm] }; });
+  if (!items.length) return;
+  const rules = [...new Set(items.flatMap(x => x.add).filter(cid => (CM.get(cid) || {}).mode === 'addTag'))].map(cid => CM.get(cid));
+  const nAdd = items.reduce((s, x) => s + x.add.length, 0), nRm = items.reduce((s, x) => s + x.rm.length, 0), nMain = items.filter(x => x.main).length;
+  if (all || rules.length) {
+    let msg = t('saConfirmSave').replace('{n}', items.length).replace('{a}', nAdd).replace('{r}', nRm).replace('{m}', nMain);
+    rules.forEach(c => { msg += '\n' + t('saConfirmRule').replace('{c}', c.title).replace('{t}', c.tag); });
+    if (!(await confirmBox(msg))) return;
+  }
+  const btn = $('#saSaveAll'); if (btn) btn.disabled = true;
   const sum = { done: 0, errors: [] };
+  let rest = items.slice(); const ids0 = new Set(items.map(x => x.id));
   try {
-    let rest = ok.map(id => ({ id, title: (RW.get(id) || {}).title, add: kind === 'add' ? [cid] : [], rm: kind === 'rm' ? [cid] : [] }));
     while (rest.length) {
       const chunk = rest.slice(0, 20);
       const r = await call('shopify.activeSet', { items: chunk }, true);
-      r.rows.forEach(n => { const o = RW.get(n.id); if (o) Object.assign(o, { cols: n.cols, main: n.main, tags: n.tags }); });
-      if (r.rules.length) r.rules.forEach(tl => { const cc = SA.data.cols.find(x => x.title === tl); if (cc) cc.mode = 'tag'; });
+      r.rows.forEach(n => { const o = RW.get(n.id); if (o) Object.assign(o, { cols: n.cols, main: n.main, tags: n.tags, type: n.type }); SA.pend.delete(n.id); saRefreshRow(n.id); });
+      (r.rules || []).forEach(tl => { const cc = SA.data.cols.find(x => x.title === tl); if (cc) cc.mode = 'tag'; });
       sum.done += r.done; sum.errors = sum.errors.concat(r.errors);
       rest = rest.slice(chunk.length - (r.left || 0));
     }
-  } catch (e) { sum.errors.push(errMsg(e)); } finally { busy(false); }
-  if (sum.errors.length) modal(t('saResult'), `<p>${t('saDoneN')}: <b>${sum.done}</b></p><div class="small" style="color:var(--bad);max-height:300px;overflow:auto">${sum.errors.map(esc).join('<br>')}</div>`, [{ label: t('close') }]);
+  } catch (e) { sum.errors.push(errMsg(e)); }
+  ids0.forEach(id => { if (saDirty(id)) saRefreshRow(id); });
+  saBar();
+  if (sum.errors.length) modal(t('saResult'), `<p>${t('saDoneN')}: <b>${sum.done}</b></p><div class="small" style="color:var(--bad);max-height:300px;overflow:auto">${sum.errors.map(esc).join('<br>')}</div><p class="small muted">${t('saErrKept')}</p>`, [{ label: t('close') }]);
   else toast(t('saDoneN') + ': ' + sum.done, 'ok');
-  saRender();
 }
 /* ---------- تقرير آخر تحديث للكمية: إدارة كام، شوبيفاي كان كام، بقى كام ---------- */
 async function stockReport() {
