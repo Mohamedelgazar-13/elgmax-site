@@ -12,10 +12,12 @@
     var b = m[1].replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '=';
     var d = JSON.parse(decodeURIComponent(escape(atob(b))));
     function arr(v){ try { var a = JSON.parse(v); return Array.isArray(a) ? a : null; } catch(e){ return null; } }
+    // أول نقل: بيانات التطبيق القديم هي الأساس. بعد كده: بنكمّل الناقص بس
+    var first = localStorage.getItem('kh_migrated') == null;
     Object.keys(d).forEach(function(k){
-      if (!/^kh_[a-z0-9_]+$/i.test(k) || /^kh_full_/.test(k) || typeof d[k] !== 'string') return;
+      if (!/^kh_[a-z0-9_]+$/i.test(k) || /^kh_(full_|cache_)/.test(k) || typeof d[k] !== 'string') return;
       var cur = localStorage.getItem(k);
-      if (cur == null){ localStorage.setItem(k, d[k]); return; }
+      if (cur == null || (first && k !== 'kh_my' && k !== 'kh_outbox')){ localStorage.setItem(k, d[k]); return; }
       if (k === 'kh_my' || k === 'kh_outbox'){   // القايمتين دول بنجمعهم من غير تكرار
         var a = arr(cur), o = arr(d[k]); if (!a || !o) return;
         var seen = {}; a.concat(o).forEach(function(x){ seen[JSON.stringify(k === 'kh_my' ? (x && x.id) : x)] = x; });
