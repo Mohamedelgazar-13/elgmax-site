@@ -11287,7 +11287,9 @@ var MENU = {
 function menuOrder() { var all = Object.keys(MENU), o = String((S.meta.settings || {}).MENU_ORDER || '').split(',').filter(function (k) { return MENU[k]; }); all.forEach(function (k) { if (o.indexOf(k) < 0) o.push(k); }); return o; }
 /* صلاحيات الشاشات: لو المستخدم ليه شاشات محددة يشوف دول بس، والعناوين اللي ملهاش شاشات بتتشال */
 /* 3 مستويات: edit تعديل / view مشاهدة بس (key:v) / none محجوبة */
-function screenLevel(r) { var sc = (S.user && S.user.screens) || []; if (S.user.isAdmin || !sc.length || sc.indexOf(r) >= 0) return 'edit'; return sc.indexOf(r + ':v') >= 0 ? 'view' : 'none'; }
+/* تحليل القوائم المالية (الميزانية وقائمة الدخل): لمستخدم بصلاحيات أقسام مالوش اطلاع على المالية بيتحجب حتى لو ظاهر في التقارير */
+function finHidden(r) { return r === 'analysis' && S.user && !S.user.isAdmin && S.user.perms && !permLv('finance'); }
+function screenLevel(r) { if (finHidden(r)) return 'none'; var sc = (S.user && S.user.screens) || []; if (S.user.isAdmin || !sc.length || sc.indexOf(r) >= 0) return 'edit'; return sc.indexOf(r + ':v') >= 0 ? 'view' : 'none'; }
 function screenOk(r) { return screenLevel(r) !== 'none'; }
 /* صلاحيات تنفيذ / اعتماد / اطلاع (لو المستخدم ليه صلاحيات بالأقسام) — نفس حساب السيرفر */
 function permLv(area) { var p = (S.user && S.user.perms) || {}; return (p[area] || '') + (p.all ? 'v' : ''); }
@@ -11471,6 +11473,7 @@ function route() {
   S.page = h; var c = $('#content'); c.innerHTML = '<div class="empty">' + t('loading') + '</div>';
   var fn = ROUTES[name] || ROUTES.dashboard;
   if ((name === 'docs' || name === 'new') && arg && S.meta.doctypes[arg.split('?')[0]]) { var lv0 = docLevel(arg.split('?')[0]); if (lv0 === 'none' || (name === 'new' && lv0 !== 'edit')) { c.innerHTML = '<div class="card empty">🔒 ' + (S.lang === 'en' ? (lv0 === 'view' ? 'View only — you cannot add new documents here.' : 'This screen is not available for your account.') : (lv0 === 'view' ? 'صلاحيتك مشاهدة بس — مش مسموح بالإضافة هنا.' : 'الشاشة دي مش متاحة لحسابك.')) + '</div>'; return; } }
+  if (finHidden(name)) { c.innerHTML = '<div class="card empty">🔒 ' + (S.lang === 'en' ? 'This screen is not available for your account.' : 'الشاشة دي مش متاحة لحسابك.') + '</div>'; return; }
   try { fn(c, arg); } catch (e) { console.error(e); c.innerHTML = '<div class="card red">' + esc(e.message || e) + '</div>'; }
   try { modStrip(name, arg, h); } catch (e) {}
 }
