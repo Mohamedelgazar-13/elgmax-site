@@ -11950,6 +11950,15 @@ ROUTES.docs = function (c, type) {
 /* ---------------- Document editor ---------------- */
 /* أنواع التشطيب الافتراضية (بتتعدل من البيانات الأساسية ← القوائم والمسميات) */
 var FIN_DEF = [['لاصق', 'لصق', 'Glued'], ['دبوس', 'دبوس', 'Stitched'], ['بدون', 'بدون', 'None'], ['تكسير + تربيط', 'تكسير + تربيط', 'Die-cut + tie'], ['تكسير', 'تكسير', 'Die-cut'], ['تربيط', 'تربيط', 'Tie']], YN_DEF = [['نعم', 'نعم', 'Yes'], ['لا', 'لا', 'No']];
+/* السريل (كليشيهات الطباعة — تصنيف «سيريلات»): الكمية = عدد القطع، ومقاس القطعة طول × عرض بالسم، والسعر بالسم² — إجمالي مقاس السريل = الكمية × الطول × العرض */
+function serItem(code) {
+  var it = mapOf('Items')[code]; if (!it) return null; var nm = String(it.nameAr || '');
+  if (String(it.classCode || '') !== 'I-SER' && !/^\s*(سريل|سيريل)/.test(nm)) return null;
+  var L0 = n(it.L), W0 = n(it.W);
+  if (!(L0 && W0)) { var m = nm.match(/(\d+(?:[.,]\d+)?)\s*[*×xX]\s*(\d+(?:[.,]\d+)?)/); if (m) { L0 = n(m[1].replace(',', '.')); W0 = n(m[2].replace(',', '.')); } }
+  return { L: L0, W: W0 };
+}
+var SER_K = ['sL', 'sW', 'sArea', 'priceCm'];
 var LINE_DEF = {
   item: { k: 'item', w: 230, ac: 'item' }, reel: { k: 'reel', w: 170, ac: 'reel' }, paperType: { k: 'paperType', sel: 'PaperTypes', w: 170 }, maker: { k: 'maker', sel: 'Makers', w: 160 }, rcvOwn: { k: 'rcvOwn', w: 130, lbl: ['الملكية', 'Ownership'] }, width: { k: 'width', t: 'num', w: 80 }, gsm: { k: 'gsm', t: 'num', w: 80 }, desc: { k: 'desc', w: 220 }, qty: { k: 'qty', t: 'num', w: 90 }, unit: { k: 'unit', w: 120 }, weight: { k: 'weight', t: 'num', w: 80 },
   price: { k: 'price', t: 'num', w: 90 }, amount: { k: 'amount', t: 'num', ro: 1, w: 100 }, taxPct: { k: 'taxPct', t: 'num', w: 60 }, wh: { k: 'wh', sel: 'Warehouses', w: 130 }, batch: { k: 'batch', w: 110, ac: 'batch' },
@@ -11985,7 +11994,10 @@ var LINE_DEF = {
   note: { k: 'note', w: 200, lbl: ['ملاحظات', 'Notes'] },
   /* الحركة والنقل */
   zone: { k: 'zone', sel: 'Zones', w: 130 }, route: { k: 'route', sel: 'ShiftRoutes', w: 150 }, shift: { k: 'shift', sel: 'Shifts', w: 110 },
-  ref: { k: 'ref', w: 110, lbl: ['إذن الصرف', 'Delivery note'] }
+  ref: { k: 'ref', w: 110, lbl: ['إذن الصرف', 'Delivery note'] },
+  /* السريل */
+  sL: { k: 'sL', t: 'num', w: 80, lbl: ['الطول سم', 'Length cm'] }, sW: { k: 'sW', t: 'num', w: 80, lbl: ['العرض سم', 'Width cm'] },
+  sArea: { k: 'sArea', t: 'num', ro: 1, w: 120, lbl: ['إجمالي المقاس سم²', 'Total size cm²'] }, priceCm: { k: 'priceCm', t: 'num', w: 100, lbl: ['سعر السم²', 'Price per cm²'] }
 };
 /* أعمدة تقرير المرحلة حسب المرحلة: خط المضلع (الطول المتري)، الطباعة والتشطيب (الوزن قبل)، التشطيب (عدد في الفورمة للتكسير) */
 function stgCols(cols, ph) {
@@ -12632,10 +12644,28 @@ function docEditor(c, R0) {
       return '<button type="button" class="btn sm' + (mine ? ' p' : '') + '" data-pick="' + i + '" data-rc="' + esc(r.serial) + '" title="' + esc((r.makerName || '') + ' ' + (r.itemName || '')) + '" style="padding:2px 6px;font-size:11px' + (oth ? ';border-color:#d97706' : '') + '">' + (mine ? '✔ ' : oth ? '⚠ ' : '') + esc(r.serial) + ' · ' + fmt(bw, 0) + '</button>'; }).join('') + (pool.length > 12 ? '<span class="small muted">+' + (pool.length - 12) + '</span>' : '') + '</div>' : '';
     return chips + '<div class="small muted">' + t('available') + ': ' + pool.length + ' — ' + fmt(kg, 0) + ' ' + t('kg') + (mn.length ? ' — <b class="green">' + tt('منها ', 'of which ') + mn.length + tt(' محجوزة للباتش', ' reserved for this batch') + ' (' + fmt(sumBy(mn, 'balance'), 0) + ' ' + t('kg') + ')</b>' : '') + '</div>';
   }
+  /* السريل: الطول والعرض من الصنف، إجمالي المقاس = الكمية × الطول × العرض، وسعر القطعة = سعر السم² × الطول × العرض */
+  function serFill() {
+    lines.forEach(function (l) { var sz = serItem(l.item);
+      if (!sz) { SER_K.forEach(function (k) { delete l[k]; }); return; }
+      if (l.sL === undefined || l.sL === '') l.sL = sz.L || ''; if (l.sW === undefined || l.sW === '') l.sW = sz.W || '';
+      var pc = n(l.sL) * n(l.sW); l.sArea = Math.round(n(l.qty) * pc * 100) / 100;
+      if ((l.priceCm === undefined || l.priceCm === '') && n(l.price) && pc) l.priceCm = Math.round(n(l.price) / pc * 1000000) / 1000000;
+    });
+  }
+  function serCalc() {
+    lines.forEach(function (l, i) { if (!serItem(l.item)) return; var pc = n(l.sL) * n(l.sW); l.sArea = Math.round(n(l.qty) * pc * 100) / 100;
+      if (cols.indexOf('priceCm') >= 0 && l.priceCm !== undefined && l.priceCm !== '') l.price = Math.round(n(l.priceCm) * pc * 1000000) / 1000000;
+      ['sArea', 'price'].forEach(function (k) { var e = $('[data-l="' + k + '"][data-i="' + i + '"]', c); if (e && document.activeElement !== e) e.value = l[k] === undefined ? '' : l[k]; }); });
+  }
   function drawLines() {
     var T = $('#lnT', c); if (!T) return;
     /* توريد البكر: المورد في الرأس مربوط بشركة ← عمود «اسم المورد» في السطور بيتشال (نفس المورد) */
     if (RCV && type === 'GRN') { var mkL = makerForParty(rcvParty() === 'AMN' ? '' : rcvParty()); cols = mkL ? colsBase.filter(function (k) { return k !== 'maker'; }) : colsBase; if (mkL && ed) lines.forEach(function (l) { if (l.maker !== mkL) { l.maker = mkL; l._autoMaker = 1; } }); }
+    cols = cols.filter(function (k) { return SER_K.indexOf(k) < 0; });
+    if (type !== 'SO' && cols.indexOf('item') >= 0 && cols.indexOf('qty') >= 0 && lines.some(function (l) { return serItem(l.item); })) {
+      serFill(); var sqi = cols.indexOf('qty'); cols.splice(sqi + 1, 0, 'sL', 'sW', 'sArea'); var spi = cols.indexOf('price'); if (spi >= 0) cols.splice(spi, 0, 'priceCm');
+    }
     var card = type === 'SO';
     var hh = card ? '<tbody>' : '<thead><tr><th>#</th>' + cols.map(function (k) { return '<th class="' + ((LINE_DEF[k] || {}).t === 'num' ? 'n' : '') + '">' + esc(lineLabel(k)) + '</th>'; }).join('') + (ed ? '<th></th>' : '') + '</tr></thead><tbody>';
     if (card) hh = '<tbody>';
@@ -12646,6 +12676,7 @@ function docEditor(c, R0) {
         var df = LINE_DEF[k] || { k: k }, v = l[k] === undefined ? '' : l[k], dis = (!ed || (df.ro && !(type === 'FGR' && k === 'wasteQty'))) ? ' readonly' : '', st = card ? 'style="width:100%"' : 'style="min-width:' + (df.w || 90) + 'px"';
         if (!ed && type === 'GRN' && k === 'price' && R0.actions.indexOf('price') >= 0) dis = '';
         if (ed && type === 'RET' && k === 'unit') dis = ' readonly';
+        if (ed && k === 'price' && cols.indexOf('priceCm') >= 0 && serItem(l.item)) dis = ' readonly title="' + tt('سعر القطعة = سعر السم² × الطول × العرض', 'Piece price = cm² price × length × width') + '"';
         if (ed && type === 'FGR' && k === 'qty') dis = ' readonly title="' + tt('= المرسل − الهالك', '= sent − waste') + '"';
         if (ed && type === 'FGR' && k === 'sentQty') dis = ' readonly title="' + tt('من الإنتاج — التعديل بيتم في تقرير الإنتاج مش من المخزن', 'From production — corrected in the production report, not here') + '"';
         if (ed && type === 'ISS' && (k === 'qty' || k === 'unit')) dis = ' readonly title="' + tt('بتيجي لوحدها من رصيد البكرة في المخزن', 'From the reel store balance') + '"';   // كمية الصرف = رصيد البكرة
@@ -12655,7 +12686,8 @@ function docEditor(c, R0) {
         var mkLock = k === 'maker' && RCV && type === 'GRN' && ed && makerForParty(rcvParty() === 'AMN' ? '' : rcvParty());
         if (mkLock) { l.maker = mkLock; l._autoMaker = 1; v = mkLock; }
         if (type === 'SO' && k === 'printColor' && String(l.printing || '') === 'لا') { l.printColor = ''; v = ''; dis = ' readonly disabled title="' + tt('الطباعة «لا» — مفيش لون', 'Printing «No» — no colour') + '"'; }
-        if (type === 'SO' && k === 'item') cell = '<input class="in" data-l="item" data-i="' + i + '" data-soitem="1" value="' + esc(v) + '" placeholder="' + tt('اختار صنف العميل أو سيبه فاضي لصنف جديد', 'Pick a customer item or leave empty for a new one') + '" ' + st + dis + '>' + (v && mapOf('Items')[v] ? '<div style="font-weight:700;margin-top:3px;color:var(--text)">' + esc(nameOf('Items', v)) + (n(mapOf('Items')[v].L) ? ' <span class="small muted">(' + fmt(mapOf('Items')[v].L) + '×' + fmt(mapOf('Items')[v].W) + (n(mapOf('Items')[v].H) ? '×' + fmt(mapOf('Items')[v].H) : '') + ')</span>' : '') + '</div>' : '<div class="small" style="color:var(--ok,#16a34a)">' + (l.desc ? '✚ ' + tt('صنف جديد — هيتضاف لأصناف العميل بعد الاعتماد', 'New item — added to the customer list on approval') : '') + '</div>');
+        if (SER_K.indexOf(k) >= 0 && !serItem(l.item)) cell = '<span class="small muted">—</span>';
+        else if (type === 'SO' && k === 'item') cell = '<input class="in" data-l="item" data-i="' + i + '" data-soitem="1" value="' + esc(v) + '" placeholder="' + tt('اختار صنف العميل أو سيبه فاضي لصنف جديد', 'Pick a customer item or leave empty for a new one') + '" ' + st + dis + '>' + (v && mapOf('Items')[v] ? '<div style="font-weight:700;margin-top:3px;color:var(--text)">' + esc(nameOf('Items', v)) + (n(mapOf('Items')[v].L) ? ' <span class="small muted">(' + fmt(mapOf('Items')[v].L) + '×' + fmt(mapOf('Items')[v].W) + (n(mapOf('Items')[v].H) ? '×' + fmt(mapOf('Items')[v].H) : '') + ')</span>' : '') + '</div>' : '<div class="small" style="color:var(--ok,#16a34a)">' + (l.desc ? '✚ ' + tt('صنف جديد — هيتضاف لأصناف العميل بعد الاعتماد', 'New item — added to the customer list on approval') : '') + '</div>');
         else if (df.sel) cell = selHtml(optList(df.sel), v, 'data-l="' + k + '" data-i="' + i + '" ' + st + (ed ? '' : ' disabled'));
         else if (k === 'unit' && ed && cols.indexOf('item') >= 0) { var itu = mapOf('Items')[l.item] || {}, ufs = itemUnits(itu), uo = itu.code ? ufs.map(function (u) { return [u[0], u[0] + (u[1] !== 1 ? ' (= ' + fmt(u[1]) + ' ' + itu.unit + ')' : ''), u[0]]; }) : listOpts('UNITS').filter(function (o) { return o[0]; }); if (v && !uo.some(function (o) { return o[0] === v; })) uo.push([v, v, v]); cell = selHtml(uo.map(function (o) { return { v: o[0], l: o[1] }; }), v || (uo[0] || [''])[0], 'data-l="unit" data-i="' + i + '" ' + st, false); if (!v && uo[0]) l.unit = uo[0][0]; var uf0 = unitFactor(itu, v); if (uf0 && uf0 !== 1) cell += '<div class="small" data-uconv="' + i + '">= ' + fmt(n(l.qty) * uf0) + ' ' + esc(itu.unit) + '</div>'; }
         else if (df.lst) { var lo = listOpts(df.lst, df.def); if (v && !lo.some(function (o) { return o[0] === v; })) lo.push([v, v, v]); cell = selHtml(lo.map(function (o) { return { v: o[0], l: S.lang === 'en' ? o[2] : o[1] }; }), v, 'data-l="' + k + '" data-i="' + i + '" ' + st + (ed ? '' : ' disabled'), false); }
@@ -12672,7 +12704,7 @@ function docEditor(c, R0) {
         else if (RCV && k === 'reel') cell = '<input class="in" data-l="reel" data-i="' + i + '" value="' + esc(v) + '" placeholder="' + tt('اكتب الكود اللي على البكرة أو سيبه تلقائي', 'Type the reel\'s code, or leave for auto') + '" title="' + tt('لو البكرة عليها كود (من الأرض أو جوجل شيت) اكتبه هنا وهيتحفظ زي ما هو', 'Type the existing code to keep it') + '" ' + st + dis + '>' + (l.autoReel ? '<div class="small muted">' + tt('الكود اللي عليه الدور', 'next in turn') + '</div>' : '');
         else cell = '<input class="in' + (df.t === 'num' ? ' num' : '') + '" ' + (df.t === 'num' ? 'type="number" step="any"' : df.t === 'date' ? 'type="date"' : df.t === 'time' ? 'type="time"' : '') + ' data-l="' + k + '" data-i="' + i + '" value="' + esc(v) + '" ' + st + dis + (df.ac ? ' data-lac="' + df.ac + '"' : '') + '>';
         if (mkLock) cell = cell.replace('<select', '<select disabled title="' + tt('نفس المورد اللي في رأس الإذن', 'Same as the header supplier') + '"');
-        if (k === 'item' && v && type !== 'SO') { var itx = mapOf('Items')[v] || {}; cell += '<div class="small muted" style="max-width:320px;white-space:normal">' + esc(itx.code ? nameOf('Items', v) : (l.desc || '')) + (itx.type === 'REEL' && (n(itx.width) || n(itx.gsm)) ? ' — <b style="color:var(--text)">' + tt('مقاس ', 'W ') + fmt(itx.width) + tt(' سم × جرام ', ' cm × ') + fmt(itx.gsm) + (S.lang === 'en' ? ' gsm' : '') + '</b>' : '') + '</div>'; }
+        if (k === 'item' && v && type !== 'SO') { var itx = mapOf('Items')[v] || {}; cell += '<div class="small muted" style="max-width:320px;white-space:normal">' + esc(itx.code ? nameOf('Items', v) : (l.desc || '')) + (serItem(v) && serItem(v).L ? ' — <b style="color:var(--text)">' + tt('مقاس القطعة ', 'Piece ') + fmt(serItem(v).L) + '×' + fmt(serItem(v).W) + tt(' سم', ' cm') + '</b>' : '') + (itx.type === 'REEL' && (n(itx.width) || n(itx.gsm)) ? ' — <b style="color:var(--text)">' + tt('مقاس ', 'W ') + fmt(itx.width) + tt(' سم × جرام ', ' cm × ') + fmt(itx.gsm) + (S.lang === 'en' ? ' gsm' : '') + '</b>' : '') + '</div>'; }
         /* ＋ إضافة صنف من جوه المستند (أمر البيع / عرض السعر: صنف عميل بالمقاسات — باقي المستندات: صنف مخزني) */
         if (k === 'paperType' && ed && RCV) cell += '<button type="button" class="btn sm ghost" data-qapaper="' + i + '" title="' + tt('نوع ورق جديد', 'New paper type') + '" style="margin-top:2px">+ ' + tt('نوع جديد', 'New type') + '</button>';
         if (k === 'item' && ed && !RCV && ['RET', 'ISS'].indexOf(type) < 0) cell += '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px"><button type="button" class="btn sm" data-qaitem="' + i + '" title="' + esc(type === 'SO' || type === 'QUO' ? tt('إضافة صنف عميل جديد (بالمقاسات + صورة المكت)', 'Add a new customer item') : tt('إضافة صنف جديد', 'Add a new item')) + '">＋ ' + tt('صنف جديد', 'New item') + '</button>' + (v && mapOf('Items')[v] && ['FG', 'TRD'].indexOf(mapOf('Items')[v].type) >= 0 ? '<button type="button" class="btn sm" data-qaarc="' + esc(v) + '">📎 ' + tt('صور المكت / النموذج', 'Mock-up photos') + '</button>' : '') + '</div>' + (v && mapOf('Items')[v] && ['FG', 'TRD'].indexOf(mapOf('Items')[v].type) >= 0 ? '<div data-mkcode="' + esc(v) + '" style="margin-top:4px"></div>' : '');
@@ -12807,6 +12839,7 @@ function docEditor(c, R0) {
       var bx = $('#totals', c); if (bx) if (c._crewRefresh) c._crewRefresh(); if (bx) bx.innerHTML = '<div class="grid g4"><div class="calc-box"><div class="l">' + t('goodQty') + '</div><div class="v">' + fmt(sumBy(lines, 'goodQty')) + '</div></div><div class="calc-box"><div class="l">' + t('goodKg') + '</div><div class="v">' + fmt(sumBy(lines, 'goodKg'), 1) + '</div></div>' + (phx === 'CORR' ? '<div class="calc-box"><div class="l">' + t('allocKg') + '</div><div class="v">' + fmt(sumBy(lines, 'allocKg'), 1) + '</div></div>' : '<div class="calc-box"><div class="l">' + t('wasteQty') + '</div><div class="v">' + fmt(sumBy(lines, 'wasteQty')) + '</div></div>') + '<div class="calc-box"><div class="l">' + t('wasteKg') + '</div><div class="v">' + fmt(sumBy(lines, 'wasteKg'), 1) + '</div></div></div>';
       return;
     }
+    if (cols.indexOf('sL') >= 0) serCalc();
     lines.forEach(function (l) {
       if (cols.indexOf('price') >= 0) { l.amount = Math.round(pq(l) * n(l.price) * 100) / 100; tot += l.amount; var tp2 = l.taxPct === '' || l.taxPct === undefined ? (['SINV', 'PINV', 'RSALE', 'PO', 'SUBINV', 'MNTINV', 'CBUY', 'SRET', 'PRET'].indexOf(type) >= 0 ? vat : 0) : n(l.taxPct); tax += l.amount * tp2 / 100; var a = $('[data-l="amount"][data-i="' + lines.indexOf(l) + '"]', c); if (a) a.value = l.amount; }
 
@@ -12823,6 +12856,7 @@ function docEditor(c, R0) {
     if (cols.indexOf('price') >= 0 || type === 'SO') box.innerHTML = '<div class="grid g4"><div class="calc-box"><div class="l">' + t('total') + '</div><div class="v">' + money(tot) + '</div></div><div class="calc-box"><div class="l">' + t('discount') + '</div><div class="v">' + money(disc) + '</div></div><div class="calc-box"><div class="l">' + t('tax') + '</div><div class="v">' + money(tax) + '</div></div><div class="calc-box"><div class="l">' + t('net') + '</div><div class="v">' + money(tot - disc + tax - wht) + '</div></div></div>' + (chIn || chOut ? '<div class="small muted" style="margin-top:6px">' + (chIn ? tt('منها بنود إضافية: ', 'incl. charges: ') + money(chIn) : '') + (chOut ? ' · ' + tt('مصاريف على أطراف تانية (خارج الفاتورة): ', 'charges to other payees (outside invoice): ') + money(chOut) : '') + '</div>' : '');
     else if (cols.indexOf('debit') >= 0) { var dr = sumBy(lines, 'debit'), cr = sumBy(lines, 'credit'); box.innerHTML = '<div class="grid g3"><div class="calc-box"><div class="l">' + t('debit') + '</div><div class="v">' + money(dr) + '</div></div><div class="calc-box"><div class="l">' + t('credit') + '</div><div class="v">' + money(cr) + '</div></div><div class="calc-box"><div class="l">' + t('diff') + '</div><div class="v ' + (Math.abs(dr - cr) > 0.01 && type === 'JV' ? 'red' : '') + '">' + money(dr - cr) + '</div></div></div>'; }
     else box.innerHTML = '<div class="calc-box" style="max-width:220px"><div class="l">' + t('qty') + '</div><div class="v">' + fmt(sumBy(lines, 'qty'), 2) + '</div></div>';
+    if (cols.indexOf('sArea') >= 0) { var sLn = lines.filter(function (l) { return serItem(l.item) && n(l.qty); }); if (sLn.length) box.insertAdjacentHTML('beforeend', '<div class="small" style="margin-top:6px;padding:6px 10px;border-radius:8px;background:#eff6ff;color:#1e3a8a">' + tt('السريل: ', 'Cliches: ') + '<b>' + fmt(sumBy(sLn, 'qty')) + '</b>' + tt(' قطعة — إجمالي المقاس ', ' pcs — total size ') + '<b>' + fmt(sumBy(sLn, 'sArea'), 2) + tt(' سم²', ' cm²') + '</b>' + (cols.indexOf('priceCm') >= 0 ? tt(' — القيمة ', ' — value ') + '<b>' + money(sLn.reduce(function (a, l) { return a + n(l.qty) * n(l.price); }, 0)) + '</b>' : '') + '</div>'); }
     if (RCV) box.insertAdjacentHTML('beforeend', rcvSummary());
     if (type === 'PINV' && (d.extra.wt || ed && lines.some(function (l) { return (mapOf('Items')[l.item] || {}).type === 'REEL'; }))) box.insertAdjacentHTML('beforeend', itemSummary());
     var fxc = ($('[data-x="currency"]', c) || {}).value, fxr = n(($('[data-x="fxRate"]', c) || {}).value);
@@ -14713,7 +14747,7 @@ ROUTES.stock = function (c) {
     { l: tt('منه منفّذ/معتمد (لسه ما اتراجعش)', 'of which executed, not reviewed'), k: 'qApproved', n: 1, st: 1, f: function (r) { return n(r.qApproved) ? fmt(r.qApproved, 2) : ''; } },
     { l: tt('تحت الاعتماد (مش في الرصيد)', 'Pending approval (not in balance)'), k: 'qPending', n: 1, st: 1, f: function (r) { return n(r.qPending) ? '<a data-pd="' + rows.indexOf(r) + '" class="pill warn" style="cursor:pointer">' + (r.qPending > 0 ? '+' : '') + fmt(r.qPending, 2) + '</a>' : ''; } },
     { l: tt('مسودة (مش في الرصيد)', 'Draft (not in balance)'), k: 'qDraft', n: 1, st: 1, f: function (r) { return n(r.qDraft) ? '<a data-pd="' + rows.indexOf(r) + '" class="pill" style="cursor:pointer">' + (r.qDraft > 0 ? '+' : '') + fmt(r.qDraft, 2) + '</a>' : ''; } },
-    { l: tt('الرصيد المتوقع بعد اعتماد الكل', 'Expected after all approvals'), k: 'qExpected', n: 1, st: 1, f: function (r) { return n(r.qPending) || n(r.qDraft) ? '<b>' + fmt(r.qExpected, 2) + '</b>' : ''; } }, { l: t('unit'), k: 'unit' }, { l: S.lang === 'en' ? 'In purchase unit' : 'بوحدة التوريد', k: 'pq', n: 1, f: function (r) { var it = mapOf('Items')[r.item] || {}; return it.purUnit && n(it.conv) && it.purUnit !== it.unit ? fmt(n(r.qty) / n(it.conv), 2) + ' ' + esc(it.purUnit) : ''; }, raw: function (r) { var it = mapOf('Items')[r.item] || {}; return it.purUnit && n(it.conv) && it.purUnit !== it.unit ? fmt(n(r.qty) / n(it.conv), 2) + ' ' + it.purUnit : ''; } }, { l: t('avgCost'), k: 'unitCost', n: 1, f: function (r) { return fmt(r.unitCost, 3); } }, { l: t('value'), k: 'value', n: 1, f: function (r) { return money(r.value); } }];
+    { l: tt('الرصيد المتوقع بعد اعتماد الكل', 'Expected after all approvals'), k: 'qExpected', n: 1, st: 1, f: function (r) { return n(r.qPending) || n(r.qDraft) ? '<b>' + fmt(r.qExpected, 2) + '</b>' : ''; } }, { l: t('unit'), k: 'unit' }, { l: S.lang === 'en' ? 'In purchase unit' : 'بوحدة التوريد', k: 'pq', n: 1, f: function (r) { var it = mapOf('Items')[r.item] || {}, sz = typeof serItem === 'function' ? serItem(r.item) : null; if (sz && sz.L) return fmt(n(r.qty) * sz.L * sz.W, 2) + ' ' + tt('سم²', 'cm²'); return it.purUnit && n(it.conv) && it.purUnit !== it.unit ? fmt(n(r.qty) / n(it.conv), 2) + ' ' + esc(it.purUnit) : ''; }, raw: function (r) { var it = mapOf('Items')[r.item] || {}; return it.purUnit && n(it.conv) && it.purUnit !== it.unit ? fmt(n(r.qty) / n(it.conv), 2) + ' ' + it.purUnit : ''; } }, { l: t('avgCost'), k: 'unitCost', n: 1, f: function (r) { return fmt(r.unitCost, 3); } }, { l: t('value'), k: 'value', n: 1, f: function (r) { return money(r.value); } }];
   function uniq(a) { return a.filter(function (x, i) { return x && a.indexOf(x) === i; }); }
   function draw() { var q = $('#sQ').value.trim(); var l = q ? rows.filter(function (r) { return JSON.stringify(r).indexOf(q) >= 0; }) : rows; var stOn = $('#sSt').checked, cs = cols.filter(function (x) { return stOn || !x.st; });
     $('#sBody').innerHTML = '<div class="small muted" style="margin:6px 0">' + tt('«الرصيد الفعلي» = اللي اتنفذ مخزنياً (معتمد). «المحجوز» = بكر اختاره التخطيط لباتش ولسه ما اتصرفش — بيتخصم من المتاح للكل. «تحت الاعتماد» و«مسودة» = مستندات اتحفظت ولسه ما اتنفذتش — للعلم بس ومش داخلة الرصيد.', '«Balance» = executed (approved). «Reserved» = reels chosen by planning for a batch, not issued yet — deducted from what others can use. «Pending»/«Draft» = saved, not executed — info only.') + '</div>' +
@@ -15263,10 +15297,23 @@ function stockTplSpec(k, h) {
   var edit = [qi, pi, ui, di].filter(function (i) { return i >= 0; });
   /* الأصناف المكررة: عمود «يدمج في كود الصنف» — بيتطبق عند رفع الملف المضغوط بعد التأكيد (البكر بيتكتب بالكود فمفيهوش العمود ده) */
   if (k !== 'REEL') { h = h.map(function (r, i) { return r.concat([i ? '' : 'يدمج في كود الصنف (لو مكرر)']); }); head = h[0]; edit.push(head.length - 1); }
+  /* السريل: الكمية = عدد القطع، وسعر السم² × الطول × العرض = سعر القطعة (بيتحسب عند الرفع) */
+  var ci0 = ix('كود الصنف');
+  if (k === 'SUP' && ci0 >= 0 && typeof serItem === 'function' && h.some(function (r, i) { return i && serItem(r[ci0]); })) {
+    h = h.map(function (r, i) { if (!i) return r.concat(['الطول سم (للسريل)', 'العرض سم (للسريل)', 'سعر السم² (للسريل)']); var sz = serItem(r[ci0]); return r.concat(sz ? [sz.L || '', sz.W || '', ''] : ['', '', '']); });
+    head = h[0]; edit.push(head.length - 3, head.length - 2, head.length - 1);
+  }
   return { name: { REEL: 'بكر', SUP: 'مستلزمات', FG: 'منتج تام' }[k] || k, aoa: h, w: head.map(function (x) { return /اسم|الصنف|الشركة|العميل|يدمج/.test(x) ? 34 : 13; }), edit: edit, extra: k === 'REEL' ? 400 : 100,
     formulas: vi >= 0 && qi >= 0 && pi >= 0 ? [{ c: vi, q: L(qi), p: L(pi) }] : [] };
 }
 /* كل قوالب الأرصدة الافتتاحية في ملف مضغوط واحد: المخازن (بكر / مستلزمات وأحبار وتعبئة وقطع غيار / منتج تام) + المالية (كل حسابات الشجرة) */
+/* رفع القالب: لو سعر السم² مكتوب للسريل، سعر القطعة = سعر السم² × الطول × العرض — والأعمدة دي بتتشال قبل الرفع */
+function serRows(rows) {
+  var hd = ((rows || [])[0] || []).map(String), li = hd.indexOf('الطول سم (للسريل)'), wi = hd.indexOf('العرض سم (للسريل)'), pci = hd.indexOf('سعر السم² (للسريل)'), pi = hd.indexOf('السعر'), qi = hd.indexOf('الكمية'), vi = hd.indexOf('القيمة');
+  if (li < 0 || wi < 0 || pci < 0) return rows;
+  var drop = [li, wi, pci];
+  return rows.map(function (r, i) { var o = r.slice(); if (i && pi >= 0 && String(r[pci]).trim() !== '' && n(r[li]) && n(r[wi])) { o[pi] = Math.round(n(r[pci]) * n(r[li]) * n(r[wi]) * 1000000) / 1000000; if (vi >= 0 && qi >= 0) o[vi] = Math.round(n(r[qi]) * o[pi] * 100) / 100; } return o.filter(function (x, j) { return drop.indexOf(j) < 0; }); });
+}
 function allTemplatesZip() {
   toast(S.lang === 'en' ? 'Preparing templates…' : 'بجهّز القوالب…', 'ok');
   var K = [['REEL', '1-رصيد-مخزن-البكر'], ['SUP', '2-رصيد-المستلزمات-والأحبار-والتعبئة-وقطع-الغيار'], ['FG', '3-رصيد-المنتج-التام']];
@@ -15300,7 +15347,7 @@ ROUTES.stockimport = function (c) {
     '<span class="sp"></span><button class="btn ghost" id="imTpl">' + L2('⬇ تحميل القالب', '⬇ Template') + '</button><button class="btn ghost" data-allzip="1">' + L2('🗜️ كل القوالب (zip)', '🗜️ All templates (zip)') + '</button><button class="btn" id="imPrev">' + L2('معاينة', 'Preview') + '</button><button class="btn p" id="imGo" disabled>' + L2('إنشاء المستندات', 'Create documents') + '</button></div>' +
     '<p class="small muted">' + L2('الكميات السالبة والصفر مش بتتسجل، وسطور Total بتتشال لوحدها. البكر اللي عمود "الشركة" فيه اسم غير الشركة بيدخل مخزن الأمانات باسم العميل. المستندات بتطلع مسودة وتمشي في الدورة العادية (تنفيذ ← مراجعة ← ترحيل).', 'Negative and zero quantities are skipped; Total rows are ignored. Reels owned by another company go to the consignment store under that customer. Documents are created as drafts and follow the normal cycle.') + '</p></div><div id="imOut"></div><div id="imHist"></div>';
   function opts() { return { ownName: $('#imOwn').value, createItems: $('#imNewItems').checked, createParties: $('#imNewCust').checked, missingAsZero: $('#imMissing').checked, ignoreErrors: $('#imIgnore').checked }; }
-  function payload() { var p = { mode: $('#imMode').value, kind: $('#imKind').value, date: $('#imDate').value, opts: opts(), fileName: fileName }; if ($('#imUrl').value.trim()) { p.url = $('#imUrl').value.trim(); p.sheet = $('#imUrlSheet').value.trim(); } else p.rows = rows; return p; }
+  function payload() { var p = { mode: $('#imMode').value, kind: $('#imKind').value, date: $('#imDate').value, opts: opts(), fileName: fileName }; if ($('#imUrl').value.trim()) { p.url = $('#imUrl').value.trim(); p.sheet = $('#imUrlSheet').value.trim(); } else p.rows = serRows(rows); return p; }
   var wb = null;
   function sheetRows(name) {
     var ws = wb.Sheets[name], a = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
@@ -16663,7 +16710,7 @@ ROUTES.opening = function (c) {
             if (isFin) { finS = finS || {}; finName = F.name; sn.forEach(function (n0) { finS[n0] = X.utils.sheet_to_json(F.wb.Sheets[n0], { header: 1, raw: false, defval: '' }); }); return; }
             var n0 = sn[0], k = /بكر/.test(n0 + F.name) ? 'REEL' : /تام/.test(n0 + F.name) ? 'FG' : 'SUP';
             var rows = X.utils.sheet_to_json(F.wb.Sheets[n0], { header: 1, raw: true, defval: '' }).map(function (r) { return r.map(function (v) { return v instanceof Date ? v.toISOString().substring(0, 10) : v; }); }).filter(function (r) { return r.some(function (v) { return v !== '' && v !== null; }); });
-            stock.push({ kind: k, name: F.name, rows: rows });
+            stock.push({ kind: k, name: F.name, rows: typeof serRows === 'function' ? serRows(rows) : rows });
           });
           if (!stock.length && !finS) { toast(en ? 'No templates found in the zip' : 'مالقيتش قوالب في الملف المضغوط', 'err'); return; }
           /* الأسماء المكررة: عمود «يدمج في كود» ← السطر يتحسب على الكود اللي يفضل، والدمج نفسه بيحصل بعد التأكيد */
