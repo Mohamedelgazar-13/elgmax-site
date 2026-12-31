@@ -3636,6 +3636,7 @@ function saveSaleFromUI(status,print){
   var label=editing?(editingSale.SaleNo||""):"";
   call(editing?"updateSale":"saveSale",p,function(r){
     var id=editing||(r&&r.saleId)||"",no=label||(r&&r.saleNo)||"";
+    if(r&&r.queueNo&&!p.queueNo)p.queueNo=String(r.queueNo);   /* V63: رقم الترتيب اليومي اللي السيرفر إداه للأمر */
     if(print)printSaleLocalV32(p,no);
     editingSale=null;EDIT_RES_V32={};closeModal("saleModal");refreshCurrentPage();
     toastV31(editing?("تم حفظ تعديل أمر البيع "+no):(status==="معتمد"?"تم حفظ واعتماد أمر البيع "+no+" وإرسال أمر الصرف للمخزن.":"تم حفظ المسودة "+no+" وحجز الكمية."));
@@ -5769,7 +5770,7 @@ viewIssue=function(id){
 };
 
 /* ---- 3) «جاري الترحيل»: الطباعة تستنى الرقم الحقيقي من السيرفر ---- */
-var NO_MAP_V51={},LAST_TMP_V51="";
+var NO_MAP_V51={},QNO_MAP_V51={},LAST_TMP_V51="";
 var _fakeResultV51=fakeResultV31;
 fakeResultV31=function(op){LAST_TMP_V51=(op&&op.tempId)||"";return _fakeResultV51(op);};
 var _apiV51=api_;
@@ -5779,7 +5780,7 @@ api_=function(fn,args,ok,fail){
     ok=function(results){
       try{(results||[]).forEach(function(r){
         var b=batch.filter(function(x){return x.ref===r.ref;})[0],res=r&&r.result;
-        if(b&&b.tempId&&res&&typeof res==="object"){var no=res.saleNo||res.purchaseNo||res.voucherNo||res.returnNo||"";if(no)NO_MAP_V51[b.tempId]=String(no);}
+        if(b&&b.tempId&&res&&typeof res==="object"){var no=res.saleNo||res.purchaseNo||res.voucherNo||res.returnNo||"";if(no)NO_MAP_V51[b.tempId]=String(no);if(res.queueNo)QNO_MAP_V51[b.tempId]=String(res.queueNo);}
       });}catch(e){}
       return ok0&&ok0.apply(this,arguments);
     };
@@ -5797,6 +5798,7 @@ function pendingPrintV51(core){
       var real=NO_MAP_V51[tmp];
       if(real||!navigator.onLine||Date.now()-t0>25000){
         var n=real||"مؤقت — هيتحدد بعد رجوع النت (اطبع تاني من القائمة)";
+        if(QNO_MAP_V51[tmp]&&p&&typeof p==="object"&&!p.queueNo)p.queueNo=QNO_MAP_V51[tmp];   /* V63: رقم الترتيب في الطباعة مع الحفظ */
         var ow=window.open;
         if(w&&!w.closed)window.open=function(){window.open=ow;try{w.document.open();}catch(e){}return w;};
         try{core.call(self,p,n);}finally{window.open=ow;}
@@ -6758,6 +6760,139 @@ function apCvV62(type,r){
   epkForceV62(k);printCashVoucher(r.voucherId);
   return true;
 }
+</script>
+<script>
+/* =====================================================================
+   V63 — بحث سريع في القوائم (مشترك بين البرنامج Index والكاشير Pos)
+   ELGS.enhance(select, {hay:function(value,text){...}, placeholder:"..."}):
+   بيحط خانة بحث فوق القائمة؛ الكتابة بتفلتر الاختيارات بالاسم أو الكود أو التليفون
+   (أي جزء، والحروف العربية متوحدة: أ/إ/آ=ا، ة=ه، ى=ي، والأرقام العربي زي الإنجليزي).
+   - نتيجة واحدة ← بتتختار لوحدها. Enter ← أول نتيجة.
+   - لو البرنامج ملا القائمة من جديد، البحث بيتمسح والقائمة بترجع كاملة.
+   ===================================================================== */
+var ELGS = (function () {
+  'use strict';
+  var AR = '٠١٢٣٤٥٦٧٨٩', FA = '۰۱۲۳۴۵۶۷۸۹';
+  function norm(s) {
+    s = String(s == null ? '' : s).toLowerCase();
+    var o = '';
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charAt(i), k = AR.indexOf(c);
+      if (k < 0) k = FA.indexOf(c);
+      o += k >= 0 ? String(k) : c;
+    }
+    return o.replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
+      .replace(/[\u064B-\u0652\u0640]/g, '').replace(/\s+/g, ' ').trim();
+  }
+  function digits(s) { return norm(s).replace(/[^0-9]/g, ''); }
+  function matches(hay, q) {
+    q = norm(q); if (!q) return true;
+    var h = norm(hay), hd = digits(hay);
+    return q.split(' ').every(function (t) {
+      if (h.indexOf(t) > -1) return true;
+      var td = t.replace(/[^0-9]/g, '');
+      return td.length > 2 && td === t && hd.indexOf(td) > -1;
+    });
+  }
+  function fire(sel) {
+    var e;
+    try { e = new Event('change', { bubbles: true }); } catch (x) { e = document.createEvent('Event'); e.initEvent('change', true, true); }
+    sel.dispatchEvent(e);
+  }
+  function enhance(sel, opt) {
+    if (typeof sel === 'string') sel = document.getElementById(sel);
+    if (!sel || sel._elgs) return null;
+    opt = opt || {};
+    var inp = document.createElement('input');
+    inp.type = 'search'; inp.className = 'elgs-in'; inp.autocomplete = 'off';
+    inp.placeholder = opt.placeholder || '🔎 ابحث بالاسم أو الكود أو التليفون';
+    inp.setAttribute('aria-label', 'بحث في القائمة');
+    inp.style.cssText = 'width:100%;box-sizing:border-box;margin:0 0 6px;padding:8px 10px;border:1px solid #cfd6e0;border-radius:10px;font:inherit;background:#fff';
+    var info = document.createElement('div');
+    info.className = 'elgs-info small'; info.style.cssText = 'font-size:12px;color:#667085;margin:-2px 0 4px;min-height:0';
+    var anchor = sel.parentNode && sel.parentNode.classList && (sel.parentNode.classList.contains('pick-row') || sel.parentNode.classList.contains('pick')) ? sel.parentNode : sel;
+    anchor.parentNode.insertBefore(inp, anchor);
+    anchor.parentNode.insertBefore(info, anchor);
+    var all = null;
+    function snap() { all = Array.prototype.map.call(sel.options, function (o) { return { v: o.value, t: o.textContent }; }); }
+    function hay(o) { var h = o.t + ' ' + o.v; if (opt.hay) try { h += ' ' + (opt.hay(o.v, o.t) || ''); } catch (e) { } return h; }
+    var obs = window.MutationObserver ? new MutationObserver(function () {
+      /* البرنامج ملا القائمة من جديد ← نرجعها كاملة ونمسح البحث */
+      snap(); if (inp.value) { inp.value = ''; info.textContent = ''; }
+    }) : null;
+    function rebuild(list) {
+      sel.innerHTML = '';
+      list.forEach(function (o) { var e = document.createElement('option'); e.value = o.v; e.textContent = o.t; sel.appendChild(e); });
+      if (obs) obs.takeRecords();
+    }
+    function apply(pickFirst) {
+      if (!all) snap();
+      var q = inp.value, cur = sel.value;
+      var list = q ? all.filter(function (o) { return o.v === '' || matches(hay(o), q); }) : all;
+      var real = list.filter(function (o) { return o.v !== ''; });
+      if (q && !real.length) list = all;   /* مفيش نتيجة ← القائمة تفضل كاملة والاختيار زي ما هو */
+      rebuild(list);
+      var has = list.some(function (o) { return o.v === cur; });
+      if (q && real.length && pickFirst) sel.value = real.some(function (o) { return o.v === cur; }) ? cur : real[0].v;
+      else if (has) sel.value = cur;
+      else if (q && real.length === 1) sel.value = real[0].v;
+      else sel.value = list.length ? list[0].v : '';
+      if (q && real.length === 1) sel.value = real[0].v;
+      info.textContent = q ? (real.length ? (real.length === 1 ? '✓ نتيجة واحدة واتختارت' : real.length + ' نتيجة — اختار من القائمة') : 'مفيش نتيجة بالكلام ده') : '';
+      info.style.color = q && !real.length ? '#c52222' : '#667085';
+      if (sel.value !== cur) fire(sel);
+    }
+    inp.addEventListener('input', function () { apply(false); });
+    inp.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); apply(true); }
+      else if (e.key === 'Escape' && inp.value) { e.preventDefault(); inp.value = ''; apply(false); }
+    });
+    snap();
+    if (obs) obs.observe(sel, { childList: true });
+    var api = {
+      input: inp,
+      reset: function () { if (!inp.value) return; inp.value = ''; info.textContent = ''; var cur = sel.value; rebuild(all || []); sel.value = cur; },
+      refresh: snap
+    };
+    sel._elgs = api;
+    return api;
+  }
+  function reset(sel) { if (typeof sel === 'string') sel = document.getElementById(sel); if (sel && sel._elgs) sel._elgs.reset(); }
+  /* فلترة صفوف جدول (قائمة العملاء) */
+  function filterRows(tbody, q) {
+    if (typeof tbody === 'string') tbody = document.getElementById(tbody);
+    if (!tbody) return 0;
+    var n = 0;
+    Array.prototype.forEach.call(tbody.rows, function (tr) { var ok = matches(tr.textContent, q); tr.style.display = ok ? '' : 'none'; if (ok) n++; });
+    return n;
+  }
+  return { norm: norm, matches: matches, enhance: enhance, reset: reset, filterRows: filterRows };
+})();
+</script>
+
+<script>
+/* ===== V63: بحث سريع عن العميل في كل قوائم اختيار العميل + بحث في شاشة العملاء ===== */
+(function(){
+  if(!window.ELGS)return;
+  function partyHay(v){
+    var c=(DB.customers||[]).filter(function(x){return String(x.CustomerID)===String(v);})[0]||(DB.suppliers||[]).filter(function(x){return String(x.SupplierID)===String(v);})[0];
+    return c?[c.Phone,c.Mobile,c.Phone2,c.Address].filter(Boolean).join(" "):"";
+  }
+  ["sCustomer","bkCustomer","colCustomer","stCustomer","stmtParty","csCustomer"].forEach(function(id){ELGS.enhance(id,{hay:partyHay});});
+  /* شاشة العملاء: خانة بحث فوق الجدول */
+  var sec=document.getElementById("customers"),tw=sec&&sec.querySelector(".table-wrap");
+  if(tw&&!document.getElementById("custListSearchV63")){
+    var box=document.createElement("div");box.className="card";box.style.marginBottom="10px";
+    box.innerHTML='<input id="custListSearchV63" type="search" autocomplete="off" placeholder="🔎 ابحث عن عميل بالاسم أو الكود أو التليفون أو العنوان" style="width:100%;box-sizing:border-box"><div id="custListInfoV63" class="small" style="margin-top:4px"></div>';
+    tw.parentNode.insertBefore(box,tw);
+    var run=function(){
+      var q=$("custListSearchV63").value,n=ELGS.filterRows("customersBody",q),all=($("customersBody").rows||[]).length;
+      $("custListInfoV63").textContent=q?(n?n+" من "+all+" عميل":"مفيش عميل بالكلام ده"):"";
+    };
+    $("custListSearchV63").addEventListener("input",run);
+    if(typeof renderCustomers==="function"){var _rcV63=renderCustomers;renderCustomers=function(){var r=_rcV63.apply(this,arguments);try{run();}catch(e){}return r;};}
+  }
+})();
 </script>
 </body>
 </html>
