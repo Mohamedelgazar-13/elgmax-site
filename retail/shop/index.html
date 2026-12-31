@@ -1,4 +1,4 @@
-<!DOCTYPE html><html dir="rtl" lang="ar"><head><title>اطلب أونلاين</title><base target="_top"><meta charset="utf-8"><meta name="description" content="اطلب أونلاين — العروض والهدايا وتتبع الطلب"><link rel="preconnect" href="https://script.google.com"><link rel="preconnect" href="https://script.googleusercontent.com"><script>window.ELG_SERVER = "https://script.google.com/macros/s/AKfycbzcCYvz_VJWVzZ1R9SLh4p_BjS-5zREVdezY4q12LH51EOcOie6gigHj8Dgtdfghw7LnA/exec"; window.ELG_NS = "retailshop"; window.ELG_WEB = true;</script><script>
+<!DOCTYPE html><html dir="rtl" lang="ar"><head><title>اطلب أونلاين</title><base target="_top"><meta charset="utf-8"><script>(function(){var p=new URLSearchParams(location.search).get('page');if(p==='mag'||p==='prices')location.replace('../'+p+'/'+location.search.replace(/[?&]page=(mag|prices)/,'').replace(/^&/,'?'))})()</script><meta name="description" content="اطلب أونلاين — العروض والهدايا وتتبع الطلب"><link rel="preconnect" href="https://script.google.com"><link rel="preconnect" href="https://script.googleusercontent.com"><script>window.ELG_SERVER = "https://script.google.com/macros/s/AKfycbzcCYvz_VJWVzZ1R9SLh4p_BjS-5zREVdezY4q12LH51EOcOie6gigHj8Dgtdfghw7LnA/exec"; window.ELG_NS = "retailshop"; window.ELG_WEB = true;</script><script>
 /* ELG MAX — كل برنامج على elgmax.com ليه مساحة تخزين لوحده في المتصفح (localStorage / sessionStorage)
    علشان البرامج اللي على نفس الموقع ماتلخبطش في بيانات بعض (الدخول، الإعدادات، النسخة المحفوظة) */
 (function () {
@@ -397,12 +397,14 @@ async function impCustFile(f){if(!f)return;try{IMC=[];let nokey=false;const seen
   $('imv').innerHTML=`<p><b>${IMC.length}</b> ${t('im_rows')}</p><small>${IMC.slice(0,5).map(x=>esc(x.name+' \u2014 '+x.phone)).join('<br>')}</small><button onclick=impCustGo()>${t('im_go')}</button>`}catch(e){err(e)}}
 async function impCustGo(){try{const r=await run('importCustomers',TK,IMC,$('imo').checked);$('imv').innerHTML=`<h3>${t('im_ok')}: +${r.added} / \u21bb${r.updated} / \u2717${r.skipped}</h3>`;IMC=[]}catch(e){err(e)}}
 function draw(row){const h=D.head;
-  $('v').innerHTML=`<div class=c><b>${t('n_'+D.t)}</b>${h.map((x,i)=>`<br><small>${th(x)}</small>${inp(x,i,row?row[i]:'')}`).join('')}<button onclick=save()>${t('save')}</button>${KEY!==''?`<button class=s onclick="KEY='';draw()">${t('addnew')}</button>`:''}
+  $('v').innerHTML=`<div class=c id=edf><b>${t('n_'+D.t)}</b>${h.map((x,i)=>`<br><small>${th(x)}</small>${inp(x,i,row?row[i]:'')}`).join('')}<button onclick=save()>${t('save')}</button>${KEY!==''?`<button class=s onclick="KEY='';draw()">${t('addnew')}</button>`:''}
   ${D.t==='Settings'?`<small>${t('api')}</small>`:''}</div>
   <div class=c><div class=rw><input id=gq placeholder="${t('g_search')}" value="${esc(DQ)}" oninput="DQ=this.value;gtab()" style="flex:1;min-width:140px"><button class=r style="width:auto" onclick=delSel()>\ud83d\uddd1 ${t('g_delsel')} (<span id=gsn>0</span>)</button></div><div id=gtb></div></div>`;gtab();$('v').insertAdjacentHTML('afterbegin',(D.t==='Products'?imgCard():'')+(D.t==='Customers'?expCard():'')+impCard())}
 function setImg(i,v){$('f'+i).value=v;const p=$('pv'+i);p.src=v;p.style.display=v?'inline':'none'}
 async function pickImg(f,i){if(!f)return;const u=await imgShrink(f);if(u)setImg(i,u)}
-function edit(k){KEY=D.rows[k][0];draw(D.rows[k])}
+function edit(k){KEY=D.rows[k][0];draw(D.rows[k]);const f=$('edf');if(!f)return;f.style.outline='3px solid var(--a)';setTimeout(()=>{if(f.isConnected)f.style.outline=''},2500);
+  try{f.scrollIntoView({behavior:'smooth',block:'start'})}catch(e){try{window.scrollTo(0,0)}catch(x){}}
+  const ins=[...f.querySelectorAll('input:not([type=hidden]):not([readonly]),select,textarea')];const i=ins[ins.length>1?1:0];if(i)try{i.focus({preventScroll:true})}catch(e){}}
 async function save(){try{await run('adminSave',TK,D.t,D.head.map((_,i)=>$('f'+i).value),KEY);KEY='';adm(D.t)}catch(e){err(e)}}
 async function del(k){if(!confirm(t('confirm')))return;try{await run('adminDel',TK,D.t,D.rows[k][0]);adm(D.t)}catch(e){err(e)}}
 
