@@ -14,6 +14,7 @@
  *   أي خانة عليها data-no-eye مش بتاخد عين.
  *  - صفحات البرامج على elgmax.com: لو المتصفح فتح نسخة قديمة من الكاش، أو التاب مفتوح من قبل آخر تحديث،
  *    الصفحة بتعرف وتحدّث نفسها (أول ما تفتح) أو تظهر شريط «فيه تحديث جديد» (لو حد بيكتب). update:false يقفلها.
+ *  - على elgmax.com بيحمّل /pwa.js (زرار «ثبّت البرنامج» + الأيقونة على الموبايل). install:false يقفله.
  */
 (function () {
   if (window.__elgBrand) return; window.__elgBrand = 1;
@@ -21,6 +22,10 @@
   var B = 'https://cdn.jsdelivr.net/gh/Mohamedelgazar-13/elgmax-site@main/';
   var SITE = 'https://elgmax.com';
   var IMG = { banner: B + 'banner.jpg', logo: B + 'logo.png', icon: B + 'icon.png' };
+
+  /* تثبيت البرنامج على الموبايل كأيقونة: على elgmax.com بس، الملف /pwa.js بيقرر الصفحة دي بتتثبّت ولا لأ */
+  try { var hh = location.hostname; if (O.install !== false && (hh === 'elgmax.com' || hh === 'www.elgmax.com') && !window.__elgPwa) {
+    var ps = document.createElement('script'); ps.src = '/pwa.js'; ps.defer = true; (document.head || document.documentElement).appendChild(ps); } } catch (e) {}
 
   /* اللوجوهات القديمة اللي بتتبدّل */
   var OLD_BIG = '#egmax-splash .egm-logo,.elgmark,.elgbig,#splash #sp1 > svg,#splash #sp1 > .big,#splash #sp1 > .line,#splash #sp1 > .sptag';

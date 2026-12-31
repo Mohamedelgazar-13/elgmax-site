@@ -1,0 +1,35 @@
+{
+  "name": "SportX | ELG MAX",
+  "short_name": "SportX",
+  "description": "SportX — برنامج من ELG MAX",
+  "lang": "ar",
+  "dir": "rtl",
+  "id": "/sportx/",
+  "start_url": "/sportx/",
+  "scope": "/sportx/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b1120",
+  "theme_color": "#0b1120",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "prefer_related_applications": false
+}

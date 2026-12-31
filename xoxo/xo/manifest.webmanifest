@@ -1,11 +1,35 @@
 {
-  "name": "ELG MAX ERP",
-  "short_name": "ELG ERP",
+  "name": "XOXO | ELG MAX",
+  "short_name": "XOXO",
+  "description": "XOXO — برنامج من ELG MAX",
   "lang": "ar",
   "dir": "rtl",
-  "start_url": "./",
+  "id": "/xoxo/xo/",
+  "start_url": "/xoxo/xo/",
+  "scope": "/xoxo/xo/",
   "display": "standalone",
-  "background_color": "#f6f9fb",
-  "theme_color": "#1593b8",
-  "icons": [{ "src": "assets/img/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+  "orientation": "any",
+  "background_color": "#0b1120",
+  "theme_color": "#0b1120",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "prefer_related_applications": false
 }
