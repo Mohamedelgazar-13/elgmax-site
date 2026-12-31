@@ -1,0 +1,78 @@
+{
+  "name": "الرفيق — رفيق الذكر",
+  "short_name": "الرفيق",
+  "description": "رفيق الذكر: ختمة وقراءة وتفسير وحفظ وأذكار وأدعية وورد — وبيفتح من غير نت",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5f1e8",
+  "theme_color": "#133f31",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "id": "./",
+  "categories": [
+    "books",
+    "education",
+    "lifestyle"
+  ],
+  "prefer_related_applications": false,
+  "shortcuts": [
+    {
+      "name": "قراءة المصحف",
+      "short_name": "المصحف",
+      "url": "./?s=read",
+      "icons": [
+        {
+          "src": "sec/read.png",
+          "sizes": "128x128",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "البحث بالصوت في المصحف",
+      "short_name": "بحث بالصوت",
+      "url": "./?s=voice",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "الأذكار",
+      "short_name": "الأذكار",
+      "url": "./?s=adhkar",
+      "icons": [
+        {
+          "src": "sec/adhkar.png",
+          "sizes": "128x128",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}
