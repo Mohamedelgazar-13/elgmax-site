@@ -120,6 +120,7 @@ tr.warn td{background:#fff7ed}
 .tbox{border-top:1px dashed var(--bd);margin-top:8px}.trow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 2px;border-bottom:1px dashed var(--bd);color:#0f766e;font-size:14px}.trow input{width:130px}.trow.sumrow{background:#f1f5f4;border-radius:8px;padding:8px 10px;font-size:13px;flex-wrap:wrap;justify-content:flex-start;gap:16px;color:#0f172a;border-bottom:0}.trow.big{font-size:22px;font-weight:bold;color:var(--p);border-bottom:0}
 .paycard{background:#f1f5f4;border:1px solid var(--bd);border-radius:12px;padding:10px;margin:8px 0}.paybtn{justify-content:flex-start;margin-top:4px}.btn.gr{background:#059669;color:#fff;border-color:#059669}.hint{font-size:12px;margin:4px 2px}
 .actrow .gr{flex:1 1 200px;font-size:16px;padding:12px}
+.editbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#fef3c7;border:1px solid #f59e0b;color:#92400e;border-radius:10px;padding:8px 12px;margin-bottom:8px;font-size:14px}.editbar.hb{background:#e0f2fe;border-color:#38bdf8;color:#075985}.heldn{background:#f59e0b;color:#fff;border-radius:10px;padding:0 7px;margin-inline-start:4px;font-size:12px}
 .paytt{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:4px 0 6px}.payrow{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}.payrow select{flex:1 1 130px}.payrow input{flex:1 1 90px;min-width:80px}
 .lns{display:block;container-type:inline-size}.lns .ln{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 2px;border-bottom:1px solid var(--bd)}
 .lns .lnh{border-bottom:2px solid var(--bd);font-size:12px;font-weight:600;color:var(--lnhc,#64748b);background:var(--lnhb,transparent);border-radius:8px;padding:6px 4px}.lns .lnh span{text-align:center}
@@ -385,7 +386,7 @@ function setPF(v) { lsSet('erp_pfmt', v); }
 function pfSel() { var f = getPF(); return '<select onchange="setPF(this.value)" style="width:auto" title="شكل الطباعة"><option value="r80"' + (f === 'r80' ? ' selected' : '') + '>إيصال 80mm</option><option value="r58"' + (f === 'r58' ? ' selected' : '') + '>إيصال 58mm</option><option value="a4"' + (f === 'a4' ? ' selected' : '') + '>ورقة A4</option></select>'; }
 // \u0627\u0644\u0625\u064a\u0635\u0627\u0644 \u0645\u0646 \u0628\u064a\u0627\u0646\u0627\u062a \u0627\u0644\u0641\u0627\u062a\u0648\u0631\u0629 \u0627\u0644\u0644\u064a \u0639\u0644\u0649 \u0627\u0644\u0634\u0627\u0634\u0629: \u0627\u0644\u0637\u0628\u0627\u0639\u0629 \u0645\u0627\u0628\u062a\u0633\u062a\u0646\u0627\u0634 \u0627\u0644\u0633\u064a\u0631\u0641\u0631 \u0648\u0628\u062a\u0634\u062a\u063a\u0644 \u0623\u0648\u0641\u0644\u0627\u064a\u0646
 function docRcpt(S, p, t, party) {
-  var lines = p.lines.map(function (l) { var it = byCode(M.items, l.item) || {}; return { item: l.item, name: it['\u0627\u0644\u0627\u0633\u0645'] || l.item, qty: l.qty, price: l.price, total: Math.round(l.qty * l.price * 100) / 100, unit: l.unit, qm: l.qm || '', w1: l.w1, w2: l.w2 }; });
+  var lines = p.lines.map(function (l) { var it = byCode(M.items, l.item) || {}; return { item: l.item, name: it['\u0627\u0644\u0627\u0633\u0645'] || l.item, qty: l.qty, price: l.price, total: lnG(l), unit: l.unit, qm: l.qm || '', w1: l.w1, w2: l.w2 }; });
   return { hdr: { '\u0631\u0642\u0645': '', '\u0627\u0644\u062a\u0627\u0631\u064a\u062e': p.date || td(), '\u0627\u0644\u0646\u0648\u0639': p.type, '\u0627\u0644\u0641\u0631\u0639': p.branch, '\u0627\u0644\u062e\u0635\u0645': t.d, '\u0627\u0644\u0635\u0627\u0641\u064a': t.net, '\u0627\u0644\u0645\u062f\u0641\u0648\u0639': p.paid, '\u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645': ME && ME.name, '\u0645\u0644\u0627\u062d\u0638\u0627\u062a': p.notes }, lines: lines, partyName: party ? party['\u0627\u0644\u0627\u0633\u0645'] : '', company: M.company, currency: M.currency };
 }
 var LASTINV = null;
@@ -545,8 +546,8 @@ function pgDoc(kind, keep) {
   CUR = kind; var S = kind === 'sale'; keep = !!(keep && S && POS.open);
   if (!DOC || DOC.kind !== kind) DOC = { kind: kind, lines: [{ item: '', qty: '', price: '' }], uid: uid(), pays: [{ m: '\u0646\u0642\u062f\u064a', t: '', a: '' }] };
   var br = ME.branch || lsGet('erp_br', '') || (branchOpts()[0] || [''])[0];
-  $('main').innerHTML = '<h2>' + (S ? '\u0641\u0648\u0627\u062a\u064a\u0631 \u0627\u0644\u0645\u0628\u064a\u0639\u0627\u062a' : '\u0641\u0648\u0627\u062a\u064a\u0631 \u0627\u0644\u0645\u0634\u062a\u0631\u064a\u0627\u062a') + '</h2><div class="tabs"><button class="tab on" id="dtab1" onclick="docTab(1)">\u0641\u0627\u062a\u0648\u0631\u0629 \u062c\u062f\u064a\u062f\u0629</button><button class="tab" id="dtab2" onclick="docTab(2)">\u0627\u0644\u0642\u0627\u0626\u0645\u0629 / \u0628\u062d\u062b</button></div>' +
-    '<div id="dnew" class="card"><div class="stbar noprint"><button class="btn alt" onclick="addLine()">+ سطر</button><span id="scbadge" class="pill off">الميزان: غير متصل</span>' + (S ? '<button class="btn" id="posb" onclick="posToggle()">🖐 شاشة اللمس (صور الأصناف)</button>' : '') + '<span class="lnhw"><button type="button" class="btn alt lnhbtn" title="خيارات الشاشة" onclick="lnhTog()">⚙ خيارات</button><span class="lnhpop" id="lnhpop" style="display:none">' + (S ? POS_TOOLS : '') + '<span class="lnhrow">🎨 ألوان رؤوس الفاتورة: <input type="color" id="lnhb" title="الخلفية" onchange="lnhColor()"><input type="color" id="lnhc" title="الخط" onchange="lnhColor()"><button type="button" class="btn sm alt" onclick="lnhColor(1)">↺ افتراضي</button></span><button type="button" class="btn sm" onclick="lnhTog()">✔ تم</button></span></span></div>' + (S ? '<div class="pbox pm-off" id="pbox"><div id="pos" class="p2items" style="display:none"></div><div class="p2split" id="p2split" style="display:none" title="اسحب لتكبير أو تصغير الفاتورة"></div><div class="p2cart">' : '') +
+  $('main').innerHTML = '<h2>' + (S ? '\u0641\u0648\u0627\u062a\u064a\u0631 \u0627\u0644\u0645\u0628\u064a\u0639\u0627\u062a' : '\u0641\u0648\u0627\u062a\u064a\u0631 \u0627\u0644\u0645\u0634\u062a\u0631\u064a\u0627\u062a') + '</h2><div class="tabs"><button class="tab on" id="dtab1" onclick="docTab(1)">\u0641\u0627\u062a\u0648\u0631\u0629 \u062c\u062f\u064a\u062f\u0629</button><button class="tab" id="dtab2" onclick="docTab(2)">\u0627\u0644\u0642\u0627\u0626\u0645\u0629 / \u0628\u062d\u062b</button>' + (can('hold') ? '<button class="tab" id="dtab3" onclick="docTab(3)">⏸ المعلقة<span id="d_heldt"></span></button>' : '') + '</div>' +
+    '<div id="dnew" class="card">' + docBanner() + '<div class="stbar noprint"><button class="btn alt" onclick="addLine()">+ سطر</button><span id="scbadge" class="pill off">الميزان: غير متصل</span>' + (S ? '<button class="btn" id="posb" onclick="posToggle()">🖐 شاشة اللمس (صور الأصناف)</button>' : '') + '<span class="lnhw"><button type="button" class="btn alt lnhbtn" title="خيارات الشاشة" onclick="lnhTog()">⚙ خيارات</button><span class="lnhpop" id="lnhpop" style="display:none">' + (S ? POS_TOOLS : '') + '<span class="lnhrow">🎨 ألوان رؤوس الفاتورة: <input type="color" id="lnhb" title="الخلفية" onchange="lnhColor()"><input type="color" id="lnhc" title="الخط" onchange="lnhColor()"><button type="button" class="btn sm alt" onclick="lnhColor(1)">↺ افتراضي</button></span><button type="button" class="btn sm" onclick="lnhTog()">✔ تم</button></span></span></div>' + (S ? '<div class="pbox pm-off" id="pbox"><div id="pos" class="p2items" style="display:none"></div><div class="p2split" id="p2split" style="display:none" title="اسحب لتكبير أو تصغير الفاتورة"></div><div class="p2cart">' : '') +
     '<div class="cust"><div class="crow"><input id="d_party" list="dl_party" placeholder="' + (S ? 'بحث عميل مسجل (اسم / موبايل) — فاضي = نقدي' : 'بحث مورد مسجل (اسم / موبايل)') + '" onchange="partyInfo()"><button class="btn sm" title="إضافة ' + (S ? 'عميل' : 'مورد') + ' جديد" onclick="quickParty()">+</button></div>' +
     (S ? '<label class="f2"><i>البائع / الكاشير</i><select id="d_rep"' + (ME.rep && ME.role !== 'admin' ? ' disabled' : '') + '>' + opts(repOpts(br), ME.rep || lsGet('erp_rep', ''), 'بدون') + '</select></label>' : '') + '</div>' +
     '<div id="pinfo" class="muted" style="min-height:18px"></div>' +
@@ -566,11 +567,13 @@ function pgDoc(kind, keep) {
     '<div id="paybox" class="paycard"></div>' +
     '<div class="hint muted">لو ماخترتش خزينة هيتحصّل كاش كامل على الخزينة الرئيسية.</div>' +
     '<label class="f2"><i>ملاحظات</i><input id="d_notes"></label><div class="totals" id="tots"></div>' +
-    '<div class="row actrow"><button class="btn gr" onclick="payPrint()">💵 دفع وطباعة</button><button class="btn" id="d_save" onclick="saveDoc(txAutoPr())">' + (S && txAutoPr(1) ? '🖨 حفظ وطباعة' : 'حفظ') + '</button><button class="btn alt" onclick="DOC=null;pgDoc(\'' + kind + '\',1)">تفريغ</button></div>' + (S ? '</div></div>' : '') + '</div>' +
-    '<div id="dlist" class="card" style="display:none"></div>';
+    '<div class="row actrow"><button class="btn gr" onclick="payPrint()">💵 دفع وطباعة</button><button class="btn" id="d_save" onclick="saveDoc(txAutoPr())">' + (DOC.editNo ? '✏ حفظ التعديل' : S && txAutoPr(1) ? '🖨 حفظ وطباعة' : 'حفظ') + '</button>' + (can('hold') && !DOC.editNo ? '<button class="btn alt" title="تعليق الفاتورة وفتح فاتورة جديدة" onclick="docHold()">⏸ تعليق</button><button class="btn alt" title="الفواتير المعلقة" onclick="heldOpen()">↩ استعادة<span id="d_heldn"></span></button>' : '') + (DOC.editNo ? '<button class="btn alt" onclick="docEditCancel()">إلغاء التعديل</button>' : '<button class="btn alt" onclick="DOC=null;pgDoc(\'' + kind + '\',1)">تفريغ</button>') + '</div>' + (S ? '</div></div>' : '') + '</div>' +
+    '<div id="dlist" class="card" style="display:none"></div><div id="dheld" class="card" style="display:none"></div>';
   if (S) { if (!keep) POS.open = false; posApply(); posSplitInit(); if (keep && POSM !== 'x') posDraw(); }
   if (S && !window.__lgPre) { window.__lgPre = 1; try { var lg0 = (window.TH && TH.logo) || logoSrc(); if (lg0) { var im0 = new Image(); im0.src = lg0; txLogoTrim(lg0); } } catch (e) {} }   // اللوجو يبقى جاهز قبل أول إيصال
+  if (DOC.hdr) { docHdrApply(DOC.hdr); delete DOC.hdr; } if (DOC.editNo && $('d_type')) $('d_type').disabled = true;
   DOC.pays.forEach(function (x) { if (!x.t) x.t = payDefTre(x.m, br); }); drawLines(); drawPays(); recalc(); scBadge();
+  if (can('hold')) heldRefresh(kind); heldBadge();
 }
 function treOpts(br) { return activeOf(M.treasuries).filter(function (t) { return !br || String(t['\u0627\u0644\u0641\u0631\u0639']) === String(br); }).map(function (t) { return [t['\u0643\u0648\u062f'], t['\u0627\u0644\u0627\u0633\u0645']]; }); }
 function partyInfo() {
@@ -592,7 +595,7 @@ function drawLines() {
   txAfterLines();
 }
 function lineDisc(i, k, v) {
-  var l = DOC.lines[i], g = (Number(l.qty) || 0) * (Number(l.price) || 0);
+  var l = DOC.lines[i], g = lnG(l);
   if (k === 'lp') { l.lp = v; l.ld = v === '' ? '' : (g * Math.min(100, Number(v) || 0) / 100).toFixed(2); var e = $('ld' + i); if (e) e.value = l.ld; }
   else { l.ld = v; l.lp = (v === '' || !g) ? '' : String(Math.round((Number(v) || 0) / g * 10000) / 100); var e2 = $('lp' + i); if (e2) e2.value = l.lp; }
   var t = $('t' + i); if (t) t.textContent = fm(lnVal(l)); recalc();
@@ -665,11 +668,12 @@ function wqCell(l, i) {
 function wqMode(i, m) { var l = SL[i]; if (!l) return; l.qm = m; if (m !== 'n') lsSet('erp_qm_w', m); if (m === 'w2') l.qty = qmDiff(l); drawSL(0); }
 function wqW(i, k, v) { var l = SL[i]; if (!l) return; l[k] = v; l.qty = qmDiff(l); var q = $('sq' + i); if (q) q.value = l.qty; var d = $('swd' + i); if (d) d.textContent = l.qty === '' ? '—' : txN(l.qty, 3); }
 function wqTake(i, k) { var w = scGrab(); if (w == null) return; if (k === 'qty') { SL[i].qty = w; var q = $('sq' + i); if (q) q.value = w; return; } var e = $('s' + k + '_' + i); if (e) e.value = w; wqW(i, k, w); }
-function lnVal(l) { return Math.max(0, (Number(l.qty) || 0) * (Number(l.price) || 0) - (Number(l.ld) || 0)); }
-function docTotals() { var g = 0, ld = 0; DOC.lines.forEach(function (l) { var gr = (Number(l.qty) || 0) * (Number(l.price) || 0); g += gr; ld += Math.min(Math.max(Number(l.ld) || 0, 0), gr); }); var d = Math.min(ld + Math.max(Number(val('d_disc')) || 0, 0), g), net = g - d, paid = payTotal(); return { g: g, d: d, net: net, paid: paid, rem: net - paid }; }
+function lnG(l) { var q = Math.round(((Number(l.qty) || 0) + 1e-9) * 1000) / 1000, p = Math.round(((Number(l.price) || 0) + 1e-9) * 100) / 100; return Math.round((q * p + 1e-9) * 100) / 100; }   // نفس تقريب السيرفر لكل سطر (علشان «سداد كامل» يطابق الصافي)
+function lnVal(l) { return Math.max(0, lnG(l) - (Number(l.ld) || 0)); }
+function docTotals() { var g = 0, ld = 0; DOC.lines.forEach(function (l) { var gr = lnG(l); g += gr; ld += Math.min(Math.max(Number(l.ld) || 0, 0), gr); }); g = Math.round(g * 100) / 100; var d = Math.round(Math.min(ld + Math.max(Number(val('d_disc')) || 0, 0), g) * 100) / 100, net = Math.round((g - d) * 100) / 100, paid = payTotal(); return { g: g, d: d, net: net, paid: paid, rem: Math.round((net - paid) * 100) / 100 }; }
 function discPct() { var g = docTotals0(); $('d_disc').value = g.base ? (g.base * Math.min(100, Number(val('d_discp')) || 0) / 100).toFixed(2) : ''; recalc(); }
 function discVal() { var g = docTotals0(); $('d_discp').value = g.base && Number(val('d_disc')) ? String(Math.round(Number(val('d_disc')) / g.base * 10000) / 100) : ''; recalc(); }
-function docTotals0() { var g = 0, ld = 0; DOC.lines.forEach(function (l) { var gr = (Number(l.qty) || 0) * (Number(l.price) || 0); g += gr; ld += Math.min(Math.max(Number(l.ld) || 0, 0), gr); }); return { g: g, ld: ld, base: g - ld }; }
+function docTotals0() { var g = 0, ld = 0; DOC.lines.forEach(function (l) { var gr = lnG(l); g += gr; ld += Math.min(Math.max(Number(l.ld) || 0, 0), gr); }); return { g: g, ld: ld, base: g - ld }; }
 function recalc() { if (!$('tots')) return; payHead(); var q0 = 0; DOC.lines.forEach(function (l) { q0 += Number(l.qty) || 0; }); var t0 = docTotals(); if ($('t_g')) { var nI = 0, qP = 0, qW = 0; DOC.lines.forEach(function (l) { var qq = Number(l.qty) || 0; if (!qq) return; nI++; var it = l.code ? byCode(M.items, l.code) : resolveItem(l.item); if (it && it['يُوزن'] === 'نعم') qW += qq; else qP += qq; }); $('t_n').textContent = nI; $('t_q').textContent = fm(qP, qP % 1 ? 2 : 0); $('t_w').textContent = fm(qW, 3).replace(/\.?0+$/, ''); $('t_g').textContent = fm(t0.g); $('t_net').textContent = fm(t0.net); } var t = docTotals(); $('tots').innerHTML = '<span>\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a: <b>' + fm(t.g) + '</b></span><span>\u0627\u0644\u0635\u0627\u0641\u064a: <b>' + fm(t.net) + '</b></span><span>\u0627\u0644\u0645\u062f\u0641\u0648\u0639: <b>' + fm(t.paid) + '</b></span><span>\u0627\u0644\u0645\u062a\u0628\u0642\u064a (\u0622\u062c\u0644): <b class="' + (t.rem > 0.005 ? 'bad' : '') + '">' + fm(t.rem) + '</b></span>'; }
 var PAYM = ['نقدي', 'فيزا (Paymob)', 'فيزا (ماكينة)', 'إنستاباي', 'تحويل', 'شيك', 'محفظة إلكترونية'];
 function payTotal() { return (DOC && DOC.pays || []).reduce(function (a, x) { return a + (Number(x.a) || 0); }, 0); }
@@ -737,13 +741,15 @@ function saveDoc(print) {
   if (bad) return toast(bad, true); if (!lines.length) return toast('\u0623\u0636\u0641 \u0635\u0646\u0641 \u0648\u0627\u062d\u062f \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644', true);
   var party = resolveParty(DOC.kind, val('d_party')), t = docTotals();
   if (val('d_party').trim() && !party) return toast((S ? '\u0627\u0644\u0639\u0645\u064a\u0644' : '\u0627\u0644\u0645\u0648\u0631\u062f') + ' \u063a\u064a\u0631 \u0645\u0633\u062c\u0644 \u2014 \u0627\u0645\u0633\u062d \u0627\u0644\u062e\u0627\u0646\u0629 \u0623\u0648 \u0623\u0636\u0641\u0647 \u0627\u0644\u0623\u0648\u0644', true);
-  if (t.rem > 0.005 && !party) return toast('\u0627\u0644\u0622\u062c\u0644 \u0645\u062d\u062a\u0627\u062c ' + (S ? '\u0639\u0645\u064a\u0644' : '\u0645\u0648\u0631\u062f') + ' \u0645\u0633\u062c\u0644', true);
+  if (t.rem > 0.005 && !party) return docNoCredit(print, t);
   var pays = DOC.pays.filter(function (x) { return Number(x.a) > 0; }); for (var pi = 0; pi < pays.length; pi++) if (!pays[pi].t) return toast('\u0627\u062e\u062a\u0627\u0631 \u062e\u0632\u064a\u0646\u0629 \u0644\u0637\u0631\u064a\u0642\u0629 \u0627\u0644\u062f\u0641\u0639: ' + pays[pi].m, true); for (var qi = 0; qi < pays.length; qi++) if (/Paymob/.test(pays[qi].m) && !pays[qi].paid) return toast('دفعة الفيزا (Paymob) لسه ما اتأكدتش — اضغط 💳 ادفع', true); if (t.paid > t.net + 0.005) return toast('\u0627\u0644\u0645\u062f\u0641\u0648\u0639 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0627\u0641\u064a \u0627\u0644\u0641\u0627\u062a\u0648\u0631\u0629', true);
   var p = { uid: DOC.uid, date: val('d_date'), type: val('d_type'), branch: val('d_br'), warehouse: val('d_wh'), party: party ? party['\u0643\u0648\u062f'] : '', cc: val('d_cc'), discount: t.d, paid: Math.min(t.paid, t.net), pays: pays.map(function (x) { return { treasury: x.t, method: x.m, amount: Number(x.a), ref: x.ref || '' }; }), notes: val('d_notes'), lines: lines }; if (S && $('d_rep')) { p.rep = val('d_rep'); if (p.rep) lsSet('erp_rep', p.rep); }
+  if (DOC.heldNo) p.heldNo = DOC.heldNo; var hNo = DOC.heldNo || '', hLid = DOC.heldLid || '', hK = DOC.kind;
   var rcp = print ? docRcpt(S, p, t, party) : null;
-  if (rcp) return txPrintFirst(S, p, rcp, (S ? 'فاتورة مبيعات ' : 'فاتورة مشتريات ') + fm(t.net) + (party ? ' - ' + party['الاسم'] : ''));
+  if (DOC.editNo) return purEditSave(p, rcp, t);
+  if (rcp) { heldAfterSave(hK, hNo, hLid); return txPrintFirst(S, p, rcp, (S ? 'فاتورة مبيعات ' : 'فاتورة مشتريات ') + fm(t.net) + (party ? ' - ' + party['الاسم'] : '')); }
   submitDoc(S ? 'saveSale' : 'savePurchase', p, (S ? '\u0641\u0627\u062a\u0648\u0631\u0629 \u0645\u0628\u064a\u0639\u0627\u062a ' : '\u0641\u0627\u062a\u0648\u0631\u0629 \u0645\u0634\u062a\u0631\u064a\u0627\u062a ') + fm(t.net) + (party ? ' - ' + party['\u0627\u0644\u0627\u0633\u0645'] : '')).then(function (r) {
-    var k = DOC.kind; DOC = null;
+    var k = DOC.kind; DOC = null; heldAfterSave(hK, hNo, hLid);
     if (r.queued) { toast('\u0627\u062a\u062d\u0641\u0638\u062a \u0623\u0648\u0641\u0644\u0627\u064a\u0646 \u0648\u0647\u062a\u062a\u0632\u0627\u0645\u0646 \u0623\u0648\u0644 \u0645\u0627 \u0627\u0644\u0646\u062a \u064a\u0631\u062c\u0639'); if (rcp) { rcp.hdr['\u0631\u0642\u0645'] = '\u0623\u0648\u0641\u0644\u0627\u064a\u0646'; LASTINV = { kind: k, r: rcp }; printHtml(invPrintHtml(k, rcp), getPF()); } pgDoc(k, 1); return; }
     toast('\u0627\u062a\u0633\u062c\u0644\u062a: ' + r.no + (r.dup ? ' (\u0643\u0627\u0646\u062a \u0645\u062a\u0633\u062c\u0644\u0629)' : '')); loadMaster(true).catch(function () {});
     if (rcp) { rcp.hdr['\u0631\u0642\u0645'] = r.no; LASTINV = { kind: k, r: rcp }; printHtml(invPrintHtml(k, rcp), getPF()); } pgDoc(k, 1);
@@ -761,8 +767,8 @@ function txPrintFirst(S, p, rcp, label) {
   apiBg(S ? 'saveSale' : 'savePurchase', p).then(function (r) { toast('اتسجلت: ' + r.no + (r.dup ? ' (كانت متسجلة)' : '')); loadMaster(true).catch(function () {}); },
     function (e) { if (e && e.net) { var q = getQ(); q.push({ fn: S ? 'saveSale' : 'savePurchase', payload: p, label: label, t: Date.now() }); setQ(q); toast('اتحفظت أوفلاين وهتتزامن أول ما النت يرجع'); return; } fail(e); });
 }
-function docTab(n) { if (n === 2 && POS.open) { var tb = document.querySelector('#dnew .stbar > .tabs'); if (tb) { tb.classList.remove('instbar'); $('main').insertBefore(tb, $('dnew')); var h2 = document.querySelector('#main > h2'); if (h2) h2.style.display = ''; } } else if (n === 1 && POS.open) setTimeout(posTop, 0);
-  $('dnew').style.display = n === 1 ? '' : 'none'; $('dlist').style.display = n === 2 ? '' : 'none'; $('dtab1').className = 'tab' + (n === 1 ? ' on' : ''); $('dtab2').className = 'tab' + (n === 2 ? ' on' : ''); if (n === 2) docList(); }
+function docTab(n) { if ((n === 2 || n === 3) && POS.open) { var tb = document.querySelector('#dnew .stbar > .tabs'); if (tb) { tb.classList.remove('instbar'); $('main').insertBefore(tb, $('dnew')); var h2 = document.querySelector('#main > h2'); if (h2) h2.style.display = ''; } } else if (n === 1 && POS.open) setTimeout(posTop, 0);
+  $('dnew').style.display = n === 1 ? '' : 'none'; $('dlist').style.display = n === 2 ? '' : 'none'; $('dtab1').className = 'tab' + (n === 1 ? ' on' : ''); $('dtab2').className = 'tab' + (n === 2 ? ' on' : ''); if ($('dheld')) { $('dheld').style.display = n === 3 ? '' : 'none'; $('dtab3').className = 'tab' + (n === 3 ? ' on' : ''); } if (n === 2) docList(); if (n === 3) heldTab(); }
 function docList() {
   var S = DOC.kind === 'sale', box = $('dlist'); if (!$('lf')) box.innerHTML = dateRange('l', td(), td(), '<label>\u0628\u062d\u062b<input id="lq" placeholder="\u0631\u0642\u0645 / ' + (S ? '\u0639\u0645\u064a\u0644' : '\u0645\u0648\u0631\u062f') + '"></label><button class="btn" onclick="docList()">\u0639\u0631\u0636</button>') + '<div id="lres"></div>';
   api('listInvoices', DOC.kind, val('lf'), val('lt'), val('lq')).then(function (rows) {
@@ -772,10 +778,157 @@ function docList() {
 function viewInvoice(kind, no, printNow) {
   api('getInvoice', kind, no).then(function (r) {
     var html = invHtml(kind, r); LASTINV = { kind: kind, r: r }; if (printNow) return printHtml(invPrintHtml(kind, r), getPF());
-    modal('\u0641\u0627\u062a\u0648\u0631\u0629 ' + no, html + '<div class="row noprint"><button class="btn" onclick="printInvLast()">\u0637\u0628\u0627\u0639\u0629</button>' + pfSel() + (can(kind === 'sale' ? 'sales' : 'purchases') && r.hdr['\u0627\u0644\u062d\u0627\u0644\u0629'] === '\u0645\u0639\u062a\u0645\u062f' ? '<button class="btn danger" onclick="revInv(\'' + kind + '\',\'' + no + '\')">\u0639\u0643\u0633 / \u0625\u0644\u063a\u0627\u0621 \u0627\u0644\u0641\u0627\u062a\u0648\u0631\u0629</button>' : '') + '</div>', true); attAfter(kind, no);
+    modal('\u0641\u0627\u062a\u0648\u0631\u0629 ' + no, html + '<div class="row noprint"><button class="btn" onclick="printInvLast()">\u0637\u0628\u0627\u0639\u0629</button>' + pfSel() + (can(kind === 'sale' ? 'sales' : 'purchases') && r.hdr['\u0627\u0644\u062d\u0627\u0644\u0629'] === '\u0645\u0639\u062a\u0645\u062f' ? '<button class="btn danger" onclick="revInv(\'' + kind + '\',\'' + no + '\')">\u0639\u0643\u0633 / \u0625\u0644\u063a\u0627\u0621 \u0627\u0644\u0641\u0627\u062a\u0648\u0631\u0629</button>' : '') + (kind === 'purchase' && can('purchases') && can('pur_edit') && r.hdr['الحالة'] === 'معتمد' && r.hdr['النوع'] === 'فاتورة' ? '<button class="btn" onclick="purEdit(\'' + no + '\')">✏ تعديل الفاتورة</button>' : '') + '</div>', true); attAfter(kind, no);
   }).catch(err);
 }
 function revInv(kind, no) { if (!confirm('\u0647\u064a\u062a\u0639\u0645\u0644 \u0645\u0633\u062a\u0646\u062f \u0639\u0643\u0633\u064a (\u0645\u0631\u062a\u062c\u0639) \u0648\u062a\u0631\u062c\u0639 \u0627\u0644\u0643\u0645\u064a\u0627\u062a \u0648\u0627\u0644\u0642\u064a\u0648\u062f. \u0645\u062a\u0623\u0643\u062f\u061f')) return; api('reverseInvoice', kind, no).then(function (r) { closeModal(); toast('\u0627\u062a\u0639\u0643\u0633\u062a \u2014 \u0645\u0633\u062a\u0646\u062f ' + r.no); docList(); }).catch(err); }
+// ===== تعليق الفواتير واستعادتها (مبيعات / مشتريات) =====
+// التعليق بيتحفظ على الجهاز الأول (مفيش حاجة تضيع لو النت قطع) وبيتبعت للسيرفر في الخلفية، والكاشير يكمّل على فاتورة جديدة على طول.
+var HELD = { sale: null, purchase: null, t: {}, fly: {} };
+function heldQ() { return lsGet('erp_heldq', []); }
+function heldSetQ(q) { lsSet('erp_heldq', q); }
+function docHasLines(d) { return !!(d && (d.lines || []).some(function (l) { return l.item || Number(l.qty) > 0; })); }
+function docBanner() {
+  if (!DOC) return '';
+  if (DOC.editNo) return '<div class="editbar noprint">✏ <b>بتعدّل فاتورة المشتريات ' + esc(DOC.editNo) + '</b> — «حفظ التعديل» هيستبدلها بنفس الرقم، والمخزون والتكلفة والمورد والخزينة هيتعدلوا.</div>';
+  if (DOC.heldNo || DOC.heldLid) return '<div class="editbar hb noprint">↩ فاتورة مفتوحة من المعلقة ' + esc(DOC.heldNo || '(على الجهاز ده)') + ' — كمّلها واحفظ، أو علّقها تاني.</div>';
+  return '';
+}
+function docHdrRead() { var g = function (id) { var e = $(id); return e ? e.value : ''; }; return { party: g('d_party'), date: g('d_date'), type: g('d_type'), br: g('d_br'), wh: g('d_wh'), cc: g('d_cc'), notes: g('d_notes'), disc: g('d_disc'), discp: g('d_discp'), rep: g('d_rep') }; }
+function docHdrApply(h) {
+  var s = function (id, v) { var e = $(id); if (e && v != null && v !== '' && !e.disabled) e.value = v; };
+  s('d_br', h.br); s('d_wh', h.wh || (h.br ? defWh(h.br) : '')); if (DOC.editNo) s('d_date', h.date);
+  s('d_type', h.type); s('d_cc', h.cc); s('d_notes', h.notes); s('d_rep', h.rep); s('d_disc', h.disc); s('d_discp', h.discp);
+  if (h.party && $('d_party')) { $('d_party').value = h.party; partyInfo(); }
+}
+// after = 1: تعليق الفاتورة اللي على الشاشة قبل فتح واحدة معلقة (من غير ما نرسم الشاشة)
+function docHold(after) {
+  if (!DOC) return; if (DOC.editNo) return toast('مينفعش تعلّق فاتورة بتتعدل', true);
+  var S = DOC.kind === 'sale', lines = DOC.lines.filter(function (l) { return l.item || Number(l.qty) > 0; });
+  if (!lines.length) return toast('الفاتورة فاضية — مفيش حاجة تتعلق', true);
+  if (DOC.pays.some(function (x) { return x.paid; })) return toast('فيه دفعة فيزا اتأكدت — احفظ الفاتورة الأول', true);
+  var t = docTotals(), h = docHdrRead(), n = lines.filter(function (l) { return Number(l.qty) > 0; }).length;
+  var it = { kind: DOC.kind, no: DOC.heldNo || '', lid: 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), t: Date.now(), user: ME && ME.name,
+    doc: { v: 1, uid: DOC.uid, lines: JSON.parse(JSON.stringify(lines)), pays: DOC.pays.map(function (x) { return { m: x.m, t: x.t, a: x.a }; }), credit: !!DOC.credit, dl: DOC.dl || '', hdr: h },
+    meta: { total: t.net, party: h.party.trim() || (S ? 'نقدي' : ''), count: n } };
+  var q = heldQ().filter(function (x) { return !DOC.heldLid || x.lid !== DOC.heldLid; }); q.push(it); heldSetQ(q);
+  var k = DOC.kind; DOC = null; if (!after) { pgDoc(k, 1); toast('⏸ اتعلقت — ترجعها من «↩ استعادة»'); }
+  heldSend(it);
+}
+function heldSend(it) {
+  if (HELD.fly[it.lid] || !online() || !TK) { heldBadge(); return Promise.resolve(); }
+  HELD.fly[it.lid] = 1;
+  return apiBg('holdDoc', it.kind, it.doc, it.meta, it.no).then(function (r) {
+    delete HELD.fly[it.lid]; heldSetQ(heldQ().filter(function (x) { return x.lid !== it.lid; }));
+    if (DOC && DOC.heldLid === it.lid) { DOC.heldLid = ''; DOC.heldNo = r.no; }
+    heldRefresh(it.kind, 1);
+  }, function (e) {
+    delete HELD.fly[it.lid];
+    if (!e.net) { var q = heldQ(); q.forEach(function (x) { if (x.lid === it.lid) x.err = e.message; }); heldSetQ(q); toast('التعليق ما اتبعتش للسيرفر: ' + e.message + ' — الفاتورة محفوظة على الجهاز ده في «المعلقة»', true); }
+    heldBadge();
+  });
+}
+function heldRefresh(kind, force) {
+  if (!can('hold') || !TK) return Promise.resolve();
+  heldQ().forEach(function (x) { if (!x.err) heldSend(x); });
+  if (!force && HELD[kind] && Date.now() - (HELD.t[kind] || 0) < 60000) { heldBadge(); return Promise.resolve(HELD[kind]); }
+  HELD.t[kind] = Date.now();
+  return apiBg('heldList', kind, {}).then(function (rows) { HELD[kind] = rows || []; heldBadge(); if ($('heldl') && (!$('heldst') || $('heldst').value === 'معلقة')) heldDrawList(); return rows; }, function () { heldBadge(); });
+}
+// المعلقة = اللي على السيرفر + اللي لسه على الجهاز (النسخة اللي على الجهاز أحدث)
+function heldItems(kind) {
+  var q = heldQ().filter(function (x) { return x.kind === kind; }), upd = {};
+  q.forEach(function (x) { if (x.no) upd[x.no] = 1; });
+  var loc = q.map(function (x) { var d = new Date(x.t); return { no: x.no, lid: x.lid, local: 1, err: x.err || '', kind: x.kind, date: td(), time: ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2), user: x.user || '', party: x.meta.party, total: x.meta.total, count: x.meta.count || (x.doc.lines || []).length, doc: x.doc }; });
+  return loc.concat((HELD[kind] || []).filter(function (r) { return !upd[r.no]; }));
+}
+function heldBadge() {
+  var k = DOC ? DOC.kind : CUR; if (k !== 'sale' && k !== 'purchase') return;
+  var n = heldItems(k).length, h = n ? '<span class="heldn">' + n + '</span>' : '';
+  ['d_heldn', 'd_heldt'].forEach(function (id) { var e = $(id); if (e) e.innerHTML = h; });
+}
+function heldOpen() {
+  if ($('dheld')) $('dheld').innerHTML = '';
+  modal('الفواتير المعلقة — ' + (CUR === 'sale' ? 'المبيعات' : 'المشتريات'), '<div id="heldl"></div>', true); heldDrawList(); heldRefresh(CUR, 1);
+}
+function heldTab() {
+  $('dheld').innerHTML = '<div class="row noprint"><label>الحالة<select id="heldst" onchange="heldTab2()">' + opts([['معلقة', 'المعلقة دلوقتي'], ['اتحفظت', 'اتحفظت (اتعملت فاتورة)'], ['ملغية', 'ملغية'], ['all', 'الكل']], 'معلقة') + '</select></label><span id="heldd" style="display:none">' + dateRange('hd', td(), td(), '') + '</span><button class="btn" onclick="heldTab2(1)">عرض</button></div><div id="heldl"></div>';
+  heldDrawList(); heldRefresh(CUR, 1);
+}
+function heldTab2(go) { var st = val('heldst'); $('heldd').style.display = st === 'معلقة' ? 'none' : ''; if (st === 'معلقة' || go) heldDrawList(); }
+function heldDrawList() {
+  var box = $('heldl'); if (!box) return; var S = CUR === 'sale', st = $('heldst') ? val('heldst') : 'معلقة';
+  if (st !== 'معلقة') {
+    box.innerHTML = '<p class="muted">جاري التحميل...</p>';
+    return api('heldList', CUR, { status: st, from: val('hdf'), to: val('hdt') }).then(function (rows) {
+      box.innerHTML = rows.length ? tbl(['رقم', 'التاريخ', 'الوقت', 'علّقها', S ? 'العميل' : 'المورد', 'عدد الأصناف', 'الإجمالي', 'الحالة', 'رقم الفاتورة', 'آخر تعديل'], rows.map(function (r) { return [r.no, r.date, r.time, r.user, r.party || '—', r.count, Number(r.total), r.status, r.inv || '—', (r.at || '') + (r.by ? ' • ' + r.by : '')]; }), { title: 'الفواتير المعلقة' }) : '<p class="muted">مفيش فواتير بالحالة دي في الفترة دي.</p>';
+    }).catch(err);
+  }
+  var rows = heldItems(CUR);
+  box.innerHTML = rows.length ? tbl(['رقم', 'الوقت', 'علّقها', S ? 'العميل' : 'المورد', 'عدد الأصناف', 'الإجمالي', ''], rows.map(function (r) {
+    var k = esc(r.no || r.lid), x = [{ h: r.no ? esc(r.no) + (r.local ? ' <span class="muted">(تعديل على الجهاز)</span>' : '') : '<span class="muted">على الجهاز' + (r.err ? ' ⚠ ' + esc(r.err) : ' — هتتبعت أول ما النت يرجع') + '</span>', v: r.no || 'على الجهاز' }, (r.date !== td() ? r.date + ' ' : '') + r.time, r.user, r.party || '—', r.count, Number(r.total),
+      { h: '<button class="btn sm gr" onclick="heldRestore(\'' + k + '\')">↩ استعادة</button> <button class="btn sm danger" onclick="heldCancel(\'' + k + '\')">✕ إلغاء</button>', v: '' }];
+    return x;
+  }), { title: 'الفواتير المعلقة', noexp: 1 }) : '<p class="muted">مفيش فواتير معلقة.</p>';
+}
+function heldFind(key) { return heldItems(CUR).filter(function (r) { return (r.no || r.lid) === key || r.lid === key; })[0]; }
+function heldRestore(key) {
+  var x = heldFind(key); if (!x || !x.doc) return toast('مش لاقي الفاتورة المعلقة — حدّث القائمة', true);
+  if (DOC && DOC.kind === CUR && DOC.editNo) return toast('خلّص تعديل الفاتورة الأول أو اضغط «إلغاء التعديل»', true);
+  var same = DOC && ((x.no && DOC.heldNo === x.no) || (x.lid && DOC.heldLid === x.lid));
+  if (!same && DOC && DOC.kind === CUR && docHasLines(DOC)) { if (!confirm('الفاتورة اللي على الشاشة فيها أصناف — هتتعلق الأول، وبعدين المعلقة تفتح. موافق؟')) return; docHold(1); }
+  var d = x.doc;
+  DOC = { kind: CUR, lines: d.lines && d.lines.length ? d.lines : [{ item: '', qty: '', price: '' }], uid: d.uid || uid(), pays: d.pays && d.pays.length ? d.pays : [{ m: 'نقدي', t: '', a: '' }], credit: !!d.credit, dl: d.dl || '', hdr: d.hdr || {}, heldNo: x.no || '', heldLid: x.local ? x.lid : '' };
+  closeModal(); pgDoc(CUR, 1); toast('↩ اتفتحت ' + (x.no || 'الفاتورة المعلقة') + ' — كمّلها واحفظ');
+}
+function heldCancel(key) {
+  var x = heldFind(key); if (!x) return;
+  if (!confirm('إلغاء الفاتورة المعلقة ' + (x.no || '') + ' (' + (x.party || '') + ' • ' + fm(x.total) + ')؟ مش هتظهر في المعلقة تاني.')) return;
+  var dropLocal = function () { heldSetQ(heldQ().filter(function (q) { return q.lid !== x.lid && (!x.no || q.no !== x.no); })); if (DOC && ((x.no && DOC.heldNo === x.no) || (x.lid && DOC.heldLid === x.lid))) { DOC.heldNo = ''; DOC.heldLid = ''; } };
+  if (!x.no) { dropLocal(); heldBadge(); heldDrawList(); return toast('اتلغت'); }
+  api('heldDel', x.no).then(function () { dropLocal(); HELD[CUR] = (HELD[CUR] || []).filter(function (r) { return r.no !== x.no; }); heldBadge(); heldDrawList(); toast('اتلغت ' + x.no); }).catch(err);
+}
+function heldAfterSave(kind, no, lid) {
+  if (!no && !lid) return;
+  heldSetQ(heldQ().filter(function (q) { return (!lid || q.lid !== lid) && (!no || q.no !== no); }));
+  HELD[kind] = (HELD[kind] || []).filter(function (r) { return !no || r.no !== no; }); heldBadge();
+}
+// الحفظ بمتبقي من غير عميل/مورد مسجل: بدل رسالة الخطأ، اختيارات واضحة
+function docNoCredit(print, t) {
+  var S = DOC.kind === 'sale', W = S ? 'عميل' : 'مورد', none = !(t.paid > 0.005);
+  modal('المتبقي ' + fm(t.rem) + ' مش متحصّل', '<p>' + (none ? 'مفيش مبلغ مدفوع' : 'المدفوع ' + fm(t.paid) + ' من ' + fm(t.net)) + '، و' + (S ? 'العميل نقدي (مش مسجل)' : 'المورد مش مسجل') + '. الآجل محتاج ' + W + ' مسجل. تحب تعمل إيه؟</p>' +
+    '<div class="row"><button class="btn gr" onclick="closeModal();payFull();saveDoc(' + (print ? 'true' : 'false') + ')">💵 سداد كامل ' + fm(t.net) + ' وحفظ</button>' +
+    (can('hold') && !DOC.editNo ? '<button class="btn alt" onclick="closeModal();docHold()">⏸ تعليق الفاتورة</button>' : '') +
+    '<button class="btn alt" onclick="closeModal();var e=$(\'d_party\');if(e)e.focus()">اختار ' + W + ' للآجل</button><button class="btn alt" onclick="closeModal()">رجوع</button></div>');
+}
+// ===== تعديل فاتورة شراء محفوظة (بنفس الرقم) =====
+function purEdit(no) {
+  var r = LASTINV && LASTINV.r, h = r && r.hdr; if (!h || String(h['رقم']) !== String(no)) return toast('افتح الفاتورة تاني', true);
+  if (DOC && DOC.kind === 'purchase' && !DOC.editNo && docHasLines(DOC) && !confirm('فيه فاتورة مشتريات مفتوحة على الشاشة' + (can('hold') ? ' — هتتعلق' : ' وهتتمسح') + '. موافق؟')) return;
+  if (DOC && DOC.kind === 'purchase' && !DOC.editNo && docHasLines(DOC) && can('hold')) docHold(1);
+  var lines = (r.lines || []).map(function (l) {
+    var it = byCode(M.items, l.item), o = { item: it ? it['الاسم'] : l.name, code: l.item, unit: l.unit || '', qm: l.qm || qmDef(it) };
+    if (l.unit && Number(l.uqty) > 0) { o.qty = String(l.uqty); o.price = String(Math.round(Number(l.total) / Number(l.uqty) * 100) / 100); } else { o.qty = String(l.qty); o.price = String(l.price); }
+    if (o.qm === 'w2') { o.w1 = l.w1; o.w2 = l.w2; } return o;
+  });
+  var tre = String(h['الخزينة'] || ''), meth = String(h['طريقة الدفع'] || ''), paid = Number(h['المدفوع']) || 0, pays = [];
+  if (tre.indexOf(':') > -1) { var ms = meth.split(' + '); tre.split('|').forEach(function (x, i) { var a = x.split(':'); pays.push({ m: String(ms[i] || '').split(':')[0].trim() || 'نقدي', t: a[0], a: String(Number(a[1]) || '') }); }); }
+  else if (paid > 0) pays.push({ m: PAYM.indexOf(meth) > -1 ? meth : 'نقدي', t: tre, a: String(paid) });
+  if (!pays.length) pays = [{ m: 'نقدي', t: '', a: '' }];
+  DOC = { kind: 'purchase', lines: lines.length ? lines : [{ item: '', qty: '', price: '' }], uid: uid(), pays: pays, editNo: String(no), credit: paid < (Number(h['الصافي']) || 0) - 0.005,
+    hdr: { party: r.partyName || '', date: String(h['التاريخ'] || '').slice(0, 10), type: 'فاتورة', br: h['الفرع'], wh: h['المخزن'], cc: h['مركز التكلفة'], notes: h['ملاحظات'] || '', disc: Number(h['الخصم']) ? String(h['الخصم']) : '' } };
+  closeModal(); if (CUR !== 'purchase') go('purchase'); else pgDoc('purchase');
+}
+function docEditCancel() { if (!confirm('إلغاء التعديل؟ الفاتورة هتفضل زي ما هي.')) return; DOC = null; pgDoc(CUR); }
+function purEditSave(p, rcp, t) {
+  var no = DOC.editNo; if (!confirm('هيتم استبدال فاتورة ' + no + ' بالبيانات اللي على الشاشة (الصافي ' + fm(t.net) + ')، والمخزون والتكلفة والمورد والخزينة هيتعدلوا. متأكد؟')) return;
+  delete p.uid; delete p.heldNo;
+  api('editPurchase', no, p).then(function (r) {
+    DOC = null; toast('✏ اتعدلت ' + r.no + (r.cogsAdj ? ' (فرق تكلفة المباع ' + fm(r.cogsAdj) + ')' : '')); loadMaster(true).catch(function () {});
+    if (rcp) { rcp.hdr['رقم'] = r.no; LASTINV = { kind: 'purchase', r: rcp }; printHtml(invPrintHtml('purchase', rcp), getPF()); }
+    pgDoc('purchase');
+  }).catch(err);
+}
 
 // ===== ERP client: vouchers, journal, stock, drawer =====
 function acctOpts(list) { return list.map(function (a) { return '<option value="' + esc(a['\u0643\u0648\u062f'] + ' - ' + a['\u0627\u0644\u0627\u0633\u0645']) + '"></option>'; }).join(''); }
