@@ -2818,6 +2818,8 @@ var VS = (function(){
       var a = ayah || (m !== m0 && nums.length === 1 ? nums[0] : null);
       function res(s){ return a && a >= 1 && a <= SURA_AYAT[s - 1] ? { type: 'ayah', s: s, a: a } : { type: 'sura', s: s }; }
       var sure = m[0].sc <= 0.2 && (m.length === 1 || m[1].sc - m[0].sc >= 0.12);
+      // كلام طويل من غير كلمة «سورة»: ممكن يكون آية فيها كلمة زي اسم سورة («الحمد لله الذي...») — منفتحش لوحدنا
+      if (sure && ws.length >= 3 && !/(^| )(سوره|صوره|سور)( |$)/.test(t)) sure = false;
       if (sure){
         if (a && a > SURA_AYAT[m[0].s - 1]) return { sure: res(m[0].s), msg: 'سورة ' + SURAS[m[0].s - 1] + ' آياتها ' + arNum(SURA_AYAT[m[0].s - 1]) + ' بس — هفتحلك أولها' };
         return { sure: res(m[0].s) };
@@ -2840,7 +2842,7 @@ var VS = (function(){
     if (r.type === 'page') return 'صفحة ' + arNum(r.p);
     if (r.type === 'juz') return 'الجزء ' + arNum(r.n) + ' — من صفحة ' + arNum(juzStart(r.n));
     if (r.type === 'sura') return 'سورة ' + SURAS[r.s - 1] + ' — صفحة ' + arNum(SURA_START[r.s - 1]);
-    return 'سورة ' + SURAS[r.s - 1] + ' — آية ' + arNum(r.a);
+    return 'سورة ' + SURAS[r.s - 1] + ' — آية ' + arNum(r.a) + (r.p ? ' • صفحة ' + arNum(r.p) : '');
   }
   // صفحة الآية: من المصحف المتنزل لو موجود، وإلا من نفس مصدر صفحات المصحف
   function ayahPage(s, a){
@@ -2878,6 +2880,7 @@ var VS = (function(){
   function openRes(r){
     if (busyOpen) return;
     if (ctx === 'surahs' && (r.type === 'sura' || r.type === 'ayah')){ close(); pickSurah(r.s); return; }
+    if (r.type === 'ayah' && r.p){ close(); openAt(r.p, r.s + ':' + r.a); return; }
     if (r.type === 'ayah'){
       busyOpen = true; st('بدوّر على الآية...');
       ayahPage(r.s, r.a).then(function(pg){
@@ -2889,6 +2892,77 @@ var VS = (function(){
     }
     close(); openAt(pageOf(r), r.type === 'sura' ? r.s + ':1' : null);
   }
+  // ---- البحث بنص الآية ----
+  // بندوّر في نص المصحف نفسه (النسخة الإملائية من غير تشكيل، من نفس مصدر صفحات المصحف) ونفتح صفحة الآية — مابنكتبش ولا بنعرض أي نص من عندنا
+  var IDX_URL = 'https://api.alquran.cloud/v1/quran/quran-simple-clean', QIDX = null, qidxP = null;
+  var BASM = norm('بسم الله الرحمن الرحيم');
+  function loadIdx(){
+    if (QIDX) return Promise.resolve(QIDX);
+    if (qidxP) return qidxP;
+    var get = window.caches ? caches.open('quran-full').then(function(c){
+      return c.match(IDX_URL).then(function(hit){
+        return hit || fetch(IDX_URL).then(function(res){ if (!res.ok) throw new Error(res.status); c.put(IDX_URL, res.clone()).catch(function(){}); return res; });
+      });
+    }) : fetch(IDX_URL);
+    qidxP = get.then(function(r){ return r.json(); }).then(function(j){
+      var list = [], inv = {};
+      (j.data.surahs || []).forEach(function(su){
+        (su.ayahs || []).forEach(function(a){
+          var t = norm(a.text);
+          if (su.number !== 1 && a.numberInSurah === 1 && t.indexOf(BASM + ' ') === 0) t = t.slice(BASM.length + 1);
+          var w = t.split(' '), id = list.length;
+          list.push({ s: su.number, a: a.numberInSurah, p: a.page, w: w });
+          w.forEach(function(x){ (inv[x] = inv[x] || {})[id] = 1; });
+        });
+      });
+      if (list.length !== 6236) throw new Error('ناقص');
+      QIDX = { list: list, inv: inv }; return QIDX;
+    }).catch(function(e){ qidxP = null; throw e; });
+    return qidxP;
+  }
+  function wEq(x, y){ return x === y || (x.length >= 4 && y.length >= 4 && Math.abs(x.length - y.length) <= 1 && lev(x, y) <= 1); }
+  // أطول تتابع كلمات مشترك بين الكلام والآية (ومعاها أول كام كلمة من اللي بعدها لو الكلام كمّل فيها)
+  function lcs(q, w){
+    var m = q.length, n = w.length, prev = new Array(n + 1).fill(0), cur, i, j;
+    for (i = 1; i <= m; i++){ cur = [0];
+      for (j = 1; j <= n; j++) cur[j] = wEq(q[i-1], w[j-1]) ? prev[j-1] + 1 : Math.max(prev[j], cur[j-1]);
+      prev = cur; }
+    return prev[n];
+  }
+  function textSearch(qt){
+    return loadIdx().then(function(X){
+      var q = qt.split(' '), need = Math.max(2, Math.ceil(q.length * 0.4)), cnt = {};
+      q.forEach(function(x, k){ if (q.indexOf(x) !== k) return; var hit = X.inv[x]; if (hit) for (var id in hit) cnt[id] = (cnt[id] || 0) + 1; });
+      var cands = Object.keys(cnt).filter(function(id){ return cnt[id] >= need; });
+      if (cands.length < 3){   // الميكروفون ممكن يغلط في حرف: ندوّر بأول ٣ حروف من كل كلمة
+        var pre = {}; q.forEach(function(x){ if (x.length >= 3) pre[x.slice(0, 3)] = 1; });
+        cands = []; X.list.forEach(function(it, id){ var c = 0, seen = {};
+          it.w.forEach(function(x){ var k = x.slice(0, 3); if (pre[k] && !seen[k]){ seen[k] = 1; c++; } }); if (c >= need) cands.push(id); });
+      }
+      var res = cands.map(function(id){
+        id = Number(id); var it = X.list[id], nx = X.list[id + 1], w = it.w.concat(nx && nx.s === it.s ? nx.w.slice(0, 6) : []);
+        var sc = lcs(q, w) / q.length;
+        if (wEq(q[0], it.w[0])) sc += 0.1;                                          // الكلام بيبدأ من أول الآية
+        if (q.length === it.w.length && sc >= 1.1) sc += 0.2;                         // الآية كلها بالظبط
+        return { type: 'ayah', s: it.s, a: it.a, p: it.p, sc: sc };
+      }).filter(function(r){ return r.sc >= 0.6; }).sort(function(x, y){ return y.sc - x.sc; });
+      if (!res.length) return {};
+      var best = res[0], sure = best.sc >= 0.85 && (res.length === 1 || best.sc - res[1].sc >= 0.15);
+      return sure ? { sure: best } : { list: res.slice(0, 5) };
+    });
+  }
+  // الكلام شكله نص آية؟ (٣ كلمات أو أكتر ومش بيبدأ بكلمة زي «سورة» أو «صفحة» أو «جزء» أو «آية»)
+  var LEAD = /^(افتح|افتحلي|افتحي|عايز|عاوز|عايزه|عاوزه|اقرا|روح|روحلي|وديني|ابحث|دور|هات|هاتلي|طلعلي)$/;
+  function ayahQuery(text){
+    var t = norm(text); if (!t) return null;
+    var w = t.split(' ');
+    while (w.length && LEAD.test(w[0])) w.shift();
+    if (w.length < 3) return null;
+    if (/^(سوره|صوره|سور|صفحه|الصفحه|ص|جزء|الجزء|جز|ايه|الايه|اية|page)$/.test(w[0])) return null;
+    if (w.every(function(x){ return !!numWord(x) || x === 'و'; })) return null;
+    return w.join(' ');
+  }
+
   // ---- الواجهة ----
   function st(t, bad){ var e = $('vsSt'); e.textContent = t; e.className = 'vs-st' + (bad ? ' bad' : ''); }
   function showResult(out, heard){
@@ -2906,6 +2980,28 @@ var VS = (function(){
     return false;
   }
   function handle(alts){
+    var q = ayahQuery(alts[0] || '');
+    if (!q){ handleNames(alts); return; }
+    $('vsHeard').textContent = '«' + alts[0] + '»'; $('vsRes').innerHTML = '';
+    st('بدوّر في نص المصحف...');
+    var ticket = ++searchNo;
+    textSearch(q).then(function(o){
+      if (ticket !== searchNo) return;
+      if (o.sure){ showResult(o, alts[0]); return; }
+      var named = parse(alts[0]);
+      // اسم سورة مكتوب صريح ومفيش آية قريبة: نمشي بالاسم. غير كده: اختيارات الآيات
+      if (named.sure && !(o.list && o.list.length)){ showResult(named, alts[0]); return; }
+      if (o.list && o.list.length){ showResult(o, alts[0]); return; }
+      handleNames(alts);
+    }, function(){
+      if (ticket !== searchNo) return;
+      var named = parse(alts[0]);
+      if (named.sure || (named.list && named.list.length)){ showResult(named, alts[0]); return; }
+      st('البحث بنص الآية محتاج نت أول مرة — قول اسم السورة أو رقم الصفحة', true);
+    });
+  }
+  var searchNo = 0;
+  function handleNames(alts){
     var firstList = null, msg = null;
     // أول نتيجة من المايك هي الأقرب: لو فهمناها (أكيدة أو اختيارات) نمشي بيها، والباقي بس لو مفهمناش الأولى
     var o0 = parse(alts[0] || '');
@@ -2948,8 +3044,9 @@ var VS = (function(){
   function open(c){
     ctx = c || 'read'; busyOpen = false;
     $('vsQ').value = ''; $('vsRes').innerHTML = ''; $('vsHeard').textContent = '';
-    $('vsHint').textContent = ctx === 'surahs' ? 'قول اسم السورة، زي «الكهف» أو «يس»' : 'قول مثلًا: «صفحة ٥٠» • «سورة الكهف» • «جزء عم» • «آية الكرسي» • «البقرة آية ٢٥٥»';
+    $('vsHint').textContent = ctx === 'surahs' ? 'قول اسم السورة، زي «الكهف» أو «يس»' : 'قول مثلًا: «صفحة ٥٠» • «سورة الكهف» • «جزء عم» • «آية الكرسي» • أو أول الآية نفسها';
     $('vsPop').style.display = 'flex';
+    if (navigator.onLine) loadIdx().catch(function(){});
     if (SR) listen(); else st('المتصفح ده مش بيدعم البحث بالصوت — افتح التطبيق من Chrome، أو اكتب في الخانة تحت', true);
   }
   function close(){ stopRec(); $('vsPop').style.display = 'none'; }
@@ -2958,7 +3055,7 @@ var VS = (function(){
   $('vsPop').onclick = function(e){ if (e.target === this) close(); };
   $('vsGo').onclick = function(){ var q = $('vsQ').value.trim(); if (!q) return; stopRec(); $('vsHeard').textContent = ''; handle([q]); };
   $('vsQ').onkeydown = function(e){ if (e.key === 'Enter') $('vsGo').click(); };
-  return { open: open, close: close, parse: parse, label: label, supported: !!SR };
+  return { open: open, close: close, parse: parse, label: label, supported: !!SR, textSearch: textSearch, ayahQuery: ayahQuery };
 })();
 $('rdVoice').onclick = function(){ VS.open('read'); };
 $('navVoice').onclick = function(){ closeNav(); VS.open('read'); };
