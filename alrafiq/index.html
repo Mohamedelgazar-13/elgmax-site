@@ -3001,8 +3001,13 @@ var PR = (function(){
     if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) navigator.serviceWorker.getRegistration().then(function(r){
       if (r && r.showNotification) r.showNotification(x.title, o).catch(plain); else plain(); }).catch(plain); else plain();
   }
+  function closePop(){ var P = $('ptPop'); if (P) P.style.display = 'none'; stopSnd(); }
   function popup(x){
-    var P = $('ptPop'); if (!P) return; $('ptPopIc').textContent = x.ic; $('ptPopT').textContent = x.title; $('ptPopB').textContent = x.body; P.style.display = 'flex';
+    var P = $('ptPop'); if (!P) return; $('ptPopIc').textContent = x.ic; $('ptPopT').textContent = x.title; $('ptPopB').textContent = x.body;
+    // الأزرار بتتربط هنا كل مرة، علشان «تمام» يقفل حتى لو حاجة تانية في الصفحة وقفت
+    var ok = $('ptPopOk'); if (ok) ok.onclick = function(ev){ if (ev) ev.stopPropagation(); closePop(); };
+    P.onclick = function(ev){ if (ev.target === P) closePop(); };   // الضغط برّه الرسالة يقفلها كمان
+    P.style.display = 'flex';
   }
   var pend = null;   // تذكير جه والتطبيق مش قدامك: الصوت بيتعاد أول ما ترجع له
   function fire(e, s){
@@ -3014,8 +3019,12 @@ var PR = (function(){
   }
   function check(){
     var s = S(), now = Date.now(), fired = lsGet('kh_pt_fired', {}), ch = false;
-    events(s).forEach(function(e){ if (now >= e.at && now < e.end && now - e.at < 10 * 6e4 && !fired[e.id]){ fired[e.id] = now; ch = true; fire(e, s); } });
-    if (ch){ Object.keys(fired).forEach(function(k){ if (now - fired[k] > 3 * 864e5) delete fired[k]; }); lsSet('kh_pt_fired', fired); }
+    var due = events(s).filter(function(e){ return now >= e.at && now < e.end && now - e.at < 10 * 6e4 && !fired[e.id]; });
+    if (due.length){   // بنسجّل إن التذكير اتبعت قبل ما نعرضه، علشان ما يتكررش لنفس الصلاة حتى لو حصل غلط
+      due.forEach(function(e){ fired[e.id] = now; });
+      Object.keys(fired).forEach(function(k){ if (now - fired[k] > 3 * 864e5) delete fired[k]; }); lsSet('kh_pt_fired', fired);
+      due.forEach(function(e){ try { fire(e, s); } catch(er){} });
+    }
     live();
   }
 
@@ -3156,7 +3165,7 @@ var PR = (function(){
     var s = S(); if (s.auto && navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: 'geolocation' }).then(function(r){ if (r.state === 'granted') locate(true); }).catch(function(){}); }
 
   function init(){
-    var ok = $('ptPopOk'); if (ok) ok.onclick = function(){ $('ptPop').style.display = 'none'; stopSnd(); };
+    var ok = $('ptPopOk'); if (ok) ok.onclick = closePop;
     prefetch(S()); window.addEventListener('online', function(){ prefetch(S()); });
     homeCard(); check(); setInterval(check, 15000);
     document.addEventListener('visibilitychange', function(){ if (!document.hidden){ homeCard(); check();
@@ -3759,10 +3768,10 @@ $('sVoice').onclick = function(){ VS.open('surahs'); };
 
 renderOffCard();
 flushOutbox();
+try { PR.init(); } catch(e){}   // مواقيت الصلاة والتذكير: قبل فتح أي قسم، علشان غلط في قسم تاني ما يوقفهاش
 if (START_VIEW !== 'vMain') go(START_VIEW);
 else if (!KID){ baseLook(); renderHome(); } else load();
 // فتح قسم مباشرة من لينك (?s=read مثلًا) — بيستخدمه زرار الأقسام في بوابة المسؤول
-PR.init();
 if (QS.get('s') === 'prayer') go('vPrayer');
 if (QS.get('s') === 'tasbih') go('vTasbih');
 if (QS.get('s') === 'voice') setTimeout(function(){ VS.open('read'); }, 80);
