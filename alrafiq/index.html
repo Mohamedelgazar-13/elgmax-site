@@ -8,7 +8,17 @@ var KERR_L = [];
 function KERR(e, w){ try { KERR_L.push((w || 'err') + ': ' + (e && (e.stack || e.message) || e)); try { localStorage.setItem('kh_lasterr', KERR_L.slice(-5).join('\n')); } catch(_){}
   if (/[?&]dbg/.test(location.search)){ var d = document.getElementById('kErr'); if (!d && document.body){ d = document.createElement('pre'); d.id = 'kErr'; d.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:2147483647;background:#fff;color:#b00;font:11px monospace;white-space:pre-wrap;direction:ltr;padding:4px;max-height:45vh;overflow:auto'; document.body.append(d); } if (d) d.textContent = KERR_L.join('\n'); } } catch(_){} }
 window.addEventListener('error', function(ev){ KERR(ev.error || ev.message, 'err'); });
-window.addEventListener('DOMContentLoaded', function(){ if (KERR_L.length) KERR('(shown)', 'dbg'); });
+// الحفظ على الموبايل: لو المساحة اتملت بنمسح النسخ المؤقتة (اللي بتتجاب تاني من النت) ونحاول تاني
+function lsFree(){ try { var ks = []; for (var i = 0; i < localStorage.length; i++) ks.push(localStorage.key(i));
+  ks.forEach(function(k){ if (/^kh_(cache_|recs$|pt_au_|lasterr$)/.test(k)) localStorage.removeItem(k); }); } catch(e){} }
+function lsWrite(k, str){
+  try { localStorage.setItem(k, str); return true; } catch(e){ KERR(e, 'save ' + k); }
+  try { lsFree(); localStorage.setItem(k, str); return true; } catch(e2){ KERR(e2, 'save2 ' + k); return false; }
+}
+function lsReport(){ try { var t = 0, a = []; for (var i = 0; i < localStorage.length; i++){ var k = localStorage.key(i), n = (localStorage.getItem(k) || '').length; t += n; a.push([n, k]); }
+  a.sort(function(x, y){ return y[0] - x[0]; }); var ok = true; try { localStorage.setItem('kh_t', '1'); localStorage.removeItem('kh_t'); } catch(e){ ok = false; }
+  return 'storage ' + Math.round(t / 1024) + 'KB, keys ' + a.length + ', write ' + (ok ? 'ok' : 'FAIL') + ' | ' + a.slice(0, 6).map(function(x){ return x[1] + '=' + Math.round(x[0] / 1024) + 'KB'; }).join(', '); } catch(e){ return 'storage err ' + e.message; } }
+window.addEventListener('DOMContentLoaded', function(){ if (/[?&]dbg/.test(location.search)) KERR(lsReport(), 'info'); else if (KERR_L.length) KERR('(shown)', 'dbg'); });
 // نقل البيانات المحفوظة على الموبايل من اللينك القديم (mohamedelgazar-13.github.io/khatma) لما بيحوّل هنا
 (function(){
   var m = location.hash.match(/[#&]mig=([A-Za-z0-9_-]+)/); if (!m) return;
@@ -795,7 +805,7 @@ window.addEventListener('DOMContentLoaded', function(){ if (KERR_L.length) KERR(
 var API_URL = 'https://script.google.com/macros/s/AKfycbxbkA6datArfL1EtRfdr_ZOX2qQs4Q_kwzN8ceiG_Yv_z_L8T1haPaECTK9QQIRZnz4/exec';
 var QUEUE_FNS = { saveBookmark: 1, soloProgress: 1, wirdMark: 1 };
 function lsGet(k, d){ try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e){ return d; } }
-function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+function lsSet(k, v){ try { return lsWrite(k, JSON.stringify(v)); } catch(e){ return false; } }
 function digitsOnly(s){ return String(s || '').replace(/[٠-٩]/g, function(d){ return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).replace(/\D/g, ''); }
 function cacheKey(kid, phone){ return 'kh_cache_' + kid + '_' + digitsOnly(phone); }
 function setOffline(on){ var b = document.getElementById('offbar'); if (b) b.classList.toggle('on', !!on); }

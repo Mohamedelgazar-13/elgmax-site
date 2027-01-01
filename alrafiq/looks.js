@@ -193,7 +193,9 @@ var STY = (function(){
   var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
 
   function get(){ try { return JSON.parse(localStorage.getItem('kh_look') || 'null'); } catch(e){ return null; } }
-  function put(U){ try { localStorage.setItem('kh_look', JSON.stringify(U)); } catch(e){} }
+  function put(U){ var t = JSON.stringify(U);
+    if (typeof lsWrite === 'function') return lsWrite('kh_look', t);
+    try { localStorage.setItem('kh_look', t); return true; } catch(e){ return false; } }
   function cur(){ var U = get(); return U && U.on && PACKS[U.style] ? U.style : ''; }
 
   function addThemes(T){ Object.keys(TH).forEach(function(k){ T[k] = TH[k]; }); }
@@ -230,7 +232,7 @@ var STY = (function(){
     var U = get() || { on: false, theme: 'emerald', tfont: 'Amiri', bfont: 'Tajawal' };
     if (k && PACKS[k]){ var p = PACKS[k]; U.style = k; U.on = true; U.theme = p.th; U.tfont = p.tf; U.bfont = p.bf; }
     else { U.style = ''; if (/^st_/.test(U.theme || '')){ U.theme = 'emerald'; U.tfont = 'Amiri'; U.bfont = 'Tajawal'; } }
-    put(U);
+    if (!put(U)){ note('مقدرتش أحفظ الشكل على الموبايل — جرّب تقفل التطبيق وتفتحه'); return; }
     try { localStorage.setItem('kh_st_seen', '1'); } catch(e){}
     if (typeof appliedLook !== 'undefined') appliedLook = '';
     if (typeof applyLook === 'function') applyLook({ theme: 'emerald', tfont: 'Amiri', bfont: 'Tajawal' });
