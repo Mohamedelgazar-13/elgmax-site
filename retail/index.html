@@ -3034,7 +3034,7 @@ function obDir() {
 }
 function obItem(c) { var L = OB.d.items; for (var i = 0; i < L.length; i++) if (L[i].c === String(c)) return L[i]; return null; }
 function obCr() { return OB.d.crates || []; }
-function obNet(l) { var g = (Number(l.qm === 'w2' ? qmDiff(l) : l.qty) || 0) * obUF(l), c = Number(l.crate) && l.qm === 'w1' ? obCr()[Number(l.crate) - 1] : null; return c ? Math.round((g - (Number(l.cn) || 1) * (Number(c.w) || 0)) * 1000) / 1000 : g; }
+function obNet(l) { var g = (Number(l.qm === 'w2' ? qmDiff(l) : l.qty) || 0) * obUF(l), c = Number(l.crate) && l.qm === 'w1' ? obCr()[Number(l.crate) - 1] : null, n = Number(l.cn) || 1; if (c && l.each) g = g * n; return c ? Math.round((g - n * (Number(c.w) || 0)) * 1000) / 1000 : g; }
 function obUF(l) { var it = l.item ? byCode(M.items, l.item) : null; if (!it || (l.qm && l.qm !== 'n') || !l.un) return 1; var u = itemUnits(it).filter(function (x) { return x.n === l.un; })[0]; return u ? u.f : 1; }
 function obUnitCell(l, i) {
   var it = l.item ? byCode(M.items, l.item) : null; if (!it) return '<td></td>';
@@ -3049,9 +3049,11 @@ function obCrateCell(l, i) {
   if (l.qm !== 'w1') return '<td class="muted">' + (l.qm === 'w2' ? 'الوزنتين بيخصموا الفارغ' : '—') + '</td>' + wh;
   var c = Number(l.crate) || 0;
   return '<td><select onchange="SL[' + i + '].crate=this.value;drawSL(SLWC);obSave();obCsSave()">' + opts([['0', 'صافي (من غير برنيكة)']].concat(obCr().map(function (x, k) { return [String(k + 1), x.n + ' (' + fm(x.w, 3) + ' كجم)']; })), String(c)) + '</select>' +
-    (c ? '<div style="display:flex;align-items:center;gap:6px;flex-wrap:nowrap;margin-top:4px"><b style="white-space:nowrap">عدد البرانيك</b><input type="number" min="1" step="1" inputmode="numeric" style="width:70px;min-width:70px;flex:0 0 70px" value="' + esc(l.cn || 1) + '" oninput="SL[' + i + '].cn=this.value" title="عدد البرانيك في الوزنة"><small style="white-space:nowrap">الصافي <b id="obnet' + i + '">' + fm(obNet(l), 3) + '</b></small></div>' : '') + '</td>' + wh;
+    (c ? '<div style="display:flex;align-items:center;gap:6px;flex-wrap:nowrap;margin-top:4px"><b style="white-space:nowrap">عدد البرانيك</b><input type="number" min="1" step="1" inputmode="numeric" style="width:70px;min-width:70px;flex:0 0 70px" value="' + esc(l.cn || 1) + '" oninput="SL[' + i + '].cn=this.value" title="عدد البرانيك في الوزنة"><small style="white-space:nowrap">الصافي <b id="obnet' + i + '">' + fm(obNet(l), 3) + '</b></small></div>' +
+      '<label style="display:flex;align-items:center;gap:6px;margin-top:4px;white-space:nowrap"><input type="checkbox" style="width:auto"' + (l.each ? ' checked' : '') + ' onchange="SL[' + i + '].each=this.checked?1:0;obSave();obCsSave();obSum()"> الوزنة لبرنيكة واحدة مليانة × العدد</label>' +
+      (l.each ? '<small id="obeach' + i + '">الإجمالي ' + fm((Number(l.qty) || 0) * (Number(l.cn) || 1), 3) + '</small>' : '') : '') + '</td>' + wh;
 }
-function obLineOut(l, o) { o.wh = l.wh || OB.wh || (OB.d.whs[0] || {}).c; if (l.qm === 'w1' && Number(l.crate)) { o.crate = Number(l.crate); o.cn = Number(l.cn) || 1; } if ((!l.qm || l.qm === 'n') && l.un && obUF(l) !== 1) o.un = l.un; }
+function obLineOut(l, o) { o.wh = l.wh || OB.wh || (OB.d.whs[0] || {}).c; if (l.qm === 'w1' && Number(l.crate)) { o.crate = Number(l.crate); o.cn = Number(l.cn) || 1; if (l.each) o.each = 1; } if ((!l.qm || l.qm === 'n') && l.un && obUF(l) !== 1) o.un = l.un; }
 function obCrateCard() {
   var ed = OB.d.can.settings;
   return '<details style="margin-top:8px"><summary>⚙ أوزان البرانيك (الوزن الفاضي)</summary><div class="tw"><table><thead><tr><th>النوع</th><th>الاسم</th><th>الوزن الفاضي (كجم)</th></tr></thead><tbody>' + obCr().map(function (x, k) {
@@ -3067,7 +3069,7 @@ function obCntSet(v) { OB.count = v; obSum(); if (OB.d.can.settings) api('saveSe
 function obSum() {
   var e = $('obsum'); if (!e) return; var m = OB.count || OB.d.count, g = {}, order = [];
   if (OB.tab === 'cs' && OB.cs && OB.csd) OB.csd.lines.slice().reverse().forEach(function (l) { var k = l.item + '|' + l.wh; if (!g[k]) { g[k] = { item: l.item, wh: l.wh, n: 0, sum: 0, last: 0 }; order.push(k); } g[k].n++; g[k].sum += Number(l.qty) || 0; g[k].last = Number(l.qty) || 0; });
-  SL.forEach(function (l, i) { if (!l.item) return; var wh = l.wh || OB.wh || (OB.d.whs[0] || {}).c, k = l.item + '|' + wh; if (!g[k]) { g[k] = { item: l.item, wh: wh, n: 0, sum: 0, last: 0 }; order.push(k); } var q = obNet(l); g[k].n++; g[k].sum += q; g[k].last = q; var ne = $('obnet' + i); if (ne) ne.textContent = fm(q, 3); var ue = $('obu' + i); if (ue) ue.textContent = fm(q, 3); });
+  SL.forEach(function (l, i) { if (!l.item) return; var wh = l.wh || OB.wh || (OB.d.whs[0] || {}).c, k = l.item + '|' + wh; if (!g[k]) { g[k] = { item: l.item, wh: wh, n: 0, sum: 0, last: 0 }; order.push(k); } var q = obNet(l); g[k].n++; g[k].sum += q; g[k].last = q; var ne = $('obnet' + i); if (ne) ne.textContent = fm(q, 3); var ue = $('obu' + i); if (ue) ue.textContent = fm(q, 3); var ee = $('obeach' + i); if (ee) ee.textContent = 'الإجمالي ' + fm((Number(l.qty) || 0) * (Number(l.cn) || 1), 3); });
   var rep = order.filter(function (k) { return g[k].n > 1; });
   e.innerHTML = rep.length ? '<p class="muted" style="margin:6px 0 2px">أصناف اتوزنت أكتر من مرة (' + (m === 'last' ? 'المحسوب = آخر وزنة' : 'المحسوب = المجموع') + '):</p>' + tbl(['الصنف', 'المخزن', 'عدد الوزنات', 'المجموع', 'آخر وزنة', 'المحسوب'], rep.map(function (k) { var x = g[k], it = obItem(x.item) || {}, w = OB.d.whs.filter(function (y) { return y.c === x.wh; })[0] || {};
     return [it.n || x.item, w.n || x.wh, { h: String(x.n), c: 'num', v: x.n }, { h: fm(x.sum, 3), c: 'num', v: x.sum }, { h: fm(x.last, 3), c: 'num', v: x.last }, { h: '<b>' + fm(m === 'last' ? x.last : x.sum, 3) + '</b>', c: 'num', v: 0 }]; }), { noexp: 1 }) : '';
@@ -3153,7 +3155,7 @@ function obCsSheet() {
     if (open) h += linesForm(false, '', { head: ['الوحدة', 'البرنيكة', 'المخزن'], cell: function (l, i) { return obUnitCell(l, i) + obCrateCell(l, i); }, out: obLineOut }) +
       '<div class="row noprint"><span id="scbadge" class="pill off">الميزان: غير متصل</span><button class="btn" onclick="obCsAdd()">💾 سجّل السطور في الورقة</button></div><p class="muted">نفس نموذج الجرد: عدد، أو ميزان (وزنة واحدة ومعاها البرنيكة)، أو وزنتين. الصنف يتوزن أكتر من مرة عادي: كل وزنة سطر. اضغط «سجّل» بعد كل كام سطر علشان يتحفظوا على السيرفر.</p>' + obCrateCard();
     h += '<div id="obsum"></div><h4>المتسجل في الورقة (' + g.lines.length + ' سطر)</h4>' + (g.lines.length ? tbl(['الوقت', 'الصنف', 'المخزن', 'الكمية', 'الطريقة', 'البرنيكة', 'المستخدم', ''], g.lines.map(function (l) {
-      return [l.time, l.name, l.whName, { h: fm(l.qty, 3) + ' ' + esc(l.unit) + (l.un ? ' <small>(' + fm(l.uq, 3).replace(/\.?0+$/, '') + ' ' + esc(l.un) + ')</small>' : ''), c: 'num', v: l.qty }, l.qm + (l.w1 !== '' && l.w1 != null ? ' (' + l.w1 + ' − ' + l.w2 + ')' : ''), l.crate ? l.crate + ' × ' + l.cn + ' من ' + l.gross : '', l.user, { h: open ? '<button class="btn sm danger" onclick="obCsDel(\'' + esc(l.id) + '\')">حذف</button>' : '', v: '' }]; }), { title: 'ورقة جرد ' + x.name }) : '<p class="muted">لسه مفيش سطور.</p>');
+      return [l.time, l.name, l.whName, { h: fm(l.qty, 3) + ' ' + esc(l.unit) + (l.un ? ' <small>(' + fm(l.uq, 3).replace(/\.?0+$/, '') + ' ' + esc(l.un) + ')</small>' : ''), c: 'num', v: l.qty }, l.qm + (l.w1 !== '' && l.w1 != null ? ' (' + l.w1 + ' − ' + l.w2 + ')' : ''), l.crate ? (l.qm === 'ميزان × عدد' ? 'وزنة برنيكة ' + fm(Number(l.gross) / (Number(l.cn) || 1), 3) + ' × ' + l.cn + ' = ' + fm(l.gross, 3) + ' − فاضي ' + l.crate : l.crate + ' × ' + l.cn + ' من ' + l.gross) : '', l.user, { h: open ? '<button class="btn sm danger" onclick="obCsDel(\'' + esc(l.id) + '\')">حذف</button>' : '', v: '' }]; }), { title: 'ورقة جرد ' + x.name }) : '<p class="muted">لسه مفيش سطور.</p>');
     $('obb').innerHTML = h;
     if (open) { drawSL(0); scBadge(); $('obb').oninput = $('obb').onchange = $('obb').onclick = function () { clearTimeout(OB.st); OB.st = setTimeout(function () { obCsSave(); obSum(); }, 300); }; }
     obSum();
