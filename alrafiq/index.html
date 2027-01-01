@@ -466,6 +466,7 @@
   .pt-tbl{margin-top:10px;overflow-x:auto} .pt-tbl table{width:100%;border-collapse:collapse;font-size:12.5px;text-align:center}
   .pt-tbl th{background:var(--l);color:var(--d);padding:6px 3px} .pt-tbl td{padding:5px 3px;border-top:1px solid var(--line);white-space:nowrap}
   .pt-tbl td small{display:block;color:var(--mut);font-size:11px} .pt-tbl tr.fd td{background:var(--al,#faf0dd)}
+  #vPrayer .card > .sw2{display:flex;margin:6px 0}
   #ptPop{z-index:70} #ptPop .ic{font-size:46px;line-height:1.2}
 </style>
 <script src="i18n.js"></script>
@@ -2960,7 +2961,7 @@ var PR = (function(){
     [['🌙', 'الإمساك', T.t.imsak], ['🌅', 'الفجر (آخر السحور)', T.t.fajr], ['🍽', 'الإفطار (المغرب)', T.t.maghrib]].forEach(function(x){
       var r = el('div', 'pt-fr'); r.append(el('span', null, x[0]), el('span', 'nm', x[1]), el('b', null, hm(x[2], s.tz))); g.append(r); });
     var dur = Math.round((T.t.maghrib - T.t.fajr) / 6e4);
-    var sub = el('div', 'muted'); sub.append(el('span', null, lbl), el('span', null, ' — '), el('span', null, 'مدة الصيام'), el('span', null, ' ' + Math.floor(dur / 60) + ':' + ('0' + dur % 60).slice(-2)));
+    var sub = el('div', 'muted'); sub.append(el('span', null, lbl), el('span', null, ' — '), el('span', null, 'مدة الصيام'), el('span', null, ' '), (function(){ var x = el('span', null, left(dur * 6e4).replace(/^باقي /, '').replace(/^(in|dans|en) /, '')); x.setAttribute('data-nt', ''); return x; })());
     if (fastDay(s, T.date)) sub.append(el('span', null, ' • '), el('span', null, 'يوم صيام'));
     C.append(sub, g);
     C.append(el('h3', null, 'أيام الصيام اللي يتبعت فيها التذكير'));
@@ -3032,7 +3033,7 @@ var PR = (function(){
     homeCard(); check(); setInterval(check, 15000);
     document.addEventListener('visibilitychange', function(){ if (!document.hidden){ homeCard(); check(); } });
   }
-  return { init: init, open: open, homeCard: homeCard, S: S, day: day, next: next, events: events, fastDay: fastDay, hm: hm };
+  return { init: init, open: open, check: check, homeCard: homeCard, S: S, day: day, next: next, events: events, fastDay: fastDay, hm: hm };
 })();
 
 // ===== قراءة حرة =====
