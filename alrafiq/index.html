@@ -1577,6 +1577,7 @@ function sfPlayFrom(T, v, g){
   if (QA.src !== T.url){ QA.src = T.url; QA.addEventListener('loadedmetadata', seek); } else seek();
   var pr = QA.play(); if (pr && pr.catch) pr.catch(function(){ if (g === SF.gen) playErr(); });
   clearInterval(SF.iv); SF.iv = setInterval(sfTick, 250);
+  if (WA_DBG) toastR('تلاوة طبيعية ✓ سورة ' + T.s);
 }
 function sfStart(info){
   var g = SF.gen; SF.on = true; SF.nx = null; SF.end = false;
