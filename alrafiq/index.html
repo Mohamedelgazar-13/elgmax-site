@@ -766,7 +766,7 @@
     <div class="ic" id="ptPopIc"></div>
     <h3 id="ptPopT"></h3>
     <p id="ptPopB"></p>
-    <div class="acts"><button class="btn btn-p" id="ptPopOk">تمام</button></div>
+    <div class="acts"><button class="btn btn-p" id="ptPopOk">تمام</button><button class="btn pt-b2" id="ptPopSnd" style="display:none;margin-top:0">🔊 شغّل الصوت</button></div>
   </div>
 </div>
 
@@ -2970,8 +2970,9 @@ var PR = (function(){
     });
   }
   function stopSnd(){ var a = AUD; if (a){ try { a.pause(); a.onplaying = a.onerror = null; } catch(e){} } }
-  function okCtx(){ var c = ac(); return !c ? Promise.reject(new Error('no audio')) : c.state === 'running' ? Promise.resolve() :
-    c.resume().then(function(){ if (c.state !== 'running') throw new Error('suspended'); }); }
+  function okCtx(){ var c = ac(); if (!c) return Promise.reject(new Error('no audio')); if (c.state === 'running') return Promise.resolve();
+    return Promise.race([c.resume().then(function(){ if (c.state !== 'running') throw new Error('suspended'); }),
+      new Promise(function(_, rej){ setTimeout(function(){ rej(new Error('suspended')); }, 1500); })]); }
   // بيرجّع وعد: اتنفّذ = الصوت اشتغل، اترفض = ما اشتغلش
   function sound(s, kind){
     var m = s.snd || 'reciter';
@@ -3007,7 +3008,8 @@ var PR = (function(){
   function fire(e, s){
     var x = text(e, s); popup(x); notify(x, e.id); try { navigator.vibrate && navigator.vibrate([300, 120, 300]); } catch(er){}
     if (document.hidden){ pend = { kind: e.kind, at: Date.now() }; }
-    var p = sound(s, e.kind); p.catch(function(){ if (document.hidden) pend = { kind: e.kind, at: Date.now() }; });
+    var b = $('ptPopSnd'); if (b){ b.style.display = 'none'; b.onclick = function(){ unlock(); b.style.display = 'none'; sound(S(), e.kind).catch(function(){}); }; }
+    var p = sound(s, e.kind); p.catch(function(){ if (document.hidden) pend = { kind: e.kind, at: Date.now() }; else if (b) b.style.display = ''; });   // المتصفح منع الصوت: زرار يشغّله بلمسة
     return p;
   }
   function check(){
