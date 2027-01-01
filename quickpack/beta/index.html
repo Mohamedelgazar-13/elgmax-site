@@ -12405,7 +12405,8 @@ function docEditor(c, R0) {
   var pIn = $('[data-acp]', c); if (pIn && ed) { attachAC(pIn, partyOpts, function () {}); pIn.addEventListener('change', function () { var cr0 = pt !== 'SUPP' && pt !== 'EMP' ? mapOf('Customers')[pIn.value] : null; $('#partyNm').innerHTML = '<b>' + esc(partyName(pt, pIn.value)) + '</b>' + (cr0 && cr0.salesCode ? ' <span class="muted">— ' + tt('كود العميل ', 'customer code ') + esc(cr0.salesCode) + '</span>' : ''); if (type === 'SO') { var cu = mapOf('Customers')[pIn.value] || {}; var en0 = $('[data-x="engineer"]', c), cd0 = $('[data-x="creditDays"]', c); if (en0 && !en0.value) en0.value = cu.salesRep || ''; if (cd0 && !cd0.value) cd0.value = cu.creditDays || ''; var pt0 = $('[data-h="payTerms"]', c); if (pt0 && !pt0.value && cu.payTerms) pt0.value = cu.payTerms; } }); }
   /* صرف البكر: الباتش في الرأس بس — لما يتختار، الطبقات والمخطط كجم والجرام والمقاس بيتملوا من أمر الشغل */
   var PLANREQ = null, PLANREQS = {}, HDR_B = d.batch || '';
-  function planReqFor(bv) { return PLANREQS[bv] ? Promise.resolve(PLANREQS[bv]) : api('plan.get', { batch: bv }).then(function (g) { return (PLANREQS[bv] = (g && g.req) || []); }, function () { return (PLANREQS[bv] = []); }); }
+  var PLANG = {};
+  function planReqFor(bv) { return PLANREQS[bv] ? Promise.resolve(PLANREQS[bv]) : api('plan.get', { batch: bv }).then(function (g) { PLANG[bv] = g || {}; return (PLANREQS[bv] = (g && g.req) || []); }, function (e) { PLANG[bv] = { err: String(e && e.message || e) }; return (PLANREQS[bv] = []); }); }
   function reqLine(r, bv) { return { batch: bv, layer: r.layer, planKg: r.kg, fPaper: r.paperType || '', fGsm: n(r.gsm) || '', fWidth: n(r.width) || '', unit: 'كجم' }; }
   function reqFill(l, r) { l.planKg = r.kg; if (!l.reel) { if (!l.fPaper) l.fPaper = r.paperType || ''; if (!l.fGsm) l.fGsm = n(r.gsm) || ''; if (!l.fWidth) l.fWidth = n(r.width) || ''; } }
   /* صرف البكر: الباتش في الرأس = الباتش الأساسي ← الطبقات والمخطط كجم ونوع الورق والمقاس والجرام بيتملوا من أمر الشغل.
@@ -12415,11 +12416,17 @@ function docEditor(c, R0) {
     var oldH = HDR_B; HDR_B = bv;
     planReqFor(bv).then(function (req) {
       PLANREQ = req;
+      /* تغيير الباتش في نفس الإذن: طبقات الباتش القديم اللي لسه ما اتصرفلهاش بكرة بتتشال، وطبقات الباتش الجديد بتنزل بنوع الورق والجرام والمقاس بتوعه */
+      var sw = !!(oldH && oldH !== bv);
       lines.forEach(function (l) { if (!l.batch || l.batch === oldH) l.batch = bv; });
-      if (!req.length) { drawLines(); return; }
+      if (sw) lines = lines.filter(function (l) { return l.reel || n(l.qty) || l.batch !== bv; });
+      if (!req.length) { if (!lines.length) lines.push({ batch: bv, unit: 'كجم' }); toast(tt('الباتش ', 'Batch ') + bv + tt(' مالوش محضر تخطيط فيه نوع الورق والجرام لكل طبقة — البكر هيتختار يدوي', ' has no plan with paper and gsm per layer — pick reels manually'), 'warn'); drawLines(); calc(); return; }
       var blank = lines.every(function (l) { return !l.reel && !l.layer; });
       if (blank) lines = req.map(function (r) { return reqLine(r, bv); });
-      else lines.forEach(function (l) { if (l.batch !== bv) return; var r = req.filter(function (x) { return x.layer === l.layer; })[0]; if (r) reqFill(l, r); });
+      else {
+        lines.forEach(function (l) { if (l.batch !== bv) return; var r = req.filter(function (x) { return x.layer === l.layer; })[0]; if (!r) return; if (sw) { l.planKg = r.kg; if (!l.reel) { l.fPaper = r.paperType || ''; l.fGsm = n(r.gsm) || ''; l.fWidth = n(r.width) || ''; l.fMaker = ''; } } else reqFill(l, r); });
+        if (sw) req.forEach(function (r) { if (!lines.some(function (l) { return l.batch === bv && l.layer === r.layer; })) lines.push(reqLine(r, bv)); });
+      }
       drawLines(); calc();
     });
   }
@@ -12636,6 +12643,37 @@ function docEditor(c, R0) {
     if (!alts.length && !else0.length) h += '<div class="small muted">' + tt('ومفيش بدائل قريبة في الرصيد — اتأكد إن البكر ده متورد في البرنامج', 'no close alternatives in stock — make sure these reels were received in the program') + '</div>';
     return h;
   }
+  /* صرف البكر: اللي التخطيط اختاره لكل طبقة (نوع الورق والجرام والمقاس والمخطط والمحجوز) قصاد اللي المخزن صرفه في الإذن ده */
+  function issPlanPanel(T) {
+    var host = $('#issPlan', c);
+    if (!host) { host = document.createElement('div'); host.id = 'issPlan'; var wrap = T.closest('.tbl-wrap') || T; wrap.parentNode.insertBefore(host, wrap); }
+    var bs = []; lines.forEach(function (l) { var b = l.batch || HDR_B; if (b && bs.indexOf(b) < 0) bs.push(b); }); if (HDR_B && bs.indexOf(HDR_B) < 0) bs.unshift(HDR_B);
+    if (!bs.length) { host.innerHTML = ''; return; }
+    var RM = {}; (REELS || []).forEach(function (r) { RM[r.serial] = r; });
+    var spec = function (pt, g, w) { return esc(nameOf('PaperTypes', pt) || pt || tt('بدون نوع', 'no type')) + ' ' + (n(g) ? fmt(g) : '—') + tt(' جرام', ' gsm') + (n(w) ? ' × ' + fmt(w) + tt(' سم', ' cm') : ''); };
+    var h = '';
+    bs.forEach(function (bv) {
+      var g = PLANG[bv], req = PLANREQS[bv];
+      if (!g) { h += '<div class="small muted" style="margin:6px 0">' + tt('بجيب محضر التخطيط للباتش ', 'Loading the plan for batch ') + esc(bv) + '…</div>'; planReqFor(bv).then(function () { drawLines(); }); return; }
+      var st = (g.plan || {}).status || '', stAr = { APPROVED: tt('معتمد', 'approved'), DRAFT: tt('مسودة', 'draft'), REJECTED: tt('مرفوض', 'rejected') }[st] || st;
+      if (!req || !req.length) { h += '<div class="small" style="margin:6px 0;padding:8px 10px;border-radius:8px;background:#fef3c7;color:#92400e"><b>' + tt('الباتش ', 'Batch ') + esc(bv) + ':</b> ' + (g.err ? tt('مالوش محضر تخطيط خالص.', 'has no plan at all.') : tt('محضر التخطيط ', 'the plan ') + (stAr ? '(' + esc(stAr) + ') ' : '') + tt('مافيهوش نوع الورق والجرام لكل طبقة، علشان كده نوع البكر مش بينزل في الإذن.', 'has no paper and gsm per layer, so the reel type does not come into the voucher.')) + ' ' + tt('التخطيط يكمّل المحضر ويعتمده، أو اختار البكر يدوي.', 'Planning completes and approves the plan, or pick reels manually.') + '</div>'; return; }
+      h += '<div class="small" style="margin:8px 0 4px"><b>' + tt('اختيار التخطيط للباتش ', 'Planning choice for batch ') + esc(bv) + '</b>' + (stAr ? ' <span class="pill' + (st === 'APPROVED' ? ' ok' : ' warn') + '">' + esc(stAr) + '</span>' : '') + tt(' — قصاد اللي اتصرف في الإذن ده', ' — vs what this voucher issues') + '</div>' +
+        '<div class="tbl-wrap"><table class="t"><thead><tr><th>' + tt('الطبقة', 'Layer') + '</th><th>' + tt('التخطيط اختار', 'Planning chose') + '</th><th class="n">' + tt('المخطط كجم', 'Planned kg') + '</th><th>' + tt('محجوز من التخطيط', 'Reserved by planning') + '</th><th>' + tt('المخزن صرف', 'Store issued') + '</th><th>' + tt('النتيجة', 'Result') + '</th></tr></thead><tbody>' +
+        req.map(function (r) {
+          var got = lines.filter(function (l) { return (l.batch || HDR_B) === bv && l.layer === r.layer && l.reel; }), kg = sumBy(got, 'qty'), bad = [];
+          got.forEach(function (l) { var rr = RM[l.reel] || {}, it = mapOf('Items')[l.item] || {}, pt = rr.paperType || it.paperType, gg = n(rr.gsm || it.gsm), ww = n(rr.width || it.width);
+            if (r.paperType && pt && String(pt) !== String(r.paperType)) bad.push(l.reel + ': ' + tt('نوع ورق تاني', 'other paper'));
+            if (n(r.gsm) && gg && gg !== n(r.gsm)) bad.push(l.reel + ': ' + tt('جرام ', 'gsm ') + fmt(gg));
+            if (n(r.width) && ww && ww !== n(r.width)) bad.push(l.reel + ': ' + tt('مقاس ', 'width ') + fmt(ww)); });
+          var res = (r.mine || []).map(function (a) { return a.reel; }), notRes = res.length ? got.filter(function (l) { return res.indexOf(l.reel) < 0; }).map(function (l) { return l.reel; }) : [];
+          var out = !got.length ? (n(r.short) > 0.5 ? '<span class="red">' + tt('عجز ', 'Short ') + fmt(r.short, 0) + tt(' كجم — المطابق في المخازن ', ' kg — matching stock ') + fmt(r.availKg, 0) + tt(' كجم بس', ' kg only') + '</span>' : '<span class="muted">' + tt('لسه ما اتصرفش', 'not issued yet') + '</span>')
+            : bad.length ? '<span style="color:#b45309">⚠ ' + esc(bad.join('، ')) + '</span>' : '<span class="green">✔ ' + tt('مطابق', 'matches') + '</span>';
+          if (got.length && notRes.length) out += '<div class="small" style="color:#b45309">' + tt('مش من المحجوز: ', 'not the reserved ones: ') + esc(notRes.join('، ')) + '</div>';
+          return '<tr><td>' + esc(r.layerAr || r.layer) + '</td><td>' + spec(r.paperType, r.gsm, r.width) + '</td><td class="n">' + fmt(r.kg, 0) + '</td><td>' + (res.length ? esc(res.join('، ')) : '<span class="muted">—</span>') + '</td><td>' + (got.length ? got.map(function (l) { var rr = RM[l.reel] || {}, it = mapOf('Items')[l.item] || {}; return '<b>' + esc(l.reel) + '</b> <span class="muted">' + spec(rr.paperType || it.paperType, rr.gsm || it.gsm, rr.width || it.width) + ' · ' + fmt(l.qty, 0) + tt(' كجم', ' kg') + '</span>'; }).join('<br>') + (got.length > 1 ? '<div class="small">' + tt('الإجمالي ', 'Total ') + fmt(kg, 0) + '</div>' : '') : '<span class="muted">—</span>') + '</td><td>' + out + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    });
+    host.innerHTML = h;
+  }
   function reelHint(l, i) {
     if (l.reel && REELS && dt.stock !== 'IN') { var rr0 = REELS.filter(function (x) { return x.serial === l.reel; })[0]; return rr0 ? '<div class="small"><b>' + esc(rr0.makerName || '') + '</b>' + (rr0.makerName ? ' — ' : '') + esc(rr0.itemName || '') + (n(rr0.width) ? ' — ' + fmt(rr0.width) + '×' + fmt(rr0.gsm) : '') + (rr0.ownerName ? ' <span class="pill">' + tt('أمانة ', 'cons. ') + esc(rr0.ownerName) + '</span>' : '') + '</div>' : ''; }
     if (!(l.item || l.fPaper || l.fGsm || l.fWidth || l.fMaker) || l.reel || !REELS) return '';
@@ -12727,6 +12765,7 @@ function docEditor(c, R0) {
       if (!card) hh += '</tr>';
     });
     T.innerHTML = hh + '</tbody>';
+    if (type === 'ISS') issPlanPanel(T);
     /* أمر التوريد: كل خانة خامة بتقول اسم طبقتها حسب السنة (سنه B / ظهر B ...) */
     if (type === 'SO') { var soPh = function () { lines.forEach(function (l, i) { var lb = reqLabels(l.flute); REQ_KEYS.forEach(function (k) { var e = $('[data-l="' + k + '"][data-i="' + i + '"]', T); if (e) { e.placeholder = lb[k]; e.title = lb[k]; } }); }); }; soPh(); $$('[data-l="flute"]', T).forEach(function (e) { e.addEventListener('change', function () { lines[+e.dataset.i].flute = e.value; soPh(); }); e.addEventListener('input', function () { lines[+e.dataset.i].flute = e.value; soPh(); }); }); }
     if (dt.stock !== 'IN') $$('[data-l="reel"]', T).forEach(function (el) { if (!el.value) el.placeholder = tt('اختار من المتاح تحت أو الصق الكود', 'Pick below or paste code'); });
