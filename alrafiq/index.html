@@ -1549,7 +1549,7 @@ function startAt(info, cont, noWA){
   R.cont = cont; R.cur = info; R.playing = info.key; R.pre = null; markPlaying(info.key); setPlayBtn();
   waKill(); sfKill();
   if (cont && !noWA && sfHas(R.reciter) && navigator.onLine){ PL.forEach(function(a){ try { a.pause(); } catch(e){} }); sfStart(info); return; }
-  if (cont && WA.ok && !WA.off && noWA !== true){ PL.forEach(function(a){ try { a.pause(); } catch(e){} }); waStart(info); return; }
+  if (cont && WA.ok && !WA.off && noWA !== true && EVA[R.reciter]){ PL.forEach(function(a){ try { a.pause(); } catch(e){} }); waStart(info); return; }
   othP().pause();
   audioOf(info.page).then(function(m){
     if (R.playing !== info.key) return;
@@ -1726,12 +1726,16 @@ function waStart(info){
   waCtx(); var g = WA.gen; WA.at = 0; WA.last = info;
   waPush(info, g, true);
 }
+// القراء اللي مالهمش سورة كاملة بتوقيت: ملفات الآيات من EveryAyah (بتسمح للتطبيق يقراها)، ونرصّها ورا بعض من غير السكتة
+var EVA = { 'ar.husarymujawwad': 'Husary_128kbps_Mujawwad', 'ar.aymanswoaid': 'Ayman_Sowaid_64kbps' };
+function evaUrl(key){ var k = key.split(':'); return 'https://everyayah.com/data/' + EVA[R.reciter] + '/' + ('00' + k[0]).slice(-3) + ('00' + k[1]).slice(-3) + '.mp3'; }
 function waPush(info, g, first){
   WA.loading = true;
-  return audioOf(info.page).then(function(m){
+  var src = EVA[R.reciter] ? Promise.resolve(evaUrl(info.key)) : audioOf(info.page).then(function(m){ return m[info.key]; });
+  return src.then(function(url){
     if (g !== WA.gen) return;
-    if (!m[info.key]) throw new Error('noaudio');
-    return waLoad(m[info.key]).then(function(x){
+    if (!url) throw new Error('noaudio');
+    return waLoad(url).then(function(x){
       if (g !== WA.gen) return;
       var c = WA.ctx, at = Math.max(WA.at, c.currentTime + 0.06), s = c.createBufferSource();
       s.buffer = x.b; s.connect(c.destination); s.start(at, x.off, x.dur);
