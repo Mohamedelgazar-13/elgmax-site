@@ -461,6 +461,7 @@
   .pt-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0} .pt-line .pt-sel{flex:1;min-width:140px}
   .pt-perm{margin:10px 0;display:flex;flex-direction:column;gap:6px;align-items:flex-start} .pt-ok{color:var(--p);font-weight:700}
   .pt-b2{background:var(--l);color:var(--d);margin-top:6px}
+  .pt-b3{background:var(--l);color:var(--d);padding:8px 12px}
   .pt-note{margin-top:10px;font-size:12.5px;color:#7a5a1a;background:var(--al,#faf0dd);border-radius:10px;padding:8px 10px;line-height:1.8}
   .pt-fast{margin:8px 0} .pt-fr{display:flex;align-items:center;gap:8px;padding:8px 4px;border-top:1px dashed var(--line)} .pt-fr .nm{flex:1} .pt-fr b{font-size:17px;color:var(--d)}
   .pt-tbl{margin-top:10px;overflow-x:auto} .pt-tbl table{width:100%;border-collapse:collapse;font-size:12.5px;text-align:center}
@@ -2809,7 +2810,7 @@ var PR = (function(){
             ['qatar', 'قطر'], ['gulf', 'الخليج'], ['karachi', 'جامعة العلوم الإسلامية بكراتشي'], ['isna', 'أمريكا الشمالية']];
   function devTZ(){ try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Cairo'; } catch(e){ return 'Africa/Cairo'; } }
   var DEF = { city: 'القاهرة', lat: 30.0444, lng: 31.2357, tz: 'Africa/Cairo', method: 'egypt', asr: 1, mins: 5, atTime: false,
-              on: { fajr: 1, dhuhr: 1, asr: 1, maghrib: 1, isha: 1 }, fast: 'ramadan', imsak: 10, sOn: true, suhoor: 30, iOn: true, iftar: 5 };
+              on: { fajr: 1, dhuhr: 1, asr: 1, maghrib: 1, isha: 1 }, fast: 'ramadan', imsak: 10, sOn: true, suhoor: 30, iOn: true, iftar: 5, snd: 'reciter', rc: 'ar.alafasy' };
   function S(){ var s = lsGet('kh_pt', null) || {}, o = Object.assign({}, DEF, s); o.on = Object.assign({}, DEF.on, s.on || {}); return o; }
   function save(o){ lsSet('kh_pt', o); }
 
@@ -2859,13 +2860,60 @@ var PR = (function(){
   }
 
   // ===== التذكير =====
-  var actx = null;
+  // ===== صوت التذكير: صوت قارئ / عصفورة / نغمة هادية / بدون =====
+  var actx = null, rAud = null;
+  function ac(){ try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch(e){ actx = null; } return actx; }
+  // أول لمسة في التطبيق بتفتح الصوت (المتصفح ما بيسمحش بصوت قبل أي لمسة)
+  ['pointerdown', 'keydown'].forEach(function(ev){ document.addEventListener(ev, function u(){ ac(); document.removeEventListener(ev, u, true); }, true); });
   function chime(){
-    try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume();
-      [[660, 0], [880, 0.28], [660, 0.56]].forEach(function(x){ var o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + x[1];
+    var c = ac(); if (!c) return;
+    try { [[660, 0], [880, 0.28], [660, 0.56]].forEach(function(x){ var o = c.createOscillator(), g = c.createGain(), t = c.currentTime + x[1];
         o.type = 'sine'; o.frequency.value = x[0]; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.03);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5); o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + 0.55); });
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5); o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.55); });
     } catch(e){}
+  }
+  // زقزقة عصفورة (متولّدة على الموبايل — بتشتغل من غير نت)
+  function bird(){
+    var c = ac(); if (!c) return;
+    try {
+      var out = c.createGain(); out.gain.value = 0.22; out.connect(c.destination);
+      var t0 = c.currentTime + 0.05;
+      [[0, 5], [0.95, 4], [1.8, 6]].forEach(function(ph){
+        for (var i = 0; i < ph[1]; i++){
+          var t = t0 + ph[0] + i * (0.11 + Math.random() * 0.04), f1 = 3600 + Math.random() * 1200, f2 = 2500 + Math.random() * 500, d = 0.06 + Math.random() * 0.04;
+          var o = c.createOscillator(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();
+          o.type = 'sine'; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + d * 0.7); o.frequency.exponentialRampToValueAtTime(f1 * 1.08, t + d);
+          lfo.frequency.value = 45 + Math.random() * 20; lg.gain.value = 180; lfo.connect(lg); lg.connect(o.frequency);
+          g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(1, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+          o.connect(g); g.connect(out); o.start(t); lfo.start(t); o.stop(t + d + 0.02); lfo.stop(t + d + 0.02);
+        }
+      });
+    } catch(e){}
+  }
+  // صوت قارئ: آية قصيرة بصوت القارئ اللي تختاره، وبتتحفظ على الموبايل علشان تشتغل من غير نت
+  var AY = { prayer: '2:238', fast: '2:183' };   // حافظوا على الصلوات... / كتب عليكم الصيام...
+  function ayUrl(rc, ref){
+    var k = 'kh_pt_au_' + rc + '_' + ref, u = lsGet(k, null); if (u) return Promise.resolve(u);
+    return fetch('https://api.alquran.cloud/v1/ayah/' + ref + '/' + rc).then(function(r){ return r.json(); }).then(function(j){
+      var a = j && j.data && j.data.audio; if (!a) throw new Error('no audio'); lsSet(k, a); return a; });
+  }
+  function prefetch(s){
+    if (s.snd !== 'reciter' || !navigator.onLine || !window.caches) return;
+    [AY.prayer, AY.fast].forEach(function(ref){ ayUrl(s.rc, ref).then(function(u){ return caches.open('audio').then(function(c){
+      return c.match(u).then(function(hit){ if (!hit) return fetch(u, { mode: 'cors' }).then(function(r){ if (r.ok) return c.put(u, r); }); }); }); }).catch(function(){}); });
+  }
+  function reciter(s, kind){
+    var ref = /suhoor|iftar/.test(kind) ? AY.fast : AY.prayer;
+    return ayUrl(s.rc, ref).then(function(u){
+      return (window.caches ? caches.open('audio').then(function(c){ return c.match(u); }).catch(function(){ return null; }) : Promise.resolve(null)).then(function(hit){
+        return hit ? hit.blob().then(function(b){ return URL.createObjectURL(b); }) : u; });
+    }).then(function(src){ stopSnd(); rAud = new Audio(src); rAud.volume = 1; return rAud.play(); });
+  }
+  function stopSnd(){ if (rAud){ try { rAud.pause(); } catch(e){} rAud = null; } }
+  function sound(s, kind){
+    var m = s.snd || 'reciter';
+    if (m === 'none') return; if (m === 'bird') return bird(); if (m === 'chime') return chime();
+    reciter(s, kind).catch(function(){ bird(); });   // لو مفيش نت ولسه الآية ما اتحفظتش: عصفورة بدالها
   }
   function text(e, s){
     var ic = e.kind === 'suhoor' ? '🌙' : /iftar/.test(e.kind) ? '🍽' : '🕌', title = msg(e.kind, { n: e.n, p: e.p ? pn(e.p) : '' });
@@ -2882,7 +2930,7 @@ var PR = (function(){
   function popup(x){
     var P = $('ptPop'); if (!P) return; $('ptPopIc').textContent = x.ic; $('ptPopT').textContent = x.title; $('ptPopB').textContent = x.body; P.style.display = 'flex';
   }
-  function fire(e, s){ var x = text(e, s); popup(x); chime(); try { navigator.vibrate && navigator.vibrate([300, 120, 300]); } catch(er){} notify(x, e.id); }
+  function fire(e, s){ var x = text(e, s); popup(x); sound(s, e.kind); try { navigator.vibrate && navigator.vibrate([300, 120, 300]); } catch(er){} notify(x, e.id); }
   function check(){
     var s = S(), now = Date.now(), fired = lsGet('kh_pt_fired', {}), ch = false;
     events(s).forEach(function(e){ if (now >= e.at && now < e.end && now - e.at < 10 * 6e4 && !fired[e.id]){ fired[e.id] = now; ch = true; fire(e, s); } });
@@ -3000,11 +3048,16 @@ var PR = (function(){
     // التذكير
     var C3 = el('div', 'card'); C3.append(el('h2', null, '🔔 التذكير قبل الصلاة'));
     var l1 = el('div', 'pt-line'); l1.append(el('span', null, 'ذكّرني قبل الصلاة بـ'), sel(minOpts([0, 3, 5, 10, 15, 20, 30], 'وقت الأذان نفسه'), s.mins, function(v){ upd(function(o){ o.mins = +v; }); }));
+    var l0 = el('div', 'pt-line'); l0.append(el('span', null, 'صوت التذكير'), sel([['reciter', '🎙 صوت قارئ (آية قصيرة)'], ['bird', '🐦 صوت عصفورة'], ['chime', '🔔 نغمة هادية'], ['none', '🔕 من غير صوت']], s.snd,
+      function(v){ upd(function(o){ o.snd = v; }); prefetch(S()); sound(S(), 'before'); }));
+    var pv = el('button', 'btn pt-b3', '▶ اسمع'); pv.onclick = function(){ ac(); sound(S(), 'before'); }; l0.append(pv); C3.append(l0);
+    if (s.snd === 'reciter'){ var lr = el('div', 'pt-line'); lr.append(el('span', null, 'القارئ'), sel(RECITERS, s.rc, function(v){ upd(function(o){ o.rc = v; }); prefetch(S()); sound(S(), 'before'); }));
+      C3.append(lr, el('div', 'muted', 'قبل الصلاة: «حافظوا على الصلوات والصلاة الوسطى» — وللسحور والإفطار: «كُتب عليكم الصيام». أول مرة محتاجة نت، وبعدها بتشتغل من غير نت.')); }
     C3.append(l1); if (s.mins > 0) C3.append(chk('ونبهني كمان وقت الأذان نفسه', s.atTime, function(v){ upd(function(o){ o.atTime = v; }); }));
     C3.append(el('div', 'muted', 'دوس على الجرس جنب أي صلاة علشان تشغل أو تقفل التذكير بتاعها.'), permRow());
     var tb = el('button', 'btn pt-b2', '▶ جرّب التذكير دلوقتي'); tb.onclick = function(){
       var n = next(s, false) || { k: 'asr', at: Date.now() }; fire({ id: 'test', kind: s.mins > 0 ? 'before' : 'at', p: n.k, t: n.at, n: s.mins }, s); };
-    C3.append(tb, el('div', 'pt-note', 'التذكير بيظهر كرسالة وصوت والتطبيق مفتوح أو شغال في الخلفية. لو قفلت التطبيق خالص أو الموبايل قفله لتوفير البطارية، ممكن الإشعار ما يوصلش في وقته — سيب «الرفيق» مفتوح في الخلفية.'));
+    C3.append(tb, el('div', 'pt-note', 'الصوت اللي اخترته بيشتغل مع الرسالة جوه التطبيق. إشعار الموبايل نفسه بيطلع بنغمة إشعارات الموبايل، والمتصفح ما بيسمحش نغيّرها. التذكير بيظهر كرسالة وصوت والتطبيق مفتوح أو شغال في الخلفية. لو قفلت التطبيق خالص أو الموبايل قفله لتوفير البطارية، ممكن الإشعار ما يوصلش في وقته — سيب «الرفيق» مفتوح في الخلفية.'));
     V.append(C3);
     V.append(fastCard(s));
     // طريقة الحساب
@@ -3018,7 +3071,8 @@ var PR = (function(){
     var s = S(); if (s.auto && navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: 'geolocation' }).then(function(r){ if (r.state === 'granted') locate(true); }).catch(function(){}); }
 
   function init(){
-    var ok = $('ptPopOk'); if (ok) ok.onclick = function(){ $('ptPop').style.display = 'none'; };
+    var ok = $('ptPopOk'); if (ok) ok.onclick = function(){ $('ptPop').style.display = 'none'; stopSnd(); };
+    prefetch(S()); window.addEventListener('online', function(){ prefetch(S()); });
     homeCard(); check(); setInterval(check, 15000);
     document.addEventListener('visibilitychange', function(){ if (!document.hidden){ homeCard(); check(); } });
   }
