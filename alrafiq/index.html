@@ -3,6 +3,12 @@
 <head>
 <meta charset="utf-8">
 <script>
+// أي خطأ في التشغيل بيتسجل، ولو اللينك فيه ?dbg بيظهر فوق علشان نعرف السبب
+var KERR_L = [];
+function KERR(e, w){ try { KERR_L.push((w || 'err') + ': ' + (e && (e.stack || e.message) || e)); try { localStorage.setItem('kh_lasterr', KERR_L.slice(-5).join('\n')); } catch(_){}
+  if (/[?&]dbg/.test(location.search)){ var d = document.getElementById('kErr'); if (!d && document.body){ d = document.createElement('pre'); d.id = 'kErr'; d.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:2147483647;background:#fff;color:#b00;font:11px monospace;white-space:pre-wrap;direction:ltr;padding:4px;max-height:45vh;overflow:auto'; document.body.append(d); } if (d) d.textContent = KERR_L.join('\n'); } } catch(_){} }
+window.addEventListener('error', function(ev){ KERR(ev.error || ev.message, 'err'); });
+window.addEventListener('DOMContentLoaded', function(){ if (KERR_L.length) KERR('(shown)', 'dbg'); });
 // نقل البيانات المحفوظة على الموبايل من اللينك القديم (mohamedelgazar-13.github.io/khatma) لما بيحوّل هنا
 (function(){
   var m = location.hash.match(/[#&]mig=([A-Za-z0-9_-]+)/); if (!m) return;
@@ -2057,9 +2063,9 @@ $('codeGo').onclick = function(){
 // =====================================================================
 var CUR_VIEW = 'vMain';
 function go(v){
-  if (v !== 'vSurahs' && typeof stopRec === 'function') stopRec();
-  if (v !== 'vTasmee' && typeof tsStop === 'function' && TSREC) tsStop();
-  if (v !== 'vTasbih' && typeof TSB !== 'undefined') TSB.close();
+  try { if (v !== 'vSurahs' && typeof stopRec === 'function') stopRec(); } catch(e){ KERR(e, 'go'); }
+  try { if (v !== 'vTasmee' && typeof tsStop === 'function' && TSREC) tsStop(); } catch(e){ KERR(e, 'go'); }
+  try { if (v !== 'vTasbih' && typeof TSB !== 'undefined') TSB.close(); } catch(e){ KERR(e, 'go'); }
   CUR_VIEW = v;
   document.querySelectorAll('.vw').forEach(function(x){ x.classList.toggle('on', x.id === v); });
   document.querySelectorAll('#bnav button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-v') === v); });
@@ -2720,13 +2726,13 @@ var SECTIONS = [
 ];
 function openSections(){
   baseLook(); heroSet('الرفيق', 'رفيق الذكر — قرآن وذكر ودعاء في مكان واحد'); $('title').classList.add('brand'); $('heroLogo').style.display = 'inline-block';
-  renderHijri(); try { PR.homeCard(); } catch(e){} try { if (window.STY) STY.homeCard(); } catch(e){}
+  try { renderHijri(); } catch(e){ KERR(e, 'hijri'); } try { PR.homeCard(); } catch(e){ KERR(e, 'prHome'); } try { if (window.STY) STY.homeCard(); } catch(e){ KERR(e, 'styHome'); }
   var G = $('secGrid'); G.innerHTML = '';
   var SK = ['khatma', 'read', 'learn', 'listen', 'tafsir', 'hifz', 'dua', 'adhkar', 'wird', 'tasmee'];
   SECTIONS.forEach(function(x, i){ var b = el('button', 'sec'), ic = el('span', 'ic'), im = el('img'); im.alt = '';
     if (SK[i]){ im.src = 'sec/' + SK[i] + '.png'; im.onerror = function(){ ic.textContent = x[0]; };   // لو الصورة مش موجودة يرجع للإيموجي
       ic.append(im); } else ic.textContent = x[0]; b.append(ic, el('b', null, x[1]), el('small', null, x[2])); b.onclick = x[3]; G.append(b); });
-  var M = $('homeMy'), my = lsGet('kh_my', []); M.innerHTML = '';
+  var M = $('homeMy'), my = lsGet('kh_my', []); M.innerHTML = ''; if (!Array.isArray(my)) my = []; my = my.filter(function(k){ return k && k.id; });
   if (!my.length){ M.style.display = 'none'; return; }
   M.style.display = 'block'; M.append(el('h2', null, 'كمّل من حيث وقفت'));
   my.slice(0, 5).forEach(function(k){ var r = el('div', 'mykh'); r.append(el('span', null, k.type === 'wird' ? '📿' : '📖'), el('b', null, k.title), el('small', null, k.type === 'wird' ? 'ورد' : 'ختمة'));
@@ -3759,10 +3765,10 @@ $('sVoice').onclick = function(){ VS.open('surahs'); };
 
 renderOffCard();
 flushOutbox();
-if (START_VIEW !== 'vMain') go(START_VIEW);
-else if (!KID){ baseLook(); renderHome(); } else load();
+try { if (START_VIEW !== 'vMain') go(START_VIEW);
+else if (!KID){ baseLook(); renderHome(); } else load(); } catch(e){ KERR(e, 'start'); }
 // فتح قسم مباشرة من لينك (?s=read مثلًا) — بيستخدمه زرار الأقسام في بوابة المسؤول
-PR.init();
+try { PR.init(); } catch(e){ KERR(e, 'prInit'); }
 if (QS.get('s') === 'prayer') go('vPrayer');
 if (QS.get('s') === 'tasbih') go('vTasbih');
 if (QS.get('s') === 'voice') setTimeout(function(){ VS.open('read'); }, 80);
