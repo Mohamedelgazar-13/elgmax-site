@@ -655,6 +655,7 @@
   <div class="card">
     <h2>🎨 شكل التطبيق عندك</h2>
     <div class="muted" style="margin-bottom:10px">اختار اللون والخط اللي يريّحك — بيتطبق على كل حاجة عندك أنت بس، حتى لو الختمة ليها لون تاني.</div>
+    <div id="lkSt"></div>
     <label class="sw2" style="margin-bottom:10px"><input type="checkbox" id="lkOn"> استخدم اختياري بدل ألوان كل ختمة</label>
     <div class="swg" id="lkSw"></div>
     <h3>خط العناوين</h3><div class="fng" id="lkTf"></div>
@@ -895,6 +896,7 @@ if (!navigator.onLine) setOffline(true);
 if ('serviceWorker' in navigator) window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
 </script>
 <script src="tasbih.js"></script>
+<script src="looks.js"></script>
 <script>
 var QS = new URLSearchParams(location.search);
 var WID = (QS.get('w') || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12);
@@ -922,6 +924,7 @@ var THEMES = {
   blush:["#bb5379", "#7e2f4e", "#fbe9f0", "#5f8f6c", "#e5f2e8", "#fef8fa", "#fdf0f5", "#f6d6e3", "#66213f"],
   pearl:["#4b5d68", "#2d3a42", "#edf0f2", "#b8924a", "#f7f0e1", "#fbfbfa", "#fbfbfa", "#e6e9eb", "#26323a"]
 };
+if (window.STY) STY.addThemes(THEMES);   // ألوان أشكال السن (looks.js)
 var $ = function(id){ return document.getElementById(id); };
 // ===== التاريخ: اليوم + ميلادي + هجري (تقويم أم القرى) =====
 var DT = (function(){
@@ -960,6 +963,7 @@ function el(tag, cls, text){ var e = document.createElement(tag); if (cls) e.cla
 function curPhone(){ var p = digits($('phone').value); return p.length >= 11 ? p : ''; }
 
 function applyLook(L){
+  if (window.STY) STY.apply();   // شكل السن/النوع: علامة على الصفحة + رسومات الهيدر
   var U = lsGet('kh_look', null);
   if (U && U.on) L = { theme: U.theme || L.theme, tfont: U.tfont || L.tfont, bfont: U.bfont || L.bfont };
   var sig = L.theme + L.tfont + L.bfont;
@@ -2714,7 +2718,7 @@ var SECTIONS = [
 ];
 function openSections(){
   baseLook(); heroSet('الرفيق', 'رفيق الذكر — قرآن وذكر ودعاء في مكان واحد'); $('title').classList.add('brand'); $('heroLogo').style.display = 'inline-block';
-  renderHijri(); PR.homeCard();
+  renderHijri(); PR.homeCard(); if (window.STY) STY.homeCard();
   var G = $('secGrid'); G.innerHTML = '';
   var SK = ['khatma', 'read', 'learn', 'listen', 'tafsir', 'hifz', 'dua', 'adhkar', 'wird', 'tasmee'];
   SECTIONS.forEach(function(x, i){ var b = el('button', 'sec'), ic = el('span', 'ic'), im = el('img'); im.alt = '';
@@ -3304,6 +3308,7 @@ function openLook(){
   function fp(id, list, key, sample){ var B = $(id); B.innerHTML = ''; list.forEach(function(f){ var d = el('div', U[key] === f ? 'on' : '', sample); d.style.fontFamily = "'" + f + "'"; d.append(el('small', null, f));
     d.onclick = function(){ U[key] = f; U.on = true; $('lkOn').checked = true; B.querySelectorAll('div').forEach(function(z){ z.classList.remove('on'); }); d.classList.add('on'); save(); }; B.append(d); }); }
   fp('lkTf', TF_ALL, 'tfont', 'ختمة القرآن'); fp('lkBf', BF_ALL, 'bfont', 'أذكار الصباح');
+  if (window.STY) STY.render($('lkSt'));
   var fl = 'https://fonts.googleapis.com/css2?' + TF_ALL.concat(BF_ALL).map(function(f){ return 'family=' + f.replace(/ /g, '+'); }).join('&') + '&display=swap';
   if (!document.getElementById('allFonts')){ var l = document.createElement('link'); l.id = 'allFonts'; l.rel = 'stylesheet'; l.href = fl; document.head.append(l); }
   if (KID && data && data.look) appliedLook = '';
