@@ -1575,9 +1575,9 @@ function sfPlayFrom(T, v, g){
   SF.T = T; SF.v = v;
   var seek = function(){ QA.removeEventListener('loadedmetadata', seek); if (g === SF.gen) try { QA.currentTime = from; } catch(e){} };
   if (QA.src !== T.url){ QA.src = T.url; QA.addEventListener('loadedmetadata', seek); } else seek();
-  var pr = QA.play(); if (pr && pr.catch) pr.catch(function(){ if (g === SF.gen) playErr(); });
+  var pr = QA.play(); if (pr && pr.catch) pr.catch(function(e){ if (WA_DBG) alertDbg('QA play rejected ' + (e && e.name)); if (g === SF.gen) playErr(); });
   clearInterval(SF.iv); SF.iv = setInterval(sfTick, 250);
-  if (WA_DBG) toastR('تلاوة طبيعية ✓ سورة ' + T.s);
+  if (WA_DBG) alertDbg('SF play s' + T.s + ' from ' + from);
 }
 function sfStart(info){
   var g = SF.gen; SF.on = true; SF.nx = null; SF.end = false;
@@ -1585,8 +1585,9 @@ function sfStart(info){
     if (g !== SF.gen) return;
     var v = T.v.filter(function(x){ return x.key === info.key; })[0]; if (!v) throw new Error('nokey');
     sfPlayFrom(T, v, g); sfPrep(g);
-  }).catch(function(){ if (g !== SF.gen) return; SF.on = false; startAt(info, true, 'nosf'); });
+  }).catch(function(e){ if (g !== SF.gen) return; SF.on = false; if (WA_DBG) alertDbg('SF start: ' + (e && e.message || e)); startAt(info, true, 'nosf'); });
 }
+function alertDbg(t){ var d = document.getElementById('dbgBox'); if (!d){ d = document.createElement('pre'); d.id = 'dbgBox'; d.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#fff;color:#000;font:12px monospace;white-space:pre-wrap;direction:ltr;padding:4px'; document.body.append(d); } d.textContent += t + '\n'; }
 // نعرف الآية الجاية (وصفحتها) ونشوف هي في حدود «لحد فين» ولا لأ
 function sfPrep(g){
   var cur = R.cur; if (!cur) return;
@@ -1599,6 +1600,7 @@ function sfPrep(g){
   }).catch(function(){});
 }
 function sfAdvance(nv){
+  if (WA_DBG) alertDbg('adv ' + nv.key + ' t=' + QA.currentTime.toFixed(2));
   var nx = SF.nx; SF.v = nv; SF.nx = null;
   R.cur = nx; R.playing = nx.key; R.pre = null; afterAdvance(nx); sfPrep(SF.gen);
 }
@@ -1627,7 +1629,7 @@ QA.addEventListener('ended', function(){
   };
   go();
 });
-QA.addEventListener('error', function(){ if (!SF.on) return; var cur = R.cur; SF.on = false; clearInterval(SF.iv); if (cur && R.cont) startAt(cur, true, 'nosf'); });
+QA.addEventListener('error', function(){ if (WA_DBG) alertDbg('QA error ' + (QA.error && QA.error.code) + ' ' + QA.src); if (!SF.on) return; var cur = R.cur; SF.on = false; clearInterval(SF.iv); if (cur && R.cont) startAt(cur, true, 'nosf'); });
 
 // فحص داخلي (بيشتغل بس مع ?adbg=cors): أنهي مصادر الصوت والتوقيت بتسمح للتطبيق يقراها
 if (/[?&]adbg=cors/.test(location.search)) setTimeout(function(){
