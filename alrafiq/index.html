@@ -1674,29 +1674,6 @@ QA.addEventListener('ended', function(){
 });
 QA.addEventListener('error', function(){ if (WA_DBG) alertDbg('QA error ' + (QA.error && QA.error.code) + ' ' + QA.src); if (!SF.on) return; var cur = R.cur; SF.on = false; clearInterval(SF.iv); if (cur && R.cont) startAt(cur, true, 'nosf'); });
 
-// فحص داخلي (بيشتغل بس مع ?adbg=cors): أنهي مصادر الصوت والتوقيت بتسمح للتطبيق يقراها
-if (/[?&]adbg=cors/.test(location.search)) setTimeout(function(){
-  var U = ['https://api.qurancdn.com/api/qdc/audio/reciters/7/audio_files?chapter=113&segments=false',
-    'https://api.quran.com/api/v4/chapter_recitations/7/113',
-    'https://api.quran.com/api/v4/recitations/7/by_chapter/113',
-    'https://mp3quran.net/api/v3/ayat_timing?surah=113&read=5',
-    'https://www.mp3quran.net/api/v3/ayat_timing/reads',
-    'https://everyayah.com/data/Alafasy_128kbps/113001.mp3',
-    'https://verses.quran.com/Alafasy/mp3/113001.mp3',
-    'https://download.quranicaudio.com/qdc/mishari_al_afasy/murattal/113.mp3',
-    'https://cdn.islamic.network/quran/audio/128/ar.alafasy/6222.mp3'];
-  var box = document.createElement('pre'); box.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#fff;color:#000;font:12px monospace;white-space:pre-wrap;direction:ltr;padding:6px';
-  document.body.append(box); var out = {};
-  U.forEach(function(u, i){ out[i] = i + ' ... ' + u; });
-  function draw(){ box.textContent = U.map(function(u, i){ return out[i]; }).join('\n'); }
-  draw();
-  U.forEach(function(u, i){
-    fetch(u, { mode: 'cors', headers: /\.mp3/.test(u) ? { Range: 'bytes=0-999' } : {} })
-      .then(function(r){ return r.text().then(function(t){ out[i] = i + ' OK ' + r.status + ' len' + t.length + ' ' + t.slice(0, 160).replace(/\s+/g, ' ') + ' | ' + u; draw(); }); })
-      .catch(function(e){ out[i] = i + ' FAIL ' + e.message + ' | ' + u; draw(); });
-  });
-}, 1500);
-
 // ===== تلاوة متصلة من غير سكتة بين الآيات =====
 // كل آية بتتحمّل وتتفك مقدمًا، ونشيل السكوت اللي في أولها وآخرها، ونرصّها ورا بعض بالظبط (Web Audio)،
 // فالصوت بيكمّل من آية للي بعدها من غير فاصل. لو الطريقة دي مانفعتش على الجهاز نرجع للتشغيل العادي.
