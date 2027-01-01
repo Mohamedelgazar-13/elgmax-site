@@ -3049,7 +3049,7 @@ function obCrateCell(l, i) {
   if (l.qm !== 'w1') return '<td class="muted">' + (l.qm === 'w2' ? 'الوزنتين بيخصموا الفارغ' : '—') + '</td>' + wh;
   var c = Number(l.crate) || 0;
   return '<td><select onchange="SL[' + i + '].crate=this.value;drawSL(SLWC);obSave();obCsSave()">' + opts([['0', 'صافي (من غير برنيكة)']].concat(obCr().map(function (x, k) { return [String(k + 1), x.n + ' (' + fm(x.w, 3) + ' كجم)']; })), String(c)) + '</select>' +
-    (c ? ' × <input type="number" min="1" step="1" style="width:55px" value="' + esc(l.cn || 1) + '" oninput="SL[' + i + '].cn=this.value" title="عدد البرانيك"> <small>الصافي <b id="obnet' + i + '">' + fm(obNet(l), 3) + '</b></small>' : '') + '</td>' + wh;
+    (c ? '<div style="display:flex;align-items:center;gap:6px;flex-wrap:nowrap;margin-top:4px"><b style="white-space:nowrap">عدد البرانيك</b><input type="number" min="1" step="1" inputmode="numeric" style="width:70px;min-width:70px;flex:0 0 70px" value="' + esc(l.cn || 1) + '" oninput="SL[' + i + '].cn=this.value" title="عدد البرانيك في الوزنة"><small style="white-space:nowrap">الصافي <b id="obnet' + i + '">' + fm(obNet(l), 3) + '</b></small></div>' : '') + '</td>' + wh;
 }
 function obLineOut(l, o) { o.wh = l.wh || OB.wh || (OB.d.whs[0] || {}).c; if (l.qm === 'w1' && Number(l.crate)) { o.crate = Number(l.crate); o.cn = Number(l.cn) || 1; } if ((!l.qm || l.qm === 'n') && l.un && obUF(l) !== 1) o.un = l.un; }
 function obCrateCard() {
