@@ -902,6 +902,14 @@ window.google = { script: { run: (function mk(ok, fail){
 })(null, null) } };
 if (!navigator.onLine) setOffline(true);
 if ('serviceWorker' in navigator) window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
+// لو نزلت نسخة جديدة وانت لسه فاتح التطبيق حالًا: نعيد تحميله مرة واحدة علشان تشوف الجديد على طول
+(function(){ if (!('serviceWorker' in navigator)) return; var t0 = Date.now(), had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', function(){
+    if (!had || Date.now() - t0 > 20000) return;
+    try { if (sessionStorage.getItem('kh_swr')) return; sessionStorage.setItem('kh_swr', '1'); } catch(e){ return; }
+    location.reload();
+  });
+})();
 </script>
 <script src="tasbih.js"></script>
 <script src="looks.js"></script>
@@ -3165,6 +3173,8 @@ var PR = (function(){
     var l5 = el('div', 'pt-line'); l5.append(el('span', null, 'الجهة'), sel(MN, s.method, function(v){ upd(function(o){ o.method = v; o.mset = true; }); }));
     var l6 = el('div', 'pt-line'); l6.append(el('span', null, 'وقت العصر'), sel([[1, 'الجمهور (الشافعي والمالكي والحنبلي)'], [2, 'الحنفي']], s.asr, function(v){ upd(function(o){ o.asr = +v; }); }));
     C5.append(l5, l6, el('div', 'muted', 'الافتراضي في مصر: الهيئة المصرية العامة للمساحة. المواعيد محسوبة على الموبايل وبتشتغل من غير نت.'));
+    var vr = el('div', 'muted', ''); vr.setAttribute('data-nt', ''); vr.style.fontSize = '11.5px'; C5.append(vr);   // رقم النسخة اللي على الموبايل (للمتابعة)
+    try { caches.keys().then(function(k){ var v = k.filter(function(x){ return /^khatma-v\d+$/.test(x); }).sort(function(a, b){ return +b.slice(8) - +a.slice(8); })[0]; if (v) vr.textContent = 'v' + v.slice(8); }); } catch(e){}
     V.append(C5);
   }
   function open(){ baseLook(); heroSet('🕌 مواقيت الصلاة', 'والتذكير قبل كل صلاة، والسحور والإفطار'); view();

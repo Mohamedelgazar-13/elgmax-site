@@ -22,7 +22,8 @@ self.addEventListener('fetch', e => {
 
   // صفحة التطبيق: من النت لو متاح (علشان التحديثات)، ولو مفيش نت من النسخة المحفوظة
   if (req.mode === 'navigate' && url.origin === location.origin) {
-    e.respondWith(Promise.race([fetch(req), timeout(4000)]).then(res => {
+    // cache: 'reload' = ما ناخدش الصفحة من ذاكرة المتصفح القديمة، علشان أي تحديث يوصل على طول
+    e.respondWith(Promise.race([fetch(new Request(req.url, { cache: 'reload', credentials: 'same-origin' })), timeout(6000)]).then(res => {
       const copy = res.clone(); caches.open(VERSION).then(c => c.put('./index.html', copy)); return res;
     }).catch(() => caches.match('./index.html', { ignoreSearch: true })));
     return;
