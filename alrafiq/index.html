@@ -3183,8 +3183,12 @@ var PR = (function(){
     var l5 = el('div', 'pt-line'); l5.append(el('span', null, 'الجهة'), sel(MN, s.method, function(v){ upd(function(o){ o.method = v; o.mset = true; }); }));
     var l6 = el('div', 'pt-line'); l6.append(el('span', null, 'وقت العصر'), sel([[1, 'الجمهور (الشافعي والمالكي والحنبلي)'], [2, 'الحنفي']], s.asr, function(v){ upd(function(o){ o.asr = +v; }); }));
     C5.append(l5, l6, el('div', 'muted', 'الافتراضي في مصر: الهيئة المصرية العامة للمساحة. المواعيد محسوبة على الموبايل وبتشتغل من غير نت.'));
-    var vr = el('div', 'muted', ''); vr.setAttribute('data-nt', ''); vr.style.fontSize = '11.5px'; C5.append(vr);   // رقم النسخة اللي على الموبايل (للمتابعة)
-    try { caches.keys().then(function(k){ var v = k.filter(function(x){ return /^khatma-v\d+$/.test(x); }).sort(function(a, b){ return +b.slice(8) - +a.slice(8); })[0]; if (v) vr.textContent = 'v' + v.slice(8); }); } catch(e){}
+    // نسخة التطبيق اللي على الموبايل: تاريخ آخر تحديث للصفحة + رقم النسخة المحفوظة، وزرار يجيب آخر نسخة
+    var vr = el('div', 'muted', ''); vr.setAttribute('data-nt', ''); vr.style.fontSize = '11.5px'; C5.append(vr);
+    var lm = new Date(document.lastModified), lmT = isNaN(lm) ? '' : DT.fmt(DT.mk(window.LOC || 'ar-EG-u-nu-latn', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }), lm);
+    vr.textContent = lmT ? 'نسخة ' + lmT : '';
+    try { caches.keys().then(function(k){ var v = k.filter(function(x){ return /^khatma-v\d+$/.test(x); }).sort(function(a, b){ return +b.slice(8) - +a.slice(8); })[0]; if (v) vr.textContent = (lmT ? 'نسخة ' + lmT + ' • ' : '') + 'v' + v.slice(8); }); } catch(e){}
+    var ub = el('a', 'btn pt-b2', '🔄 جيب آخر نسخة من التطبيق'); ub.href = '/alrafiq-update/'; ub.style.display = 'inline-block'; ub.style.textDecoration = 'none'; ub.style.fontSize = '13px'; C5.append(ub);
     V.append(C5);
   }
   function open(){ baseLook(); heroSet('🕌 مواقيت الصلاة', 'والتذكير قبل كل صلاة، والسحور والإفطار'); view();

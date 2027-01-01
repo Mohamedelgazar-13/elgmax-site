@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>تحديث الرفيق</title>
+<style>
+  body{margin:0;font-family:Tahoma,sans-serif;background:#f5f1e8;color:#23302b;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center}
+  .box{background:#fff;border-radius:18px;box-shadow:0 3px 14px #00000012;padding:26px 22px;max-width:360px;margin:16px}
+  h1{font-size:22px;color:#133f31;margin:0 0 10px} p{line-height:1.9;margin:6px 0;color:#47534e}
+  a{display:inline-block;margin-top:14px;background:#1d5c47;color:#fff;text-decoration:none;border-radius:10px;padding:10px 18px;font-weight:bold}
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>🔄 بنحدّث «الرفيق»</h1>
+  <p id="m">ثواني وهيفتح بآخر نسخة...</p>
+  <p style="font-size:13px">ختماتك وإعداداتك محفوظة زي ما هي — بنشيل النسخة القديمة من الملفات بس.</p>
+  <a id="go" href="/alrafiq/" style="display:none">افتح الرفيق</a>
+</div>
+<script>
+// صفحة برّه مجال التطبيق: بتشيل خدمة التشغيل القديمة والنسخة القديمة المحفوظة من ملفات التطبيق
+// (مش بتلمس الختمات والإعدادات المحفوظة، ولا المصحف والتلاوات اللي اتحملت)
+(function(){
+  var to = '/alrafiq/?fresh=' + Date.now();
+  function done(){ location.replace(to); }
+  setTimeout(function(){ document.getElementById('go').href = to; document.getElementById('go').style.display = 'inline-block'; }, 6000);
+  var jobs = [];
+  try {
+    if ('serviceWorker' in navigator) jobs.push(navigator.serviceWorker.getRegistrations().then(function(rs){
+      return Promise.all(rs.filter(function(r){ return r.scope.indexOf('/alrafiq/') > -1; }).map(function(r){ return r.unregister(); }));
+    }));
+    if (window.caches) jobs.push(caches.keys().then(function(ks){
+      return Promise.all(ks.filter(function(k){ return /^khatma-/.test(k); }).map(function(k){ return caches.delete(k); }));
+    }));
+  } catch(e){}
+  Promise.all(jobs).then(done, done);
+  setTimeout(done, 5000);
+})();
+</script>
+</body>
+</html>
