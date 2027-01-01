@@ -462,6 +462,7 @@
   .pt-perm{margin:10px 0;display:flex;flex-direction:column;gap:6px;align-items:flex-start} .pt-ok{color:var(--p);font-weight:700}
   .pt-b2{background:var(--l);color:var(--d);margin-top:6px}
   .pt-b3{background:var(--l);color:var(--d);padding:8px 12px}
+  .pt-snd{font-size:13px;color:var(--p);margin:2px 0 6px;line-height:1.7} .pt-snd:empty{display:none} .pt-snd.err{color:#9b2c2c}
   .pt-note{margin-top:10px;font-size:12.5px;color:#7a5a1a;background:var(--al,#faf0dd);border-radius:10px;padding:8px 10px;line-height:1.8}
   .pt-fast{margin:8px 0} .pt-fr{display:flex;align-items:center;gap:8px;padding:8px 4px;border-top:1px dashed var(--line)} .pt-fr .nm{flex:1} .pt-fr b{font-size:17px;color:var(--d)}
   .pt-tbl{margin-top:10px;overflow-x:auto} .pt-tbl table{width:100%;border-collapse:collapse;font-size:12.5px;text-align:center}
@@ -2871,10 +2872,17 @@ var PR = (function(){
 
   // ===== التذكير =====
   // ===== صوت التذكير: صوت قارئ / عصفورة / نغمة هادية / بدون =====
-  var actx = null, rAud = null;
+  var actx = null;
   function ac(){ try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch(e){ actx = null; } return actx; }
   // أول لمسة في التطبيق بتفتح الصوت (المتصفح ما بيسمحش بصوت قبل أي لمسة)
-  ['pointerdown', 'keydown'].forEach(function(ev){ document.addEventListener(ev, function u(){ ac(); document.removeEventListener(ev, u, true); }, true); });
+  // ومشغّل صوت واحد ثابت بيتفتح مع أول لمسة، علشان التذكير يقدر يشغّل الآية بعدين من غير لمسة
+  var SIL = 'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==', AUD = null, unlocked = false;
+  function aud(){ if (!AUD){ AUD = new Audio(); AUD.preload = 'auto'; AUD.setAttribute('playsinline', ''); } return AUD; }
+  function unlock(){
+    ac(); if (unlocked) return; var a = aud();
+    if (!a.src || a.src === SIL || a.paused){ a.src = SIL; a.muted = false; var p = a.play(); if (p && p.then) p.then(function(){ unlocked = true; }).catch(function(){}); else unlocked = true; }
+  }
+  ['pointerdown', 'touchend', 'click', 'keydown'].forEach(function(ev){ document.addEventListener(ev, function u(){ unlock(); if (unlocked) document.removeEventListener(ev, u, true); }, true); });
   function chime(){
     var c = ac(); if (!c) return;
     try { [[660, 0], [880, 0.28], [660, 0.56]].forEach(function(x){ var o = c.createOscillator(), g = c.createGain(), t = c.currentTime + x[1];
@@ -2912,18 +2920,45 @@ var PR = (function(){
     [AY.prayer, AY.fast].forEach(function(ref){ ayUrl(s.rc, ref).then(function(u){ return caches.open('audio').then(function(c){
       return c.match(u).then(function(hit){ if (!hit) return fetch(u, { mode: 'cors' }).then(function(r){ if (r.ok) return c.put(u, r); }); }); }); }).catch(function(){}); });
   }
+  // بيشغّل الآية: المحفوظة على الموبايل الأول، وبعدين من النت، وبعدين بجودة أقل — ولو كله فشل بيرجع غلط
+  function playSrc(src){
+    return new Promise(function(res, rej){
+      var a = aud(), done = false; stopSnd(); a.muted = false; a.volume = 1; a.src = src;
+      var t = setTimeout(function(){ if (!done){ done = true; rej(new Error('timeout')); } }, 8000);
+      a.onplaying = function(){ if (!done){ done = true; clearTimeout(t); res(); } };
+      a.onerror = function(){ if (!done){ done = true; clearTimeout(t); rej(new Error('media')); } };
+      try { var p = a.play(); if (p && p.catch) p.catch(function(e){ if (!done){ done = true; clearTimeout(t); rej(e); } }); } catch(e){ done = true; clearTimeout(t); rej(e); }
+    });
+  }
   function reciter(s, kind){
     var ref = /suhoor|iftar/.test(kind) ? AY.fast : AY.prayer;
     return ayUrl(s.rc, ref).then(function(u){
+      var low = u.replace('/audio/128/', '/audio/64/');
       return (window.caches ? caches.open('audio').then(function(c){ return c.match(u); }).catch(function(){ return null; }) : Promise.resolve(null)).then(function(hit){
-        return hit ? hit.blob().then(function(b){ return URL.createObjectURL(b); }) : u; });
-    }).then(function(src){ stopSnd(); rAud = new Audio(src); rAud.volume = 1; return rAud.play(); });
+        var first = hit ? hit.blob().then(function(b){ if (!b || b.size < 1000) throw new Error('bad cache'); return playSrc(URL.createObjectURL(b)); }) : Promise.reject(new Error('no cache'));
+        return first.catch(function(){ return playSrc(u); }).catch(function(){ return playSrc(low); });
+      });
+    });
   }
-  function stopSnd(){ if (rAud){ try { rAud.pause(); } catch(e){} rAud = null; } }
+  function stopSnd(){ var a = AUD; if (a){ try { a.pause(); a.onplaying = a.onerror = null; } catch(e){} } }
+  function okCtx(){ var c = ac(); return !c ? Promise.reject(new Error('no audio')) : c.state === 'running' ? Promise.resolve() :
+    c.resume().then(function(){ if (c.state !== 'running') throw new Error('suspended'); }); }
+  // بيرجّع وعد: اتنفّذ = الصوت اشتغل، اترفض = ما اشتغلش
   function sound(s, kind){
     var m = s.snd || 'reciter';
-    if (m === 'none') return; if (m === 'bird') return bird(); if (m === 'chime') return chime();
-    reciter(s, kind).catch(function(){ bird(); });   // لو مفيش نت ولسه الآية ما اتحفظتش: عصفورة بدالها
+    if (m === 'none') return Promise.resolve('none');
+    if (m === 'bird') return okCtx().then(function(){ bird(); return 'bird'; });
+    if (m === 'chime') return okCtx().then(function(){ chime(); return 'chime'; });
+    return reciter(s, kind).then(function(){ return 'reciter'; }).catch(function(e){   // مفيش نت أو الملف ما اشتغلش: عصفورة بدالها
+      return okCtx().then(function(){ bird(); return 'fallback'; }); });
+  }
+  function preview(btn){
+    unlock(); var st = $('ptSnd'); if (st){ st.textContent = L() === 'ar' ? '⏳ بيشغّل...' : '⏳ ...'; st.className = 'pt-snd'; }
+    sound(S(), 'before').then(function(r){
+      if (!st) return;
+      st.textContent = r === 'none' ? 'مختار «من غير صوت».' : r === 'fallback' ? 'الآية ما اشتغلتش دلوقتي (محتاجة نت أول مرة)، فاشتغل صوت العصفورة بدالها. لو مش سامع حاجة، علّي صوت الوسائط في الموبايل.' :
+        '🔊 الصوت شغال — لو مش سامع، علّي صوت الوسائط (زرار الصوت وانت جوه التطبيق) وشيل الوضع الصامت.';
+    }).catch(function(e){ if (st){ st.textContent = 'الصوت ما اشتغلش على الموبايل ده — جرّب «نغمة هادية» أو «صوت عصفورة»، وتأكد إن صوت الوسائط عالي.'; st.className = 'pt-snd err'; } });
   }
   function text(e, s){
     var ic = e.kind === 'suhoor' ? '🌙' : /iftar/.test(e.kind) ? '🍽' : '🕌', title = msg(e.kind, { n: e.n, p: e.p ? pn(e.p) : '' });
@@ -2940,7 +2975,7 @@ var PR = (function(){
   function popup(x){
     var P = $('ptPop'); if (!P) return; $('ptPopIc').textContent = x.ic; $('ptPopT').textContent = x.title; $('ptPopB').textContent = x.body; P.style.display = 'flex';
   }
-  function fire(e, s){ var x = text(e, s); popup(x); sound(s, e.kind); try { navigator.vibrate && navigator.vibrate([300, 120, 300]); } catch(er){} notify(x, e.id); }
+  function fire(e, s){ var x = text(e, s); popup(x); sound(s, e.kind).catch(function(){ chime(); }); try { navigator.vibrate && navigator.vibrate([300, 120, 300]); } catch(er){} notify(x, e.id); }
   function check(){
     var s = S(), now = Date.now(), fired = lsGet('kh_pt_fired', {}), ch = false;
     events(s).forEach(function(e){ if (now >= e.at && now < e.end && now - e.at < 10 * 6e4 && !fired[e.id]){ fired[e.id] = now; ch = true; fire(e, s); } });
@@ -3059,9 +3094,9 @@ var PR = (function(){
     var C3 = el('div', 'card'); C3.append(el('h2', null, '🔔 التذكير قبل الصلاة'));
     var l1 = el('div', 'pt-line'); l1.append(el('span', null, 'ذكّرني قبل الصلاة بـ'), sel(minOpts([0, 3, 5, 10, 15, 20, 30], 'وقت الأذان نفسه'), s.mins, function(v){ upd(function(o){ o.mins = +v; }); }));
     var l0 = el('div', 'pt-line'); l0.append(el('span', null, 'صوت التذكير'), sel([['reciter', '🎙 صوت قارئ (آية قصيرة)'], ['bird', '🐦 صوت عصفورة'], ['chime', '🔔 نغمة هادية'], ['none', '🔕 من غير صوت']], s.snd,
-      function(v){ upd(function(o){ o.snd = v; }); prefetch(S()); sound(S(), 'before'); }));
-    var pv = el('button', 'btn pt-b3', '▶ اسمع'); pv.onclick = function(){ ac(); sound(S(), 'before'); }; l0.append(pv); C3.append(l0);
-    if (s.snd === 'reciter'){ var lr = el('div', 'pt-line'); lr.append(el('span', null, 'القارئ'), sel(RECITERS, s.rc, function(v){ upd(function(o){ o.rc = v; }); prefetch(S()); sound(S(), 'before'); }));
+      function(v){ upd(function(o){ o.snd = v; }); prefetch(S()); preview(); }));
+    var pv = el('button', 'btn pt-b3', '▶ اسمع'); pv.onclick = function(){ preview(); }; l0.append(pv); C3.append(l0); var st = el('div', 'pt-snd', ''); st.id = 'ptSnd'; C3.append(st);
+    if (s.snd === 'reciter'){ var lr = el('div', 'pt-line'); lr.append(el('span', null, 'القارئ'), sel(RECITERS, s.rc, function(v){ upd(function(o){ o.rc = v; }); prefetch(S()); preview(); }));
       C3.append(lr, el('div', 'muted', 'قبل الصلاة: «حافظوا على الصلوات والصلاة الوسطى» — وللسحور والإفطار: «كُتب عليكم الصيام». أول مرة محتاجة نت، وبعدها بتشتغل من غير نت.')); }
     C3.append(l1); if (s.mins > 0) C3.append(chk('ونبهني كمان وقت الأذان نفسه', s.atTime, function(v){ upd(function(o){ o.atTime = v; }); }));
     C3.append(el('div', 'muted', 'دوس على الجرس جنب أي صلاة علشان تشغل أو تقفل التذكير بتاعها.'), permRow());
