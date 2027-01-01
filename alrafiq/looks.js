@@ -121,7 +121,7 @@ var STY = (function(){
     '@keyframes stSw{0%,100%{transform:rotate(5deg)}50%{transform:rotate(-5deg)}}@keyframes stPop{0%{transform:scale(.9)}60%{transform:scale(1.06)}100%{transform:scale(1)}}',
     '@media(prefers-reduced-motion:reduce){.st-art *,.stc *,[data-st] .bnav *{animation:none!important}}',
     '[data-st=kids1] .hero:before,[data-st=kids2] .hero:before,[data-st=teen] .hero:before,[data-st=women] .hero:before,[data-st=men] .hero:before{display:none}',
-    '[data-st] .bism{font-family:\'Amiri Quran\',\'Amiri\',serif}',   // البسملة دايمًا بخط المصحف
+    '[data-st] .bism{font-family:\'Amiri Quran\',\'Amiri\',serif}[data-st] .sura .nm{font-family:\'Amiri\',serif}',   // البسملة دايمًا بخط المصحف
     '[data-st=kids1] .hero h1.brand,[data-st=kids2] .hero h1.brand,[data-st=teen] .hero h1.brand,[data-st=women] .hero h1.brand{font-family:var(--tf)}',
     // أطفال صغار
     '[data-st=kids1] body{background-image:radial-gradient(#ffcf9e66 2px,transparent 2.6px),radial-gradient(#9ad9ff55 2px,transparent 2.6px);background-size:26px 26px;background-position:0 0,13px 13px}',
