@@ -1548,7 +1548,7 @@ function playErr(){ toastR('دوس تشغيل تاني علشان الصوت ي�
 function startAt(info, cont, noWA){
   R.cont = cont; R.cur = info; R.playing = info.key; R.pre = null; markPlaying(info.key); setPlayBtn();
   waKill(); sfKill();
-  if (cont && !noWA && QDC[R.reciter] && navigator.onLine){ PL.forEach(function(a){ try { a.pause(); } catch(e){} }); sfStart(info); return; }
+  if (cont && !noWA && sfHas(R.reciter) && navigator.onLine){ PL.forEach(function(a){ try { a.pause(); } catch(e){} }); sfStart(info); return; }
   if (cont && WA.ok && !WA.off && noWA !== true){ PL.forEach(function(a){ try { a.pause(); } catch(e){} }); waStart(info); return; }
   othP().pause();
   audioOf(info.page).then(function(m){
@@ -1603,13 +1603,25 @@ function onEnded(){
 var QDC = { 'ar.alafasy': 7, 'ar.abdulsamad': 2, 'ar.husary': 6, 'ar.abdurrahmaansudais': 3, 'ar.saoodshuraym': 10, 'ar.shaatree': 4, 'ar.hanirifai': 5 };
 var QA = new Audio(); QA.preload = 'auto';
 var SF = { on: false, gen: 0, tm: {}, T: null, v: null, nx: null, end: false, iv: null };
-function sfTimings(rid, s){
-  var k = rid + ':' + s; if (SF.tm[k]) return SF.tm[k];
-  var p = getJson('https://api.qurancdn.com/api/qdc/audio/reciters/' + rid + '/audio_files?chapter=' + s + '&segments=true').then(function(j){
+// قراء تانيين بملف السورة كاملة + توقيت الآيات من MP3Quran.net: [رقم التلاوة عندهم، فولدر الصوت]
+var MP3Q = { 'ar.mahermuaiqly': [102, 'maher-muaiqly/r1'], 'ar.hudhaify': [74, 'ali-hudhaifi/r1'], 'ar.muhammadayyoub': [109, 'muhammad-ayyub/r1'],
+  'ar.muhammadjibreel': [111, 'muhammad-jibreel/r1'], 'ar.abdullahbasfar': [60, 'abdullah-basfar/r1'], 'ar.ahmedajamy': [5, 'ahmad-ajmi/r1'], 'ar.ibrahimakhbar': [1, 'ibrahim-akhdar/r1'] };
+function sfHas(rc){ return !!(QDC[rc] || MP3Q[rc]); }
+function sfT(s){ return sfTimings(R.reciter, s); }
+function sfTimings(rc, s){
+  var k = rc + ':' + s; if (SF.tm[k]) return SF.tm[k];
+  var p;
+  if (QDC[rc]) p = getJson('https://api.qurancdn.com/api/qdc/audio/reciters/' + QDC[rc] + '/audio_files?chapter=' + s + '&segments=true').then(function(j){
     var f = j.audio_files && j.audio_files[0];
     if (!f || !f.audio_url || !f.verse_timings || !f.verse_timings.length) throw new Error('notimings');
     return { url: f.audio_url, s: s, v: f.verse_timings.map(function(t){ return { key: t.verse_key, a: Number(t.verse_key.split(':')[1]), from: t.timestamp_from / 1000, to: t.timestamp_to / 1000 }; }) };
   });
+  else if (MP3Q[rc]) p = getJson('https://mp3quran.net/api/v3/ayat_timing?surah=' + s + '&read=' + MP3Q[rc][0]).then(function(j){
+    var v = (j || []).filter(function(t){ return t.ayah >= 1; }).map(function(t){ return { key: s + ':' + t.ayah, a: t.ayah, from: t.start_time / 1000, to: t.end_time / 1000 }; });
+    if (!v.length || v.length !== SURA_AYAT[s - 1]) throw new Error('notimings');
+    return { url: 'https://cdn.mp3quran.net/audio/' + MP3Q[rc][1] + '/' + ('00' + s).slice(-3) + '.mp3', s: s, v: v };
+  });
+  else p = Promise.reject(new Error('noreciter'));
   SF.tm[k] = p; p.catch(function(){ delete SF.tm[k]; }); return p;
 }
 function sfKill(){ SF.gen++; SF.on = false; SF.nx = null; SF.end = false; clearInterval(SF.iv); SF.iv = null; try { QA.pause(); } catch(e){} }
@@ -1624,7 +1636,7 @@ function sfPlayFrom(T, v, g){
 }
 function sfStart(info){
   var g = SF.gen; SF.on = true; SF.nx = null; SF.end = false;
-  sfTimings(QDC[R.reciter], info.sura).then(function(T){
+  sfT(info.sura).then(function(T){
     if (g !== SF.gen) return;
     var v = T.v.filter(function(x){ return x.key === info.key; })[0]; if (!v) throw new Error('nokey');
     sfPlayFrom(T, v, g); sfPrep(g);
@@ -1638,7 +1650,7 @@ function sfPrep(g){
     if (g !== SF.gen || !R.cur || R.cur.key !== cur.key) return;
     if (!allowed(cur, nx)){ SF.end = true; return; }
     SF.nx = nx;
-    if (nx.sura !== cur.sura) sfTimings(QDC[R.reciter], nx.sura).catch(function(){});
+    if (nx.sura !== cur.sura) sfT(nx.sura).catch(function(){});
     if (nx.page !== R.page) fetchPage(nx.page).catch(function(){});
   }).catch(function(){});
 }
@@ -1663,7 +1675,7 @@ QA.addEventListener('ended', function(){
   var go = function(){
     var nx = SF.nx; if (g !== SF.gen) return;
     if (!nx){ if (SF.end){ var m2 = endMsg(); stopAudio(); toastR(m2); } else setTimeout(go, 300); return; }
-    sfTimings(QDC[R.reciter], nx.sura).then(function(T){
+    sfT(nx.sura).then(function(T){
       if (g !== SF.gen) return;
       var v = T.v.filter(function(x){ return x.key === nx.key; })[0]; if (!v) throw new Error('nokey');
       SF.nx = null; R.cur = nx; R.playing = nx.key; afterAdvance(nx);
