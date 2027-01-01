@@ -64,11 +64,11 @@ var STY = (function(){
   var ART = {
     kids1: function(){
       return W + cloud(120, 14, .7) + cloud(250, 62, .55, .85) + cloud(300, 8, .45, .8) +
-        rays(50, 52, 36, 48, 12, '#ffc83d') +
-        '<circle cx="50" cy="52" r="29" fill="#ffd54f" stroke="#ffb300" stroke-width="3"/>' +
-        '<circle cx="40" cy="48" r="3.6" fill="#5d4037"/><circle cx="60" cy="48" r="3.6" fill="#5d4037"/>' +
-        '<ellipse cx="34" cy="58" rx="5" ry="3" fill="#ff8a80" opacity=".8"/><ellipse cx="66" cy="58" rx="5" ry="3" fill="#ff8a80" opacity=".8"/>' +
-        '<path d="M39 60 Q50 71 61 60" stroke="#5d4037" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+        rays(50, 74, 36, 48, 12, '#ffc83d') +
+        '<circle cx="50" cy="74" r="29" fill="#ffd54f" stroke="#ffb300" stroke-width="3"/>' +
+        '<circle cx="40" cy="70" r="3.6" fill="#5d4037"/><circle cx="60" cy="70" r="3.6" fill="#5d4037"/>' +
+        '<ellipse cx="34" cy="80" rx="5" ry="3" fill="#ff8a80" opacity=".8"/><ellipse cx="66" cy="80" rx="5" ry="3" fill="#ff8a80" opacity=".8"/>' +
+        '<path d="M39 82 Q50 93 61 82" stroke="#5d4037" stroke-width="3" fill="none" stroke-linecap="round"/>' +
         balloon(352, 66, '#ff6f91', 0) + balloon(378, 92, '#4fc3f7', .7) + balloon(328, 104, '#ffd54f', 1.4) +
         '<g class="fl" style="animation-delay:.4s"><ellipse cx="62" cy="150" rx="9" ry="12" fill="#f48fb1" transform="rotate(-25 62 150)"/><ellipse cx="80" cy="150" rx="9" ry="12" fill="#ce93d8" transform="rotate(25 80 150)"/>' +
         '<ellipse cx="65" cy="165" rx="6" ry="8" fill="#f8bbd0" transform="rotate(-35 65 165)"/><ellipse cx="77" cy="165" rx="6" ry="8" fill="#e1bee7" transform="rotate(35 77 165)"/>' +
@@ -131,7 +131,7 @@ var STY = (function(){
     '[data-st=kids1] .sec{border-radius:28px;padding:18px 8px 14px;box-shadow:0 6px 0 #00000018}[data-st=kids1] .sec:active{animation:stPop .3s}',
     '[data-st=kids1] .sec:nth-child(6n+1){background:#ffe4e1}[data-st=kids1] .sec:nth-child(6n+2){background:#fff3c4}[data-st=kids1] .sec:nth-child(6n+3){background:#d9f2ff}',
     '[data-st=kids1] .sec:nth-child(6n+4){background:#dff5e1}[data-st=kids1] .sec:nth-child(6n+5){background:#eee0ff}[data-st=kids1] .sec:nth-child(6n){background:#ffe6cc}',
-    '[data-st=kids1] .sec .ic{width:86px;height:86px;border-radius:50%;background:#ffffffc0}[data-st=kids1] .sec .ic img{width:72px;height:72px}',
+    '[data-st=kids1] .sec .ic{width:86px;height:86px;border-radius:50%;background:#ffffffc0;font-size:46px}[data-st=kids1] .sec .ic img{width:72px;height:72px}',
     '[data-st=kids1] .sec b{font-size:21px;font-weight:800}[data-st=kids1] .sec small{font-size:12.5px}',
     '[data-st=kids1] .btn,[data-st=kids1] .tab,[data-st=kids1] .pins button{border-radius:999px}[data-st=kids1] .btn-p{box-shadow:0 4px 0 #00000026}',
     '[data-st=kids1] .bnav{border-radius:24px 24px 0 0;border-top:3px solid #ffe2c7}[data-st=kids1] .bnav button span{font-size:26px}',

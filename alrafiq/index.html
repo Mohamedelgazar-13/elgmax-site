@@ -3297,6 +3297,7 @@ var TH_AR = { emerald:'زمردي', navy:'أزرق ليلي', gold:'ذهبي', p
   sky:'سماوي فاتح', mint:'نعناعي فاتح', sand:'رملي فاتح', lavender:'لافندر فاتح', blush:'وردي فاتح', pearl:'لؤلؤي فاتح' };
 function openLook(){
   renderLangs();
+  if (window.STY) STY.render($('lkSt'));   // أشكال السن والنوع (looks.js)
   heroSet('🎨 المظهر', 'اختار شكلك المفضل');
   var U = lsGet('kh_look', { on: false, theme: 'emerald', tfont: 'Amiri', bfont: 'Tajawal' });
   $('lkOn').checked = !!U.on;
@@ -3308,7 +3309,6 @@ function openLook(){
   function fp(id, list, key, sample){ var B = $(id); B.innerHTML = ''; list.forEach(function(f){ var d = el('div', U[key] === f ? 'on' : '', sample); d.style.fontFamily = "'" + f + "'"; d.append(el('small', null, f));
     d.onclick = function(){ U[key] = f; U.on = true; $('lkOn').checked = true; B.querySelectorAll('div').forEach(function(z){ z.classList.remove('on'); }); d.classList.add('on'); save(); }; B.append(d); }); }
   fp('lkTf', TF_ALL, 'tfont', 'ختمة القرآن'); fp('lkBf', BF_ALL, 'bfont', 'أذكار الصباح');
-  if (window.STY) STY.render($('lkSt'));
   var fl = 'https://fonts.googleapis.com/css2?' + TF_ALL.concat(BF_ALL).map(function(f){ return 'family=' + f.replace(/ /g, '+'); }).join('&') + '&display=swap';
   if (!document.getElementById('allFonts')){ var l = document.createElement('link'); l.id = 'allFonts'; l.rel = 'stylesheet'; l.href = fl; document.head.append(l); }
   if (KID && data && data.look) appliedLook = '';
