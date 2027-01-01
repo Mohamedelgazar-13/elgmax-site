@@ -178,6 +178,15 @@ var STY = (function(){
     '.stc .nm{display:block;font-weight:700;font-size:15px;padding:7px 4px 0}.stc small{display:block;color:var(--mut);font-size:12px;padding:0 4px 9px}',
     '.st-new .hd{display:flex;align-items:center;gap:8px;margin-bottom:8px}.st-new .hd b{flex:1;color:var(--d);font-size:16px}',
     '.st-new .x{border:0;background:none;font-size:18px;cursor:pointer;color:var(--mut)}',
+    '.st-wel{position:fixed;inset:0;z-index:2147482000;background:#0009;display:flex;align-items:flex-end;justify-content:center;animation:stIn .25s ease-out}',
+    '@media(min-width:600px){.st-wel{align-items:center}.st-wel .box{border-radius:24px}}@keyframes stIn{from{opacity:0}}',
+    '.st-wel .box{background:#fff;width:100%;max-width:560px;max-height:94vh;overflow:auto;border-radius:24px 24px 0 0;padding:0 14px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px #0004}',
+    '.st-wel .hd{margin:0 -14px 12px;padding:20px 14px 18px;position:relative;overflow:hidden;text-align:center;transition:background .3s}',
+    '.st-wel .hd>*{position:relative;z-index:1}.st-wel .hd>.st-art{position:absolute;inset:0;z-index:0;pointer-events:none}',
+    '.st-wel .hd img{width:58px;height:58px;border-radius:15px;box-shadow:0 4px 12px #0003}',
+    '.st-wel .hd b{display:block;font-size:23px;margin:6px 0 2px}.st-wel .hd small{display:block;font-size:14px;opacity:.92;line-height:1.6}',
+    '.st-wel .go{display:block;width:100%;padding:14px;font-size:17px;border:0;border-radius:14px;background:var(--p);color:#fff;font-family:inherit;font-weight:700;margin-top:4px;cursor:pointer}',
+    '.st-wel .skip{display:block;margin:10px auto 0;border:0;background:none;color:var(--mut);font-family:inherit;font-size:14px;text-decoration:underline;cursor:pointer}',
     '.st-new .stg{grid-template-columns:repeat(3,1fr);gap:8px}.st-new .stc .pv{height:56px}.st-new .stc .pv b{font-size:15px}.st-new .stc .nm{font-size:13px}.st-new .stc small{font-size:10.5px}'
   ].join('\n');
   var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
@@ -266,5 +275,34 @@ var STY = (function(){
     S.parentNode.insertBefore(C, S);
   }
 
-  return { addThemes: addThemes, apply: apply, render: render, homeCard: homeCard, pick: pick, PACKS: PACKS };
+  // شاشة الترحيب: أول مرة يفتح التطبيق يختار شكله قبل ما يدخل (مرة واحدة بس)
+  function welcome(){
+    var U = get(); if ((U && U.style) || localStorage.getItem('kh_st_seen') || document.querySelector('.st-wel')) return;
+    fontsOnce();
+    var sel = '', W = document.createElement('div'); W.className = 'st-wel';
+    var B = document.createElement('div'); B.className = 'box';
+    var hd = document.createElement('div'); hd.className = 'hd';
+    var art = document.createElement('div'); art.className = 'st-art'; art.setAttribute('aria-hidden', 'true');
+    var im = document.createElement('img'); im.src = 'icons/icon-192.png'; im.alt = '';
+    var t = document.createElement('b'); t.textContent = 'أهلاً بيك في «الرفيق»';
+    var sm = document.createElement('small'); sm.textContent = 'اختار الشكل اللي يريّحك قبل ما تدخل — وتقدر تغيّره بعدين من «المظهر»';
+    hd.append(art, im, t, sm);
+    function head(k){ var c = k ? TH[PACKS[k].th] : ['', '', '', '', '', '', '#133f31', '#1d5c47', '#ffffff'];
+      hd.style.background = 'linear-gradient(160deg,' + c[6] + ',' + c[7] + ' 65%)'; hd.style.color = c[8];
+      t.style.fontFamily = "'" + (k ? PACKS[k].tf : 'Amiri') + "'"; art.innerHTML = k ? ART[k]() : ''; }
+    head('');
+    var G = document.createElement('div'); G.className = 'stg';
+    ['', 'kids1', 'kids2', 'teen', 'adult', 'men', 'women'].forEach(function(k){
+      G.append(card(k, k === '', function(){ sel = k; pick(k, true); head(k);
+        G.querySelectorAll('.stc').forEach(function(z){ z.classList.remove('on'); }); this.classList.add('on'); })); });
+    var go = document.createElement('button'); go.type = 'button'; go.className = 'go'; go.textContent = 'ادخل ←';
+    var sk = document.createElement('button'); sk.type = 'button'; sk.className = 'skip'; sk.textContent = 'خليني على الشكل الأصلي';
+    function close(){ W.remove(); document.body.style.overflow = ''; }
+    go.onclick = function(){ if (!sel) pick('', true); close(); };
+    sk.onclick = function(){ pick('', true); close(); };
+    B.append(hd, G, go, sk); W.append(B); document.body.append(W); document.body.style.overflow = 'hidden';
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', welcome); else setTimeout(welcome, 0);
+
+  return { addThemes: addThemes, apply: apply, render: render, homeCard: homeCard, pick: pick, welcome: welcome, PACKS: PACKS };
 })();
