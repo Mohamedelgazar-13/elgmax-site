@@ -1562,7 +1562,7 @@ var QA = new Audio(); QA.preload = 'auto';
 var SF = { on: false, gen: 0, tm: {}, T: null, v: null, nx: null, end: false, iv: null };
 function sfTimings(rid, s){
   var k = rid + ':' + s; if (SF.tm[k]) return SF.tm[k];
-  var p = getJson('https://api.qurancdn.com/api/qdc/audio/reciters/' + rid + '/audio_files?chapter=' + s + '&segments=false').then(function(j){
+  var p = getJson('https://api.qurancdn.com/api/qdc/audio/reciters/' + rid + '/audio_files?chapter=' + s + '&segments=true').then(function(j){
     var f = j.audio_files && j.audio_files[0];
     if (!f || !f.audio_url || !f.verse_timings || !f.verse_timings.length) throw new Error('notimings');
     return { url: f.audio_url, s: s, v: f.verse_timings.map(function(t){ return { key: t.verse_key, a: Number(t.verse_key.split(':')[1]), from: t.timestamp_from / 1000, to: t.timestamp_to / 1000 }; }) };
