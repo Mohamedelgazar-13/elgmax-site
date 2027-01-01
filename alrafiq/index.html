@@ -462,6 +462,8 @@
   .pt-perm{margin:10px 0;display:flex;flex-direction:column;gap:6px;align-items:flex-start} .pt-ok{color:var(--p);font-weight:700}
   .pt-b2{background:var(--l);color:var(--d);margin-top:6px}
   .pt-b3{background:var(--l);color:var(--d);padding:8px 12px}
+  .pt-deny{background:#fff4f2;border:1px solid #f1c9c2;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.8;color:#6b2a20}
+  .pt-deny ol{margin:6px 0 0;padding-inline-start:20px}
   .pt-snd{font-size:13px;color:var(--p);margin:2px 0 6px;line-height:1.7} .pt-snd:empty{display:none} .pt-snd.err{color:#9b2c2c}
   .pt-note{margin-top:10px;font-size:12.5px;color:#7a5a1a;background:var(--al,#faf0dd);border-radius:10px;padding:8px 10px;line-height:1.8}
   .pt-fast{margin:8px 0} .pt-fr{display:flex;align-items:center;gap:8px;padding:8px 4px;border-top:1px dashed var(--line)} .pt-fr .nm{flex:1} .pt-fr b{font-size:17px;color:var(--d)}
@@ -2887,16 +2889,16 @@ var PR = (function(){
     if (!a.src || a.src === SIL || a.paused){ a.src = SIL; a.muted = false; var p = a.play(); if (p && p.then) p.then(function(){ unlocked = true; }).catch(function(){}); else unlocked = true; }
   }
   ['pointerdown', 'touchend', 'click', 'keydown'].forEach(function(ev){ document.addEventListener(ev, function u(){ unlock(); if (unlocked) document.removeEventListener(ev, u, true); }, true); });
-  function chime(){
-    var c = ac(); if (!c) return;
+  function chime(cx){
+    var c = cx || ac(); if (!c) return;
     try { [[660, 0], [880, 0.28], [660, 0.56]].forEach(function(x){ var o = c.createOscillator(), g = c.createGain(), t = c.currentTime + x[1];
         o.type = 'sine'; o.frequency.value = x[0]; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.03);
         g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5); o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.55); });
     } catch(e){}
   }
   // زقزقة عصفورة (متولّدة على الموبايل — بتشتغل من غير نت)
-  function bird(){
-    var c = ac(); if (!c) return;
+  function bird(cx){
+    var c = cx || ac(); if (!c) return;
     try {
       var out = c.createGain(); out.gain.value = 0.22; out.connect(c.destination);
       var t0 = c.currentTime + 0.05;
@@ -2911,6 +2913,29 @@ var PR = (function(){
         }
       });
     } catch(e){}
+  }
+  // العصفورة والنغمة بيتسجلوا مرة كملف صوت صغير على الموبايل، وبيشتغلوا من نفس مشغّل الآية
+  // (ده أضمن من تشغيلهم مباشرة، لأن المتصفح ممكن يوقف الصوت المباشر لو مفيش لمسة قريبة)
+  var WAV = {};
+  function wavOf(kind){
+    if (WAV[kind]) return Promise.resolve(WAV[kind]);
+    var OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!OAC) return Promise.reject(new Error('no offline'));
+    var sr = 24000, len = kind === 'bird' ? 3.2 : 1.3, oc;
+    try { oc = new OAC(1, Math.ceil(sr * len), sr); } catch(e){ return Promise.reject(e); }
+    (kind === 'bird' ? bird : chime)(oc);
+    var done = new Promise(function(res, rej){ var r = oc.startRendering(); if (r && r.then) r.then(res, rej); else oc.oncomplete = function(ev){ res(ev.renderedBuffer); }; });
+    return done.then(function(buf){
+      var d = buf.getChannelData(0), n = d.length, ab = new ArrayBuffer(44 + n * 2), v = new DataView(ab), i;
+      function str(o, t){ for (var k = 0; k < t.length; k++) v.setUint8(o + k, t.charCodeAt(k)); }
+      str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVE'); str(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * 2, true);
+      for (i = 0; i < n; i++){ var x = Math.max(-1, Math.min(1, d[i] * 2.2)); v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7fff, true); }
+      WAV[kind] = URL.createObjectURL(new Blob([ab], { type: 'audio/wav' })); return WAV[kind];
+    });
+  }
+  // تشغيل العصفورة/النغمة: من الملف الأول، ولو ما نفعش مباشرة
+  function tone(kind){
+    return wavOf(kind).then(playSrc).catch(function(){ return okCtx().then(function(){ (kind === 'bird' ? bird : chime)(); }); });
   }
   // صوت قارئ: آية قصيرة بصوت القارئ اللي تختاره، وبتتحفظ على الموبايل علشان تشتغل من غير نت
   var AY = { prayer: '2:238', fast: '2:183' };   // حافظوا على الصلوات... / كتب عليكم الصيام...
@@ -2951,14 +2976,13 @@ var PR = (function(){
   function sound(s, kind){
     var m = s.snd || 'reciter';
     if (m === 'none') return Promise.resolve('none');
-    if (m === 'bird') return okCtx().then(function(){ bird(); return 'bird'; });
-    if (m === 'chime') return okCtx().then(function(){ chime(); return 'chime'; });
+    if (m === 'bird' || m === 'chime') return tone(m).then(function(){ return m; });
     return reciter(s, kind).then(function(){ return 'reciter'; }).catch(function(e){   // مفيش نت أو الملف ما اشتغلش: عصفورة بدالها
-      return okCtx().then(function(){ bird(); return 'fallback'; }); });
+      return tone('bird').then(function(){ return 'fallback'; }); });
   }
-  function preview(btn){
+  function preview(btn, pr){
     unlock(); var st = $('ptSnd'); if (st){ st.textContent = L() === 'ar' ? '⏳ بيشغّل...' : '⏳ ...'; st.className = 'pt-snd'; }
-    sound(S(), 'before').then(function(r){
+    (pr || sound(S(), 'before')).then(function(r){
       if (!st) return;
       st.textContent = r === 'none' ? 'مختار «من غير صوت».' : r === 'fallback' ? 'الآية ما اشتغلتش دلوقتي (محتاجة نت أول مرة)، فاشتغل صوت العصفورة بدالها. لو مش سامع حاجة، علّي صوت الوسائط في الموبايل.' :
         '🔊 الصوت شغال — لو مش سامع، علّي صوت الوسائط (زرار الصوت وانت جوه التطبيق) وشيل الوضع الصامت.';
@@ -2971,7 +2995,7 @@ var PR = (function(){
   }
   function notify(x, tag){
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
-    var o = { body: x.body, icon: 'icons/icon-192.png', badge: 'icons/favicon.png', tag: tag, renotify: true, vibrate: [300, 120, 300], data: { url: './?v=prayer' }, lang: L(), dir: L() === 'ar' ? 'rtl' : 'ltr' };
+    var o = { body: x.body, icon: 'icons/icon-192.png', badge: 'icons/favicon.png', tag: tag, renotify: true, requireInteraction: true, silent: false, vibrate: [300, 120, 300], data: { url: './?v=prayer' }, lang: L(), dir: L() === 'ar' ? 'rtl' : 'ltr' };
     var plain = function(){ try { new Notification(x.title, o); } catch(e){} };
     if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) navigator.serviceWorker.getRegistration().then(function(r){
       if (r && r.showNotification) r.showNotification(x.title, o).catch(plain); else plain(); }).catch(plain); else plain();
@@ -2979,7 +3003,13 @@ var PR = (function(){
   function popup(x){
     var P = $('ptPop'); if (!P) return; $('ptPopIc').textContent = x.ic; $('ptPopT').textContent = x.title; $('ptPopB').textContent = x.body; P.style.display = 'flex';
   }
-  function fire(e, s){ var x = text(e, s); popup(x); sound(s, e.kind).catch(function(){ chime(); }); try { navigator.vibrate && navigator.vibrate([300, 120, 300]); } catch(er){} notify(x, e.id); }
+  var pend = null;   // تذكير جه والتطبيق مش قدامك: الصوت بيتعاد أول ما ترجع له
+  function fire(e, s){
+    var x = text(e, s); popup(x); notify(x, e.id); try { navigator.vibrate && navigator.vibrate([300, 120, 300]); } catch(er){}
+    if (document.hidden){ pend = { kind: e.kind, at: Date.now() }; }
+    var p = sound(s, e.kind); p.catch(function(){ if (document.hidden) pend = { kind: e.kind, at: Date.now() }; });
+    return p;
+  }
   function check(){
     var s = S(), now = Date.now(), fired = lsGet('kh_pt_fired', {}), ch = false;
     events(s).forEach(function(e){ if (now >= e.at && now < e.end && now - e.at < 10 * 6e4 && !fired[e.id]){ fired[e.id] = now; ch = true; fire(e, s); } });
@@ -3035,7 +3065,11 @@ var PR = (function(){
     if (!('Notification' in window)){ W.append(el('div', 'muted', 'موبايلك مش بيدعم الإشعارات من المتصفح ده — ثبّت «الرفيق» على الشاشة الرئيسية وافتحه من الأيقونة. التذكير هيظهر كرسالة جوه التطبيق وهو مفتوح.')); return W; }
     var p = Notification.permission;
     if (p === 'granted'){ W.append(el('div', 'pt-ok', '✅ الإشعارات شغالة')); return W; }
-    if (p === 'denied'){ W.append(el('div', 'muted', '🔕 الإشعارات مقفولة للتطبيق ده — افتحها من إعدادات المتصفح (الموقع ← الإشعارات ← سماح). التذكير هيظهر جوه التطبيق وهو مفتوح.')); return W; }
+    if (p === 'denied'){ var D = el('div', 'pt-deny'); D.append(el('b', null, '🔕 الإشعارات مقفولة — علشان كده مفيش إشعار ولا صوت لما التطبيق يكون مش قدامك.'));
+      var ol = el('ol'); ['لو فاتح من Chrome: دوس على العلامة اللي على شمال عنوان الموقع فوق، وبعدين «الأذونات» أو «الإشعارات»، واختار «سماح».',
+        'لو فاتح «الرفيق» من الأيقونة: دوس مطوّل على أيقونة «الرفيق» ← «معلومات التطبيق» ← «الإشعارات» ← شغّلها.',
+        'ارجع للصفحة دي، هتلاقي مكتوب «✅ الإشعارات شغالة»، ودوس «جرّب التذكير دلوقتي».'].forEach(function(t){ ol.append(el('li', null, t)); });
+      D.append(ol); W.append(D); return W; }
     var b = el('button', 'btn btn-p', '🔔 فعّل الإشعارات'); b.onclick = function(){ try { Notification.requestPermission().then(function(){ view(); }); } catch(e){ Notification.requestPermission(function(){ view(); }); } };
     W.append(b, el('div', 'muted', 'علشان التذكير يوصلك كإشعار حتى لو كنت في تطبيق تاني.')); return W;
   }
@@ -3105,8 +3139,8 @@ var PR = (function(){
     C3.append(l1); if (s.mins > 0) C3.append(chk('ونبهني كمان وقت الأذان نفسه', s.atTime, function(v){ upd(function(o){ o.atTime = v; }); }));
     C3.append(el('div', 'muted', 'دوس على الجرس جنب أي صلاة علشان تشغل أو تقفل التذكير بتاعها.'), permRow());
     var tb = el('button', 'btn pt-b2', '▶ جرّب التذكير دلوقتي'); tb.onclick = function(){
-      var n = next(s, false) || { k: 'asr', at: Date.now() }; fire({ id: 'test', kind: s.mins > 0 ? 'before' : 'at', p: n.k, t: n.at, n: s.mins }, s); };
-    C3.append(tb, el('div', 'pt-note', 'الصوت اللي اخترته بيشتغل مع الرسالة جوه التطبيق. إشعار الموبايل نفسه بيطلع بنغمة إشعارات الموبايل، والمتصفح ما بيسمحش نغيّرها. التذكير بيظهر كرسالة وصوت والتطبيق مفتوح أو شغال في الخلفية. لو قفلت التطبيق خالص أو الموبايل قفله لتوفير البطارية، ممكن الإشعار ما يوصلش في وقته — سيب «الرفيق» مفتوح في الخلفية.'));
+      unlock(); var n = next(s, false) || { k: 'asr', at: Date.now() }; preview(null, fire({ id: 'test', kind: s.mins > 0 ? 'before' : 'at', p: n.k, t: n.at, n: s.mins }, s)); };
+    C3.append(tb, el('div', 'pt-note', 'الصوت اللي اخترته (القارئ أو العصفورة) بيشتغل والتطبيق قدامك على الشاشة. لو التطبيق في الخلفية، بيوصلك إشعار بنغمة إشعارات الموبايل بشرط تكون الإشعارات مسموحة، والصوت بيتعاد أول ما تفتح التطبيق. لو قفلت التطبيق خالص أو الموبايل وقفه لتوفير البطارية، ممكن التذكير ما يجيش في وقته.'));
     V.append(C3);
     V.append(fastCard(s));
     // طريقة الحساب
@@ -3123,7 +3157,10 @@ var PR = (function(){
     var ok = $('ptPopOk'); if (ok) ok.onclick = function(){ $('ptPop').style.display = 'none'; stopSnd(); };
     prefetch(S()); window.addEventListener('online', function(){ prefetch(S()); });
     homeCard(); check(); setInterval(check, 15000);
-    document.addEventListener('visibilitychange', function(){ if (!document.hidden){ homeCard(); check(); } });
+    document.addEventListener('visibilitychange', function(){ if (!document.hidden){ homeCard(); check();
+      if (pend && Date.now() - pend.at < 15 * 6e4 && $('ptPop').style.display === 'flex') sound(S(), pend.kind).catch(function(){}); pend = null;
+      if (CUR_VIEW === 'vPrayer') view(); } });
+    try { navigator.permissions.query({ name: 'notifications' }).then(function(r){ r.onchange = function(){ if (CUR_VIEW === 'vPrayer') view(); }; }); } catch(e){}
   }
   return { init: init, open: open, check: check, homeCard: homeCard, S: S, day: day, next: next, events: events, fastDay: fastDay, hm: hm };
 })();
