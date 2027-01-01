@@ -667,7 +667,7 @@ function wqCell(l, i) {
   if (m === 'w2') h += '<div class="wq"><span>أولى</span><input type="number" id="sw1_' + i + '" min="0" step="any" placeholder="0.000" value="' + esc(l.w1 == null ? '' : l.w1) + '" oninput="wqW(' + i + ',\'w1\',this.value)" style="width:90px"><button class="btn sm alt" title="الوزنة الأولى من الميزان" onclick="wqTake(' + i + ',\'w1\')">⚖</button><span>تانية</span><input type="number" id="sw2_' + i + '" min="0" step="any" placeholder="0.000" value="' + esc(l.w2 == null ? '' : l.w2) + '" oninput="wqW(' + i + ',\'w2\',this.value)" style="width:90px"><button class="btn sm alt" title="الوزنة التانية من الميزان" onclick="wqTake(' + i + ',\'w2\')">⚖</button><span>= <b id="swd' + i + '">' + (d === '' ? '—' : txN(d, 3)) + '</b> كجم</span></div>';
   return h;
 }
-function wqMode(i, m) { var l = SL[i]; if (!l) return; l.qm = m; if (m !== 'n') lsSet('erp_qm_w', m); if (m === 'w2') l.qty = qmDiff(l); drawSL(0); }
+function wqMode(i, m) { var l = SL[i]; if (!l) return; l.qm = m; if (m !== 'n') lsSet('erp_qm_w', m); if (m === 'w2') l.qty = qmDiff(l); drawSL(SLWC); }
 function wqW(i, k, v) { var l = SL[i]; if (!l) return; l[k] = v; l.qty = qmDiff(l); var q = $('sq' + i); if (q) q.value = l.qty; var d = $('swd' + i); if (d) d.textContent = l.qty === '' ? '—' : txN(l.qty, 3); }
 function wqTake(i, k) { var w = scGrab(); if (w == null) return; if (k === 'qty') { SL[i].qty = w; var q = $('sq' + i); if (q) q.value = w; return; } var e = $('s' + k + '_' + i); if (e) e.value = w; wqW(i, k, w); }
 function lnG(l) { var q = Math.round(((Number(l.qty) || 0) + 1e-9) * 1000) / 1000, p = Math.round(((Number(l.price) || 0) + 1e-9) * 100) / 100; return Math.round((q * p + 1e-9) * 100) / 100; }   // نفس تقريب السيرفر لكل سطر (علشان «سداد كامل» يطابق الصافي)
@@ -1108,20 +1108,23 @@ function sCardGo() {
   }).catch(err);
 }
 var SL = [], SLQM = false, SLEXT = null;   // SLEXT: أعمدة زيادة لسطور شاشة معينة (دورة الهالك) { head:[...], cell(l,i), out(l,o) }
+var SLCOST = null;
 function linesForm(withCost, label, ext) {
-  SLEXT = ext || null;
+  SLEXT = ext || null; SLCOST = ext && ext.cost || null;
   return '<datalist id="dl_items">' + M.items.filter(function (x) { return x['\u0645\u062a\u0627\u062d'] !== '\u0644\u0627'; }).map(function (i) { return '<option value="' + esc(i['\u0627\u0644\u0627\u0633\u0645']) + '">'; }).join('') + '</datalist><div class="tw"><table id="sl"></table></div><div class="row"><button class="btn alt" onclick="SL.push({});drawSL(' + (withCost ? 1 : 0) + ')">+ \u0633\u0637\u0631</button></div>';
 }
+var SLWC = 0;
 function drawSL(withCost) {
+  SLWC = withCost ? 1 : 0;
   $('sl').innerHTML = '<thead><tr><th>\u0627\u0644\u0635\u0646\u0641</th><th>\u0627\u0644\u0643\u0645\u064a\u0629</th>' + (withCost ? '<th>\u062a\u0643\u0644\u0641\u0629 \u0627\u0644\u0648\u062d\u062f\u0629</th>' : '') + (typeof SLEXT !== 'undefined' && SLEXT ? SLEXT.head.map(function (h) { return '<th>' + h + '</th>'; }).join('') : '') + '<th></th></tr></thead><tbody>' + SL.map(function (l, i) {
     return '<tr><td><input class="wide" list="dl_items" value="' + esc(l.name || '') + '" onchange="slItem(' + i + ',this.value,' + withCost + ')"></td><td>' + (SLQM ? wqCell(l, i) : '<input type="number" min="0" step="any" value="' + esc(l.qty || '') + '" oninput="SL[' + i + '].qty=this.value" style="width:100px">') + '</td>' + (withCost ? '<td><input type="number" min="0" step="any" value="' + esc(l.cost || '') + '" oninput="SL[' + i + '].cost=this.value" style="width:100px"></td>' : '') + (typeof SLEXT !== 'undefined' && SLEXT ? SLEXT.cell(l, i) : '') + '<td><button class="btn sm danger" onclick="SL.splice(' + i + ',1);drawSL(' + withCost + ')">\u2715</button></td></tr>';
   }).join('') + '</tbody>';
 }
-function slItem(i, t, wc) { var it = resolveItem(t); if (!it) { toast('\u0635\u0646\u0641 \u063a\u064a\u0631 \u0645\u0648\u062c\u0648\u062f', true); SL[i].name = ''; SL[i].item = ''; drawSL(wc); return; } SL[i].name = it['\u0627\u0644\u0627\u0633\u0645']; SL[i].item = it['\u0643\u0648\u062f']; if (SLQM) SL[i].qm = qmDef(it); if (wc && !SL[i].cost) SL[i].cost = it['\u062a\u0643\u0644\u0641\u0629 \u0642\u064a\u0627\u0633\u064a\u0629']; drawSL(wc); }
+function slItem(i, t, wc) { var it = resolveItem(t); if (!it) { toast('\u0635\u0646\u0641 \u063a\u064a\u0631 \u0645\u0648\u062c\u0648\u062f', true); SL[i].name = ''; SL[i].item = ''; drawSL(wc); return; } SL[i].name = it['\u0627\u0644\u0627\u0633\u0645']; SL[i].item = it['\u0643\u0648\u062f']; if (SLQM) SL[i].qm = qmDef(it); if (wc && !SL[i].cost) SL[i].cost = (typeof SLCOST === 'function' && SLCOST(it)) || it['\u062a\u0643\u0644\u0641\u0629 \u0642\u064a\u0627\u0633\u064a\u0629']; drawSL(wc); }
 function slOut() { return SL.filter(function (l) { return l.item && Number(l.qty) > 0; }).map(function (l) { var o = { item: l.item, qty: Number(l.qty), cost: Number(l.cost) || 0 }; if (SLQM) { o.qm = l.qm || 'n'; if (o.qm === 'w2') { o.w1 = Number(l.w1); o.w2 = Number(l.w2); o.qty = qmDiff(l); } } if (typeof SLEXT !== 'undefined' && SLEXT && SLEXT.out) SLEXT.out(l, o); return o; }); }
 function sTrf() { SL = [{}]; SLQM = false; $('sbody').innerHTML = '<div class="grid3"><label>\u0627\u0644\u062a\u0627\u0631\u064a\u062e<input type="date" id="x_d" value="' + td() + '"></label><label>\u0645\u0646 \u0645\u062e\u0632\u0646<select id="x_f">' + whOpts('\u0627\u062e\u062a\u0627\u0631') + '</select></label><label>\u0625\u0644\u0649 \u0645\u062e\u0632\u0646<select id="x_t">' + whOpts('\u0627\u062e\u062a\u0627\u0631') + '</select></label></div>' + linesForm(false) + '<div class="row"><button class="btn" onclick="doStock(\'stockTransfer\',{from:val(\'x_f\'),to:val(\'x_t\'),date:val(\'x_d\')})">\u062a\u0646\u0641\u064a\u0630 \u0627\u0644\u062a\u062d\u0648\u064a\u0644</button></div><p class="muted">\u0627\u0644\u062a\u062d\u0648\u064a\u0644 \u0628\u064a\u062a\u0645 \u0628\u062a\u0643\u0644\u0641\u0629 FIFO \u0645\u0646 \u0627\u0644\u0645\u062e\u0632\u0646 \u0627\u0644\u0645\u0635\u062f\u0631. \u0627\u0633\u062a\u062e\u062f\u0645\u0647 \u0643\u0645\u0627\u0646 \u0644\u0646\u0642\u0644 \u0627\u0644\u0628\u0636\u0627\u0639\u0629 \u0644\u0645\u062e\u0632\u0646 \u00ab\u062f\u0631\u062c\u0629 \u062b\u0627\u0646\u064a\u0629\u00bb \u0623\u0648 \u00ab\u0647\u0627\u0644\u0643\u00bb.</p>'; drawSL(0); }
 function sWaste() { SL = [{}]; SLQM = true; $('sbody').innerHTML = '<div class="grid3"><label>\u0627\u0644\u062a\u0627\u0631\u064a\u062e<input type="date" id="x_d" value="' + td() + '"></label><label>\u0627\u0644\u0645\u062e\u0632\u0646<select id="x_w">' + whOpts('\u0627\u062e\u062a\u0627\u0631') + '</select></label><label>\u0645\u0631\u0643\u0632 \u0627\u0644\u062a\u0643\u0644\u0641\u0629<select id="x_cc">' + opts(pairs(M.costCenters), '', '\u0628\u062f\u0648\u0646') + '</select></label><label style="grid-column:1/-1">\u0627\u0644\u0633\u0628\u0628<input id="x_m"></label></div>' + linesForm(false) + '<div class="row noprint"><span id="scbadge" class="pill off">الميزان: غير متصل</span></div><div class="row"><button class="btn danger" onclick="doStock(\'stockWaste\',{warehouse:val(\'x_w\'),date:val(\'x_d\'),cc:val(\'x_cc\'),memo:val(\'x_m\')})">\u0625\u062b\u0628\u0627\u062a \u0627\u0644\u0647\u0627\u0644\u0643 (\u064a\u062a\u062d\u0645\u0651\u0644 \u0643\u0645\u0635\u0631\u0648\u0641)</button></div><p class="muted">الكمية بـ ٣ طرق: عدد، أو قراءة الميزان مباشرة، أو وزنتين زي ميزان البسكول (الكمية = الفرق بين الوزنة الأولى والتانية).</p><p class="muted">الشاشة دي بتصرف الهالك مصروف على طول. عايز تحوّله لمخزن الهالك وبعدين تبيعه بفلوس أو تعدمه وتتابع كام اتباع وكام اتهلك؟ <a href="#" onclick="pgWst(\'trf\');return false">افتح دورة الهالك</a></p>'; drawSL(0); scBadge(); }
-function sOpen() { SL = [{}]; SLQM = false; $('sbody').innerHTML = '<div class="grid3"><label>\u0627\u0644\u062a\u0627\u0631\u064a\u062e<input type="date" id="x_d" value="' + td() + '"></label><label>\u0627\u0644\u0645\u062e\u0632\u0646<select id="x_w">' + whOpts('\u0627\u062e\u062a\u0627\u0631') + '</select></label></div>' + linesForm(true) + '<div class="row"><button class="btn" onclick="doStock(\'stockOpening\',{warehouse:val(\'x_w\'),date:val(\'x_d\')})">\u062d\u0641\u0638 \u0627\u0644\u0631\u0635\u064a\u062f \u0627\u0644\u0627\u0641\u062a\u062a\u0627\u062d\u064a</button></div><p class="muted">\u0627\u0644\u0642\u064a\u062f: \u0645\u062f\u064a\u0646 \u0627\u0644\u0645\u062e\u0632\u0648\u0646 / \u062f\u0627\u0626\u0646 \u0627\u0644\u0623\u0631\u0635\u062f\u0629 \u0627\u0644\u0627\u0641\u062a\u062a\u0627\u062d\u064a\u0629.</p>'; drawSL(1); }
+function sOpen() { SL = [{}]; SLQM = false; $('sbody').innerHTML = '<p class="muted">عايز تسجّل أرصدة أول المدة لكل حاجة (مخزون بالعدد أو الميزان + خزائن وبنوك + عملاء + موردين + أصول) أو بقالب Excel؟ <a href="#" onclick="go(\'obal\');return false">افتح الأرصدة الافتتاحية والجرد</a></p><div class="grid3"><label>\u0627\u0644\u062a\u0627\u0631\u064a\u062e<input type="date" id="x_d" value="' + td() + '"></label><label>\u0627\u0644\u0645\u062e\u0632\u0646<select id="x_w">' + whOpts('\u0627\u062e\u062a\u0627\u0631') + '</select></label></div>' + linesForm(true) + '<div class="row"><button class="btn" onclick="doStock(\'stockOpening\',{warehouse:val(\'x_w\'),date:val(\'x_d\')})">\u062d\u0641\u0638 \u0627\u0644\u0631\u0635\u064a\u062f \u0627\u0644\u0627\u0641\u062a\u062a\u0627\u062d\u064a</button></div><p class="muted">\u0627\u0644\u0642\u064a\u062f: \u0645\u062f\u064a\u0646 \u0627\u0644\u0645\u062e\u0632\u0648\u0646 / \u062f\u0627\u0626\u0646 \u0627\u0644\u0623\u0631\u0635\u062f\u0629 \u0627\u0644\u0627\u0641\u062a\u062a\u0627\u062d\u064a\u0629.</p>'; drawSL(1); }
 function doStock(fn, o) {
   if (SLQM) { var wb = ''; SL.forEach(function (l, i) { if (!wb && l.item) wb = qmBad(l, i); }); if (wb) return toast(wb, true); }
   o.lines = slOut(); if (!o.lines.length) return toast('\u0623\u0636\u0641 \u0635\u0646\u0641 \u0648\u0643\u0645\u064a\u0629', true);
@@ -2822,7 +2825,7 @@ function uSave(orig) { var perms = Array.prototype.filter.call(document.querySel
 function uDel(n) { if (!confirm('\u062d\u0630\u0641 \u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645 ' + n + '\u061f')) return; api('userDel', n).then(function () { toast('\u0627\u062a\u062d\u0630\u0641'); pgUsers(); }).catch(err); }
 function pgSettings() {
   CUR = 'settings'; api('getSettings').then(function (rows) {
-    $('main').innerHTML = '<h2>\u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a</h2>' + themeCard() + '<div class="card"><datalist id="dl_sacc">' + acctOpts(accAnalytic()) + '</datalist><div class="grid2">' + rows.map(function (r) { var isA = /^acc_/.test(r.key); if (/\(\u0646\u0639\u0645\/\u0644\u0627\)/.test(r.label)) return '<label>' + esc(r.label.replace(' (\u0646\u0639\u0645/\u0644\u0627)', '')) + '<select data-k="' + r.key + '" class="st">' + opts([['\u0646\u0639\u0645', '\u0646\u0639\u0645'], ['\u0644\u0627', '\u0644\u0627']], r.value || '\u0646\u0639\u0645') + '</select>' + (r.key === 'allow_negative' ? '<small>\u0646\u0639\u0645 = \u062a\u0628\u064a\u0639 \u062d\u062a\u0649 \u0644\u0648 \u0627\u0644\u0631\u0635\u064a\u062f \u0645\u0634 \u0643\u0641\u0627\u064a\u0629 (\u0627\u0644\u0645\u062e\u0632\u0646 \u064a\u0628\u0642\u0649 \u0628\u0627\u0644\u0633\u0627\u0644\u0628) \u2022 \u0644\u0627 = \u0627\u0644\u0641\u0627\u062a\u0648\u0631\u0629 \u062a\u062a\u0645\u0646\u0639 \u0644\u0648 \u0627\u0644\u0643\u0645\u064a\u0629 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0627\u0644\u0631\u0635\u064a\u062f</small>' : '') + '</label>';
+    $('main').innerHTML = '<h2>\u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a</h2>' + themeCard() + '<div class="card"><datalist id="dl_sacc">' + acctOpts(accAnalytic()) + '</datalist><div class="grid2">' + rows.map(function (r) { var isA = /^acc_/.test(r.key); if (r.key === 'cost_method') return '<label>' + esc(r.label) + '<select data-k="cost_method" class="st">' + opts([['fifo', 'الوارد أولاً يصرف أولاً (FIFO)'], ['avg', 'متوسط المخزون (متوسط مرجّح)']], r.value === 'avg' ? 'avg' : 'fifo') + '</select><small>بتمشي على كل صرف (بيع، تحويل، هالك، تجهيز) من وقت التغيير</small></label>'; if (/\(\u0646\u0639\u0645\/\u0644\u0627\)/.test(r.label)) return '<label>' + esc(r.label.replace(' (\u0646\u0639\u0645/\u0644\u0627)', '')) + '<select data-k="' + r.key + '" class="st">' + opts([['\u0646\u0639\u0645', '\u0646\u0639\u0645'], ['\u0644\u0627', '\u0644\u0627']], r.value || '\u0646\u0639\u0645') + '</select>' + (r.key === 'allow_negative' ? '<small>\u0646\u0639\u0645 = \u062a\u0628\u064a\u0639 \u062d\u062a\u0649 \u0644\u0648 \u0627\u0644\u0631\u0635\u064a\u062f \u0645\u0634 \u0643\u0641\u0627\u064a\u0629 (\u0627\u0644\u0645\u062e\u0632\u0646 \u064a\u0628\u0642\u0649 \u0628\u0627\u0644\u0633\u0627\u0644\u0628) \u2022 \u0644\u0627 = \u0627\u0644\u0641\u0627\u062a\u0648\u0631\u0629 \u062a\u062a\u0645\u0646\u0639 \u0644\u0648 \u0627\u0644\u0643\u0645\u064a\u0629 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0627\u0644\u0631\u0635\u064a\u062f</small>' : '') + '</label>';
       return '<label>' + esc(r.label) + '<input data-k="' + r.key + '" class="st" ' + (isA ? 'list="dl_sacc" ' : '') + 'value="' + esc(isA ? (r.value + ' - ' + nameOf(M.accounts, r.value)) : r.value) + '"></label>'; }).join('') + '</div><div class="row" style="margin-top:12px"><button class="btn" onclick="sSet()">\u062d\u0641\u0638 \u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a</button></div></div>' + scaleCard(1) +
       '<div class="card"><h3>\u0627\u0644\u062a\u0634\u063a\u064a\u0644 \u0627\u0644\u0645\u0633\u062a\u0642\u0644 / \u0627\u0644\u0623\u0648\u0641\u0644\u0627\u064a\u0646</h3><label>\u0631\u0627\u0628\u0637 \u0627\u0644\u0633\u064a\u0631\u0641\u0631 (Web App /exec) \u2014 \u0627\u062a\u0631\u0643\u0647 \u0641\u0627\u0636\u064a \u0644\u0648 \u0628\u062a\u0641\u062a\u062d \u0627\u0644\u0628\u0631\u0646\u0627\u0645\u062c \u0645\u0646 \u0631\u0627\u0628\u0637 Apps Script<input id="s_url" value="' + esc(SERVER) + '" placeholder="https://script.google.com/macros/s/.../exec"></label><div class="row"><button class="btn alt" onclick="SERVER=val(\'s_url\').trim();lsSet(\'erp_url\',SERVER);toast(\'\u0627\u062a\u062d\u0641\u0638\')">\u062d\u0641\u0638 \u0627\u0644\u0631\u0627\u0628\u0637</button><button class="btn alt" onclick="loadMaster().then(function(){toast(\'\u0627\u062a\u062d\u062f\u0651\u062b\u062a \u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a\')}).catch(err)">\u062a\u062d\u062f\u064a\u062b \u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a \u0627\u0644\u0645\u062e\u0632\u0651\u0646\u0629</button></div></div>';
     scUi();
@@ -2831,7 +2834,297 @@ function pgSettings() {
 function sSet() { var o = {}; Array.prototype.forEach.call(document.querySelectorAll('.st'), function (e) { var k = e.getAttribute('data-k'), v = e.value; o[k] = /^acc_/.test(k) ? v.split(' - ')[0].trim() : v.trim(); }); api('saveSettings', o).then(function () { return loadMaster(); }).then(function () { toast('\u0627\u062a\u062d\u0641\u0638\u062a \u2714'); }).catch(err); }
 
 // ---------- \u0627\u0644\u062f\u062e\u0648\u0644 \u0648\u0627\u0644\u0642\u0627\u064a\u0645\u0629 ----------
-var MENU = [['dash', '\u0644\u0648\u062d\u0629 \u0627\u0644\u062a\u062d\u0643\u0645', null, pgDash], ['online', '\u0627\u0644\u0623\u0648\u0646\u0644\u0627\u064a\u0646 \u0648\u0627\u0644\u0637\u0644\u0628\u0627\u062a', 'online', function () { pgOnline(); }], ['cashier', 'الكاشير', 'sales', function () { pgDoc('sale'); POS.open = false; posToggle(); }], ['sale', '\u0627\u0644\u0645\u0628\u064a\u0639\u0627\u062a', 'sales', function () { pgDoc('sale'); }], ['purchase', '\u0627\u0644\u0645\u0634\u062a\u0631\u064a\u0627\u062a', 'purchases', function () { pgDoc('purchase'); }], ['voucher', '\u0627\u0644\u062e\u0632\u064a\u0646\u0629', 'vouchers', pgVoucher], ['drawer', '\u062c\u0631\u062f \u0627\u0644\u062f\u0631\u062c', 'drawer', pgDrawer], ['journal', '\u0627\u0644\u0642\u064a\u0648\u062f \u0648\u0627\u0644\u062a\u0633\u0648\u064a\u0627\u062a', 'journal', pgJournal], ['stock', '\u0627\u0644\u0645\u062e\u0627\u0632\u0646', 'stock', function () { pgStock(); }], ['conv', 'تحويل الأصناف (تجهيز)', 'stock', function () { return pgConv(); }], ['wst', 'دورة الهالك (بيع/إعدام)', 'stock', function () { return pgWst(); }], ['master', '\u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a \u0627\u0644\u0623\u0633\u0627\u0633\u064a\u0629', null, function () { pgMaster(); }], ['cards', 'كروت الأسعار', 'master', pgCards], ['cs', '\u062e\u062f\u0645\u0629 \u0627\u0644\u0639\u0645\u0644\u0627\u0621', 'cs', pgCS], ['marketing', '\u0627\u0644\u062a\u0633\u0648\u064a\u0642', 'marketing', pgMkt], ['comp', 'المنافسين والعروض', 'marketing', function () { pgComp('sug'); }], ['pricelist', 'قائمة أسعار اليوم', 'marketing', function () { pgComp('pl'); }], ['offers', 'العروض والاعتماد', 'marketing', function () { pgComp('off'); }], ['offmag', 'مجلة العروض', 'marketing', function () { pgComp('mag'); }], ['offperf', 'أداء العروض', 'marketing', function () { pgComp('perf'); }], ['hr', '\u0627\u0644\u0645\u0648\u0627\u0631\u062f \u0627\u0644\u0628\u0634\u0631\u064a\u0629', 'hr', function () { pgHR(); }], ['reports', '\u0627\u0644\u062a\u0642\u0627\u0631\u064a\u0631 \u0648\u0627\u0644\u0642\u0648\u0627\u0626\u0645', 'reports', function () { pgReports(); }], ['scale', 'ربط الميزان', null, pgScale], ['khodary', 'استيراد من خضري', 'settings', pgKh], ['prcfg', 'بيانات الشركة والطباعة', 'settings', pgPrCfg], ['users', '\u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645\u064a\u0646', 'users', pgUsers], ['ulog', 'سجل الاستخدام', 'users', pgUlog], ['settings', '\u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a', 'settings', pgSettings]];
+/* ===== الأرصدة الافتتاحية والجرد: قالب Excel (الكود والاسم مقفولين) + إدخال مباشر (عدد / ميزان / وزنتين) + ورقة جرد + سياسة التكلفة ===== */
+var OB = { tab: 'xl', d: null, pv: null, data: null, uid: '', v: null, log: [] };
+var OB_SEC = { inv: 'المخزون', tre: 'الخزائن والبنوك', cust: 'العملاء', vend: 'الموردين', fa: 'الأصول الثابتة', oth: 'حسابات أخرى' };
+function obUid() { return 'ob-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8); }
+function obNum(v) { if (v == null) return 0; var s = String(v).replace(/[٠-٩]/g, function (c) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(c); }).replace(/[,\s٬]/g, '').replace('٫', '.'); var n = Number(s); return isFinite(n) ? n : 0; }
+function pgOB(tab) {
+  CUR = 'obal'; if (tab) OB.tab = tab; markMenu('obal');
+  var go2 = function () {
+    var T = [['xl', '📥 قالب Excel'], ['dir', '✍ إدخال مباشر'], ['sheet', '🖨 ورقة جرد'], ['log', '📄 المستندات']].concat(ME && ME.role === 'admin' ? [['wipe', '🧹 مسح الحركات']] : []);
+    if (OB.tab === 'wipe' && !(ME && ME.role === 'admin')) OB.tab = 'xl';
+    $('main').innerHTML = '<h2>الأرصدة الافتتاحية والجرد</h2>' + obPolicyCard() +
+      '<div class="tabs">' + T.map(function (t) { return '<button class="tab' + (t[0] === OB.tab ? ' on' : '') + '" onclick="pgOB(\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('') + '</div><div class="card" id="obb"></div>';
+    ({ xl: obXl, dir: obDir, sheet: obSheet, log: obLog, wipe: obWipeTab })[OB.tab]();
+  };
+  if (OB.d && tab) return go2();
+  $('main').innerHTML = '<h2>الأرصدة الافتتاحية والجرد</h2><p class="muted">بيحمّل الأصناف والحسابات…</p>';
+  return api('obData').then(function (d) { OB.d = d; go2(); }).catch(err);
+}
+function obPolicyCard() {
+  var d = OB.d, m = d.method;
+  return '<div class="card"><h3>سياسة تكلفة المخزون</h3><div class="row" style="align-items:flex-end;gap:10px;flex-wrap:wrap"><label>الطريقة<select id="ob_pol"' + (d.can.settings ? '' : ' disabled') + '>' + opts([['fifo', 'الوارد أولاً يصرف أولاً (FIFO)'], ['avg', 'متوسط المخزون (متوسط مرجّح)']], m) + '</select></label>' +
+    (d.can.settings ? '<button class="btn" onclick="obPolSave()">حفظ السياسة</button>' : '<small class="muted">تغييرها من حساب عنده صلاحية الإعدادات</small>') + '</div>' +
+    '<p class="muted" style="margin:6px 0 0">الوارد أولاً: كل صرف (بيع، تحويل، هالك، تجهيز) بياخد تكلفة أقدم كمية داخلة. المتوسط: كل صرف بياخد متوسط تكلفة الرصيد الموجود في المخزن وقتها. التغيير بيمشي على الصرف اللي بعده، واللي اتسجل قبل كده مش بيتغيّر.</p></div>';
+}
+function obPolSave() {
+  var v = val('ob_pol'); if (v === OB.d.method) return toast('دي السياسة الحالية');
+  if (!confirm('تغيير سياسة التكلفة لـ «' + (v === 'avg' ? 'متوسط المخزون' : 'الوارد أولاً يصرف أولاً') + '»؟ بتمشي على كل صرف من دلوقتي.')) { $('ob_pol').value = OB.d.method; return; }
+  api('saveSettings', { cost_method: v }).then(function () { OB.d.method = v; toast('اتحفظت السياسة ✔'); }).catch(err);
+}
+function obDateRow(id) { return '<label>تاريخ الأرصدة (أول يوم تشغيل)<input type="date" id="' + id + '" value="' + esc(OB.date || OB.d.today) + '" onchange="OB.date=this.value"></label>'; }
+// ---------- ١) قالب Excel ----------
+function obXl() {
+  $('obb').innerHTML = '<div class="grid3">' + obDateRow('ob_xd') + '</div>' +
+    '<ol class="muted" style="margin:6px 18px"><li>نزّل القالب: فيه كل الأصناف والمخازن والخزائن والعملاء والموردين والحسابات اللي في البرنامج، والكود والاسم مقفولين.</li><li>اكتب الكميات وتكلفة الوحدة والأرصدة بس في الخانات المفتوحة (اللي فاضي أو صفر بيتجاهل).</li><li>ارفع الملف ← هتشوف ملخص وكل سطر فيه مشكلة ← أكّد.</li></ol>' +
+    '<div class="row"><button class="btn" onclick="obTpl()">⬇ تنزيل القالب (Excel)</button><label class="btn alt" style="cursor:pointer">⬆ رفع القالب المتعبّي<input type="file" accept=".xlsx,.xls" style="display:none" onchange="obUp(this)"></label></div><div id="obpv"></div>';
+}
+function loadExcelJS() {
+  return new Promise(function (res, rej) {
+    if (window.ExcelJS) return res(window.ExcelJS);
+    var u = ['https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js', 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js'], k = 0;
+    (function nx() { if (k >= u.length) return rej(new Error('مكتبة Excel مش بتحمّل')); var s = document.createElement('script'); s.src = u[k++]; s.onload = function () { window.ExcelJS ? res(window.ExcelJS) : nx(); }; s.onerror = nx; document.head.appendChild(s); })();
+  });
+}
+// أعمدة كل ورقة: [العنوان، المفتاح، مفتوح للكتابة؟، عرض]
+function obTplSheets() {
+  var d = OB.d, whs = d.whs, S = [];
+  S.push({ name: 'المخزون', cols: [['كود الصنف', 'c', 0, 14], ['اسم الصنف', 'n', 0, 34], ['المجموعة', 'g', 0, 18], ['الوحدة', 'u', 0, 9], ['يوزن', 'w', 0, 7], ['تكلفة الوحدة', 'cost', 1, 13]].concat(whs.map(function (w) { return ['كمية: ' + w.n + ' #' + w.c, 'q' + w.c, 1, 16]; })),
+    rows: d.items.map(function (i) { var r = { c: i.c, n: i.n, g: i.g, u: i.u, w: i.w ? 'نعم' : '', cost: i.cost || '' }; return r; }) });
+  S.push({ name: 'الخزائن والبنوك', cols: [['كود الخزينة', 'c', 0, 12], ['اسم الخزينة', 'n', 0, 30], ['النوع', 't', 0, 14], ['الرصيد', 'bal', 1, 16]], rows: d.tre });
+  S.push({ name: 'العملاء', cols: [['كود العميل', 'c', 0, 12], ['اسم العميل', 'n', 0, 30], ['الموبايل', 'p', 0, 15], ['الرصيد (عليه +) (له −)', 'bal', 1, 20]], rows: d.cust });
+  S.push({ name: 'الموردين', cols: [['كود المورد', 'c', 0, 12], ['اسم المورد', 'n', 0, 30], ['الموبايل', 'p', 0, 15], ['الرصيد (له +) (عليه −)', 'bal', 1, 20]], rows: d.vend });
+  S.push({ name: 'الأصول الثابتة', cols: [['كود الحساب', 'c', 0, 12], ['اسم الحساب', 'n', 0, 32], ['مدين', 'dr', 1, 15], ['دائن', 'cr', 1, 15]], rows: d.fa });
+  S.push({ name: 'حسابات أخرى', cols: [['كود الحساب', 'c', 0, 12], ['اسم الحساب', 'n', 0, 32], ['النوع', 't', 0, 12], ['التصنيف', 'cl', 0, 20], ['مدين', 'dr', 1, 15], ['دائن', 'cr', 1, 15]], rows: d.oth });
+  return S;
+}
+function obHelpRows() {
+  return [['قالب الأرصدة الافتتاحية — ' + ((window.M && M.company) || '')], [''], ['• الكود والاسم مقفولين ومينفعش يتغيّروا. أي سطر الكود أو الاسم فيه اتغيّر بيترفض وقت الرفع.'], ['• اكتب في الخانات المفتوحة بس (الخلفية الصفرا). الفاضي أو الصفر بيتجاهل.'],
+    ['• المخزون: الكمية بوحدة الصنف الأساسية (الكيلو للموزون)، عمود لكل مخزن. تكلفة الوحدة = آخر سعر شراء للصنف (ولو مفيش شراء: التكلفة القياسية) وتقدر تغيّرها.'], ['• العملاء: الرصيد الموجب = عليه (مدين)، والسالب = له.'], ['• الموردين: الرصيد الموجب = له (دائن)، والسالب = عليه.'],
+    ['• الخزائن والبنوك: الرصيد الموجود فعلاً في كل خزينة أو حساب بنك.'], ['• الأصول الثابتة والحسابات التانية: مدين أو دائن (مجمع الإهلاك دائن).'], ['• الفرق بين المدين والدائن بيتسجل على حساب الأرصدة الافتتاحية (' + OB.d.accOpen + ' ' + OB.d.accOpenName + ').'],
+    ['• صنف أو حساب جديد؟ ضيفه في البرنامج الأول وبعدين نزّل القالب تاني.'], [''], ['اتنزّل: ' + new Date().toLocaleString('ar-EG')]];
+}
+function obTpl() {
+  toast('بيجهّز القالب…');
+  var S = obTplSheets(), fn = 'قالب_الأرصدة_الافتتاحية_' + td() + '.xlsx';
+  loadExcelJS().then(function (EX) {
+    var wb = new EX.Workbook(); wb.creator = 'ELG MAX';
+    var h = wb.addWorksheet('تعليمات', { views: [{ rightToLeft: true }] }); h.getColumn(1).width = 110; obHelpRows().forEach(function (r) { h.addRow(r); }); h.getCell('A1').font = { bold: true, size: 14 };
+    S.forEach(function (s) {
+      var ws = wb.addWorksheet(s.name, { views: [{ rightToLeft: true, state: 'frozen', ySplit: 1, xSplit: 2 }] });
+      ws.columns = s.cols.map(function (c) { return { header: c[0], key: c[1], width: c[3] }; });
+      s.cols.forEach(function (c, i) { var col = ws.getColumn(i + 1); if (c[2]) { col.protection = { locked: false }; col.numFmt = '#,##0.###'; } else if (c[1] === 'c') col.numFmt = '@'; });
+      s.rows.forEach(function (r) { var o = {}; s.cols.forEach(function (c) { o[c[1]] = c[2] ? (r[c[1]] === '' || r[c[1]] == null ? null : r[c[1]]) : (r[c[1]] == null ? '' : String(r[c[1]])); }); ws.addRow(o); });
+      ws.eachRow(function (row, rn) { s.cols.forEach(function (c, i) { var cell = row.getCell(i + 1); if (rn === 1) { cell.font = { bold: true, color: { argb: 'FFFFFFFF' } }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F766E' } }; cell.protection = { locked: true }; cell.alignment = { wrapText: true, vertical: 'middle' }; } else if (c[2]) { cell.protection = { locked: false }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF7CC' } }; } else cell.protection = { locked: true }; }); });
+      ws.getRow(1).height = 32;
+      ws.protect('', { selectLockedCells: true, selectUnlockedCells: true, formatColumns: true, formatRows: true, autoFilter: true, sort: false, insertRows: false, deleteRows: false });
+    });
+    return wb.xlsx.writeBuffer().then(function (buf) { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); a.download = fn; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 500); toast('اتنزّل القالب ✔'); });
+  }).catch(function () {   // احتياطي: من غير قفل الخانات (الرفع بيرفض أي تغيير في الكود أو الاسم برضه)
+    return loadXLSX().then(function (X) {
+      var wb = X.utils.book_new(), h = X.utils.aoa_to_sheet(obHelpRows()); h['!views'] = [{ RTL: true }]; X.utils.book_append_sheet(wb, h, 'تعليمات');
+      S.forEach(function (s) { var ws = X.utils.aoa_to_sheet([s.cols.map(function (c) { return c[0]; })].concat(s.rows.map(function (r) { return s.cols.map(function (c) { return r[c[1]] == null ? '' : (c[2] ? r[c[1]] : String(r[c[1]])); }); }))); ws['!cols'] = s.cols.map(function (c) { return { wch: c[3] }; }); ws['!views'] = [{ RTL: true }]; X.utils.book_append_sheet(wb, ws, s.name); });
+      X.writeFile(wb, fn); toast('اتنزّل القالب (من غير قفل الخانات)');
+    });
+  }).catch(err);
+}
+function obUp(inp) {
+  var f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
+  loadXLSX().then(function (X) {
+    return f.arrayBuffer().then(function (buf) {
+      var wb = X.read(buf, { type: 'array' }), d = { date: val('ob_xd') || OB.d.today, src: 'excel', inv: [], tre: [], cust: [], vend: [], acc: [] }, miss = [];
+      var sheet = function (nm) { var ws = wb.Sheets[nm]; if (!ws) { miss.push(nm); return null; } var a = X.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true }); return { h: (a[0] || []).map(function (x) { return String(x).trim(); }), rows: a.slice(1) }; };
+      var col = function (s, t) { return s.h.indexOf(t); };
+      var s = sheet('المخزون');
+      if (s) {
+        var ci = col(s, 'كود الصنف'), ni = col(s, 'اسم الصنف'), ki = col(s, 'تكلفة الوحدة'), wc = [];
+        s.h.forEach(function (t, i) { var m = /#\s*([^#\s]+)\s*$/.exec(t); if (/^كمية/.test(t) && m) wc.push([i, m[1]]); });
+        if (ci < 0 || ni < 0 || !wc.length) miss.push('أعمدة ورقة المخزون');
+        else s.rows.forEach(function (r, k) { var code = String(r[ci]).trim(); if (!code) return; wc.forEach(function (w) { var q = obNum(r[w[0]]); if (!q) return; d.inv.push({ row: 'المخزون ' + (k + 2), item: code, name: r[ni], wh: w[1], qty: q, cost: r[ki] === '' || r[ki] == null ? '' : obNum(r[ki]) }); }); });
+      }
+      [['الخزائن والبنوك', 'tre'], ['العملاء', 'cust'], ['الموردين', 'vend']].forEach(function (p) {
+        var s2 = sheet(p[0]); if (!s2) return; var bi = s2.h.findIndex(function (t) { return /^الرصيد/.test(t); });
+        s2.rows.forEach(function (r, k) { var code = String(r[0]).trim(), b = obNum(r[bi]); if (code && b) d[p[1]].push({ row: p[0] + ' ' + (k + 2), code: code, name: r[1], bal: b }); });
+      });
+      ['الأصول الثابتة', 'حسابات أخرى'].forEach(function (nm) {
+        var s3 = sheet(nm); if (!s3) return; var di = col(s3, 'مدين'), ri = col(s3, 'دائن');
+        s3.rows.forEach(function (r, k) { var code = String(r[0]).trim(), dr = obNum(r[di]), cr = obNum(r[ri]); if (code && (dr || cr)) d.acc.push({ row: nm + ' ' + (k + 2), code: code, name: r[1], dr: dr, cr: cr }); });
+      });
+      if (miss.length === 6 || (miss.length && !(d.inv.length + d.tre.length + d.cust.length + d.vend.length + d.acc.length))) throw new Error('ده مش قالب الأرصدة الافتتاحية (ناقص: ' + miss.join('، ') + ') — نزّل القالب من الزرار وعبّيه');
+      OB.data = d; OB.uid = obUid(); OB.pvIn = 'obpv'; obPrev();
+    });
+  }).catch(err);
+}
+// ---------- المعاينة والتأكيد (مشتركة للقالب والإدخال المباشر) ----------
+function obPrev() {
+  var box = $(OB.pvIn); if (!box) return; box.innerHTML = '<p class="muted">بيراجع…</p>';
+  api('obPreview', OB.data).then(function (p) { OB.pv = p; obPvDraw(); }).catch(function (e) { box.innerHTML = ''; err(e); });
+}
+function obPvDraw() {
+  var p = OB.pv, t = p.tot, box = $(OB.pvIn); if (!box) return;
+  var R = [['المخزون', p.n.inv + ' سطر', t.inv, 0], ['الخزائن والبنوك', p.n.tre, t.tre > 0 ? t.tre : 0, t.tre < 0 ? -t.tre : 0], ['العملاء', p.n.cust, t.custDr, t.custCr], ['الموردين', p.n.vend, t.vendDr, t.vendCr], ['الأصول الثابتة والحسابات', p.n.acc, t.accDr, t.accCr]];
+  var h = '<h3 style="margin-top:14px">مراجعة قبل التسجيل — بتاريخ ' + esc(p.date) + '</h3>' +
+    tbl(['البند', 'عدد السطور', 'مدين', 'دائن'], R.map(function (r) { return [r[0], { h: String(r[1]), c: 'num', v: r[1] }, r[2], r[3]]; }).concat([[{ h: '<b>الإجمالي</b>', v: 'الإجمالي' }, '', t.dr, t.cr]]), { noexp: 1 }) +
+    (p.entries > p.n.inv ? '<p>المخزون: ' + p.entries + ' وزنة/سطر ← ' + p.n.inv + ' (' + (p.count === 'last' ? 'آخر وزنة لكل صنف' : 'المجموع لكل صنف') + ').</p>' : '') +
+    '<p>' + (t.diff ? 'الفرق <b>' + fm(Math.abs(t.diff)) + '</b> هيتسجل ' + (t.diff > 0 ? 'دائن' : 'مدين') + ' على حساب «' + esc(p.accOpen + ' ' + p.accOpenName) + '».' : 'المدين والدائن متساويين.') + '</p>';
+  if (p.docs && p.docs.length) h += '<p class="bad">⚠ فيه أرصدة افتتاحية اتسجلت قبل كده (' + p.docs.map(function (x) { return esc(x.no + ' ' + x.date); }).join('، ') + '). التسجيل ده هيزود عليها مش هيستبدلها.</p>';
+  if (p.nErr) h += '<h4 class="bad">' + p.nErr + ' سطر مرفوض</h4>' + tbl(['الورقة / السطر', 'القسم', 'الكود', 'الاسم في الملف', 'السبب'], p.errors.map(function (e) { return [String(e.row), e.sec, e.code, e.name, e.msg]; }), { title: 'سطور مرفوضة - أرصدة افتتاحية' }) + (p.nErr > p.errors.length ? '<p class="muted">ظاهر أول ' + p.errors.length + '</p>' : '');
+  if (p.nWarn) h += '<details><summary>' + p.nWarn + ' ملاحظة (مش بتمنع التسجيل)</summary>' + tbl(['السطر', 'القسم', 'الكود', 'الاسم', 'الملاحظة'], p.warns.map(function (e) { return [String(e.row), e.sec, e.code, e.name, e.msg]; }), { noexp: 1 }) + '</details>';
+  var need = []; if (p.need.stock && !OB.d.can.stock) need.push('المخازن'); if (p.need.journal && !OB.d.can.journal) need.push('القيود');
+  if (!p.lines) h += '<p class="muted">مفيش أرصدة مكتوبة لسه.</p>';
+  else if (need.length) h += '<p class="bad">حسابك محتاج صلاحية ' + need.join(' و') + ' علشان يسجّل الأرصدة دي.</p>';
+  else h += '<label style="margin:8px 0"><input id="ob_notes" placeholder="ملاحظات (اختياري)"></label>' + (p.nErr ? '<label class="row" style="gap:6px"><input type="checkbox" id="ob_skip" style="width:auto"> تجاهل السطور المرفوضة (' + p.nErr + ') وسجّل الباقي</label>' : '') +
+    '<div class="row"><button class="btn" onclick="obPost()">✔ تأكيد وتسجيل الأرصدة (' + p.lines + ' سطر)</button><button class="btn alt" onclick="$(OB.pvIn).innerHTML=\'\'">إلغاء</button></div>';
+  box.innerHTML = h;
+}
+function obPost() {
+  var p = OB.pv; if (!p) return; var skip = $('ob_skip') && $('ob_skip').checked;
+  if (p.nErr && !skip) return toast('فيه سطور مرفوضة: صلّحها أو علّم «تجاهل السطور المرفوضة»', true);
+  if (!confirm('تسجيل الأرصدة الافتتاحية بتاريخ ' + p.date + '؟\nمدين ' + fm(p.tot.dr) + ' • دائن ' + fm(p.tot.cr))) return;
+  var d = Object.assign({}, OB.data, { uid: OB.uid || obUid(), skipBad: !!skip, notes: val('ob_notes') });
+  api('obPost', d).then(function (r) {
+    OB.uid = ''; OB.pv = null; if (OB.data && OB.data.src === 'direct') { OB.v = null; SL = [{}]; lsSet('erp_obdraft', ''); }
+    OB.data = null; OB.d = null; toast('اتسجلت الأرصدة ' + r.no + (r.dup ? ' (كانت متسجلة)' : '') + ' ✔');
+    api('obData').then(function (dd) { OB.d = dd; pgOB('log'); }).catch(err);
+  }).catch(err);
+}
+// ---------- ٢) إدخال مباشر ----------
+function obDraft() { try { var x = JSON.parse(lsGet('erp_obdraft', '') || 'null'); return x && typeof x === 'object' ? x : null; } catch (e) { return null; } }
+function obSave() { try { lsSet('erp_obdraft', JSON.stringify({ v: OB.v, sl: SL.filter(function (l) { return l.item; }), wh: OB.wh || '' })); } catch (e) {} }
+function obDir() {
+  if (!OB.v) { var dr = obDraft(); OB.v = dr && dr.v ? dr.v : { tre: {}, cust: {}, vend: {}, acc: {} }; SL = dr && dr.sl && dr.sl.length ? dr.sl.concat([{}]) : [{}]; OB.wh = dr && dr.wh || ''; }
+  var d = OB.d, w0 = OB.wh || (d.whs[0] || {}).c || ''; SLQM = true;
+  SL.forEach(function (l) { if (l.item && !l.qm) l.qm = qmDef(byCode(M.items, l.item)); });
+  var sec = function (id, t, body, open) { return '<details class="card" id="obs_' + id + '"' + (open ? ' open' : '') + '><summary><b>' + t + '</b> <span class="muted" id="obn_' + id + '"></span></summary>' + body + '</details>'; };
+  var h = '<div class="grid3">' + obDateRow('ob_dd') + '</div><p class="muted">اللي بتكتبه بيتحفظ على الجهاز ده لحد ما تسجّل (تقدر تقفل وترجع تكمّل).</p>';
+  if (d.can.stock) h += sec('inv', '📦 المخزون — بالعدد أو بالميزان', '<div class="grid3"><label>المخزن (للسطور الجديدة)<select id="ob_wh" onchange="OB.wh=this.value;obSave()">' + opts(d.whs.map(function (w) { return [w.c, w.n]; }), w0) + '</select></label>' +
+    '<label>لو الصنف اتوزن أكتر من مرة<select id="ob_cnt" onchange="obCntSet(this.value)">' + opts([['sum', 'الإجمالي = مجموع كل الوزنات'], ['last', 'الإجمالي = آخر وزنة بس']], OB.count || d.count) + '</select></label></div>' +
+    linesForm(true, '', { head: ['البرنيكة', 'المخزن'], cost: function (it) { var x = obItem(it['كود']); return x && x.cost; }, cell: obCrateCell, out: function (l, o) { o.wh = l.wh || OB.wh || w0; if (l.qm === 'w1' && Number(l.crate)) { o.crate = Number(l.crate); o.cn = Number(l.cn) || 1; } } }) +
+    '<div class="row noprint"><span id="scbadge" class="pill off">الميزان: غير متصل</span></div><div id="obsum"></div>' +
+    '<p class="muted">لكل صنف: «عدد» تكتب الكمية، أو «ميزان» تاخد القراءة مرة واحدة (ولو الصنف في برنيكة اختار نوعها وعددها والبرنامج يخصم وزنها)، أو «وزنتين» (الأولى بالحمولة والتانية فاضي) والفرق هو وزن الصنف. الصنف ممكن يتوزن أكتر من مرة: كل وزنة سطر لوحده تقدر تمسحه أو تعدّله. التكلفة = آخر سعر شراء (ولو مفيش شراء: التكلفة القياسية) وتقدر تغيّرها.</p>' + obCrateCard(), true);
+  if (d.can.journal) {
+    h += sec('tre', '💵 الخزائن والبنوك', obTbl('tre', ['الكود', 'الخزينة', 'النوع', 'الرصيد'], d.tre, function (x) { return [x.c, x.n, x.t]; }, 'bal'));
+    h += sec('cust', '👥 العملاء — الموجب عليه والسالب له', '<input placeholder="دوّر بالاسم أو الكود أو الموبايل" oninput="obFlt(\'cust\',this.value)">' + obTbl('cust', ['الكود', 'العميل', 'الموبايل', 'الرصيد'], d.cust, function (x) { return [x.c, x.n, x.p]; }, 'bal'));
+    h += sec('vend', '🚚 الموردين — الموجب له والسالب عليه', '<input placeholder="دوّر بالاسم أو الكود أو الموبايل" oninput="obFlt(\'vend\',this.value)">' + obTbl('vend', ['الكود', 'المورد', 'الموبايل', 'الرصيد'], d.vend, function (x) { return [x.c, x.n, x.p]; }, 'bal'));
+    h += sec('fa', '🏢 الأصول الثابتة', obTbl('fa', ['الكود', 'الحساب', 'مدين', 'دائن'], d.fa, function (x) { return [x.c, x.n]; }, 'drcr'));
+    h += sec('oth', '📒 حسابات أخرى (رأس مال، قروض، مصروفات مقدمة، …)', '<input placeholder="دوّر" oninput="obFlt(\'oth\',this.value)">' + obTbl('oth', ['الكود', 'الحساب', 'النوع', 'مدين', 'دائن'], d.oth, function (x) { return [x.c, x.n, x.t]; }, 'drcr'));
+  }
+  h += '<div class="row" style="margin-top:10px"><button class="btn" onclick="obDirPrev()">مراجعة قبل التسجيل</button><button class="btn alt" onclick="obClear()">مسح اللي اتكتب</button></div><div id="obpv2"></div>';
+  $('obb').innerHTML = h; if (d.can.stock) { drawSL(1); scBadge(); } obCounts();
+  $('obb').oninput = $('obb').onchange = $('obb').onclick = function () { clearTimeout(OB.st); OB.st = setTimeout(function () { obSave(); obSum(); }, 300); }; obSum();
+}
+function obItem(c) { var L = OB.d.items; for (var i = 0; i < L.length; i++) if (L[i].c === String(c)) return L[i]; return null; }
+function obCr() { return OB.d.crates || []; }
+function obNet(l) { var g = Number(l.qm === 'w2' ? qmDiff(l) : l.qty) || 0, c = Number(l.crate) && l.qm === 'w1' ? obCr()[Number(l.crate) - 1] : null; return c ? Math.round((g - (Number(l.cn) || 1) * (Number(c.w) || 0)) * 1000) / 1000 : g; }
+function obCrateCell(l, i) {
+  var wh = '<td><select onchange="SL[' + i + '].wh=this.value;obSave()">' + opts(OB.d.whs.map(function (w) { return [w.c, w.n]; }), l.wh || OB.wh || (OB.d.whs[0] || {}).c) + '</select></td>';
+  if (l.qm !== 'w1') return '<td class="muted">' + (l.qm === 'w2' ? 'الوزنتين بيخصموا الفارغ' : '—') + '</td>' + wh;
+  var c = Number(l.crate) || 0;
+  return '<td><select onchange="SL[' + i + '].crate=this.value;drawSL(1);obSave()">' + opts([['0', 'صافي (من غير برنيكة)']].concat(obCr().map(function (x, k) { return [String(k + 1), x.n + ' (' + fm(x.w, 3) + ' كجم)']; })), String(c)) + '</select>' +
+    (c ? ' × <input type="number" min="1" step="1" style="width:55px" value="' + esc(l.cn || 1) + '" oninput="SL[' + i + '].cn=this.value" title="عدد البرانيك"> <small>الصافي <b id="obnet' + i + '">' + fm(obNet(l), 3) + '</b></small>' : '') + '</td>' + wh;
+}
+function obCrateCard() {
+  var ed = OB.d.can.settings;
+  return '<details style="margin-top:8px"><summary>⚙ أوزان البرانيك (الوزن الفاضي)</summary><div class="tw"><table><thead><tr><th>النوع</th><th>الاسم</th><th>الوزن الفاضي (كجم)</th></tr></thead><tbody>' + obCr().map(function (x, k) {
+    return '<tr><td>' + (k + 1) + '</td><td><input id="obcn' + k + '" value="' + esc(x.n) + '"' + (ed ? '' : ' disabled') + '></td><td><input type="number" min="0" step="any" id="obcw' + k + '" value="' + esc(x.w) + '" style="width:110px"' + (ed ? '' : ' disabled') + '></td></tr>'; }).join('') + '</tbody></table></div>' +
+    (ed ? '<button class="btn sm" onclick="obCrateSave()">حفظ أوزان البرانيك</button>' : '<small class="muted">تعديلها من حساب عنده صلاحية الإعدادات</small>') + '</details>';
+}
+function obCrateSave() {
+  var a = obCr().map(function (x, k) { return { n: val('obcn' + k).trim(), w: Number(val('obcw' + k)) || 0 }; });
+  if (a.some(function (x) { return !x.n; })) return toast('اكتب اسم لكل نوع', true);
+  api('saveSettings', { ob_crates: JSON.stringify(a) }).then(function () { OB.d.crates = a; toast('اتحفظت أوزان البرانيك ✔'); drawSL(1); }).catch(err);
+}
+function obCntSet(v) { OB.count = v; obSum(); if (OB.d.can.settings) api('saveSettings', { ob_count: v }).then(function () { OB.d.count = v; }).catch(err); }
+function obSum() {
+  var e = $('obsum'); if (!e) return; var m = OB.count || OB.d.count, g = {}, order = [];
+  SL.forEach(function (l, i) { if (!l.item) return; var wh = l.wh || OB.wh || (OB.d.whs[0] || {}).c, k = l.item + '|' + wh; if (!g[k]) { g[k] = { item: l.item, wh: wh, n: 0, sum: 0, last: 0 }; order.push(k); } var q = obNet(l); g[k].n++; g[k].sum += q; g[k].last = q; var ne = $('obnet' + i); if (ne) ne.textContent = fm(q, 3); });
+  var rep = order.filter(function (k) { return g[k].n > 1; });
+  e.innerHTML = rep.length ? '<p class="muted" style="margin:6px 0 2px">أصناف اتوزنت أكتر من مرة (' + (m === 'last' ? 'المحسوب = آخر وزنة' : 'المحسوب = المجموع') + '):</p>' + tbl(['الصنف', 'المخزن', 'عدد الوزنات', 'المجموع', 'آخر وزنة', 'المحسوب'], rep.map(function (k) { var x = g[k], it = obItem(x.item) || {}, w = OB.d.whs.filter(function (y) { return y.c === x.wh; })[0] || {};
+    return [it.n || x.item, w.n || x.wh, { h: String(x.n), c: 'num', v: x.n }, { h: fm(x.sum, 3), c: 'num', v: x.sum }, { h: fm(x.last, 3), c: 'num', v: x.last }, { h: '<b>' + fm(m === 'last' ? x.last : x.sum, 3) + '</b>', c: 'num', v: 0 }]; }), { noexp: 1 }) : '';
+}
+function obTbl(k, head, list, cells, kind) {
+  var st = k === 'fa' || k === 'oth' ? 'acc' : k, V = OB.v[st];
+  return '<div class="tw" style="max-height:420px;overflow:auto"><table id="obt_' + k + '"><thead><tr>' + head.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>' + list.map(function (x) {
+    var inp = kind === 'bal' ? '<td><input type="number" step="any" style="width:130px" value="' + esc(V[x.c] == null ? '' : V[x.c]) + '" oninput="obSet(\'' + st + '\',\'' + esc(x.c) + '\',this.value)"></td>'
+      : ['dr', 'cr'].map(function (f) { var o = V[x.c] || {}; return '<td><input type="number" min="0" step="any" style="width:120px" value="' + esc(o[f] == null ? '' : o[f]) + '" oninput="obSet(\'acc\',\'' + esc(x.c) + '\',this.value,\'' + f + '\')"></td>'; }).join('');
+    return '<tr data-q="' + esc((x.c + ' ' + x.n + ' ' + (x.p || '')).toLowerCase()) + '">' + cells(x).map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + inp + '</tr>';
+  }).join('') + '</tbody></table></div>';
+}
+function obSet(st, c, v, f) { if (f) { var o = OB.v.acc[c] || (OB.v.acc[c] = {}); o[f] = v; if (!o.dr && !o.cr) delete OB.v.acc[c]; } else if (v === '' || !Number(v)) delete OB.v[st][c]; else OB.v[st][c] = v; obSave(); obCounts(); }
+function obFlt(k, q) { q = String(q || '').trim().toLowerCase(); Array.prototype.forEach.call(document.querySelectorAll('#obt_' + k + ' tbody tr'), function (tr) { tr.style.display = !q || tr.getAttribute('data-q').indexOf(q) > -1 ? '' : 'none'; }); }
+function obCounts() {
+  var n = function (o) { return Object.keys(o || {}).length; }, s = function (id, t) { var e = $('obn_' + id); if (e) e.textContent = t; };
+  s('tre', n(OB.v.tre) ? '(' + n(OB.v.tre) + ')' : ''); s('cust', n(OB.v.cust) ? '(' + n(OB.v.cust) + ')' : ''); s('vend', n(OB.v.vend) ? '(' + n(OB.v.vend) + ')' : '');
+  var fa = {}; (OB.d.fa || []).forEach(function (a) { fa[a.c] = 1; }); var nf = Object.keys(OB.v.acc).filter(function (c) { return fa[c]; }).length, no = n(OB.v.acc) - nf; s('fa', nf ? '(' + nf + ')' : ''); s('oth', no ? '(' + no + ')' : '');
+}
+function obClear() { if (!confirm('تمسح كل اللي اتكتب في الإدخال المباشر؟ (محدش هيتسجل)')) return; OB.v = { tre: {}, cust: {}, vend: {}, acc: {} }; SL = [{}]; lsSet('erp_obdraft', ''); obDir(); }
+function obDirPrev() {
+  if (SLQM) { var wb = ''; SL.forEach(function (l, i) { if (!wb && l.item) wb = qmBad(l, i); }); if (wb) return toast(wb, true); }
+  var v = OB.v, d = { date: val('ob_dd') || OB.d.today, src: 'direct', count: OB.count || OB.d.count, inv: OB.d.can.stock ? slOut().map(function (l, i) { l.row = 'مخزون ' + (i + 1); return l; }) : [],
+    tre: Object.keys(v.tre).map(function (c) { return { code: c, bal: obNum(v.tre[c]) }; }), cust: Object.keys(v.cust).map(function (c) { return { code: c, bal: obNum(v.cust[c]) }; }),
+    vend: Object.keys(v.vend).map(function (c) { return { code: c, bal: obNum(v.vend[c]) }; }), acc: Object.keys(v.acc).map(function (c) { return { code: c, dr: obNum(v.acc[c].dr), cr: obNum(v.acc[c].cr) }; }) };
+  OB.data = d; OB.uid = obUid(); OB.pvIn = 'obpv2'; obPrev();
+}
+// ---------- ٣) ورقة جرد للطباعة ----------
+function obSheet() {
+  var d = OB.d, gs = {}; d.items.forEach(function (i) { if (i.g) gs[i.g] = 1; });
+  $('obb').innerHTML = '<div class="grid3"><label>المخزن<select id="ob_sw">' + opts(d.whs.map(function (w) { return [w.c, w.n]; }), (d.whs[0] || {}).c) + '</select></label><label>المجموعة<select id="ob_sg">' + opts(Object.keys(gs).sort(), '', 'كل المجموعات') + '</select></label><label>الترتيب<select id="ob_so">' + opts([['g', 'بالمجموعة ثم الاسم'], ['n', 'بالاسم'], ['c', 'بالكود']], 'g') + '</select></label></div>' +
+    '<label class="row" style="gap:6px"><input type="checkbox" id="ob_sb" style="width:auto"> اطبع الرصيد الدفتري (لو عايز الجرد يبقى من غير ما العدّاد يشوف الرصيد سيبها فاضية)</label><label class="row" style="gap:6px"><input type="checkbox" id="ob_sz" style="width:auto"> الأصناف اللي ليها رصيد بس</label>' +
+    '<div class="row"><button class="btn" onclick="obSheetPrint()">🖨 طباعة ورقة الجرد</button><button class="btn alt" onclick="pgOB(\'dir\')">✍ دخّل نتيجة الجرد (إدخال مباشر)</button></div><p class="muted">بعد العد، دخّل الكميات من «إدخال مباشر» (بالعدد أو بالميزان)، أو من قالب Excel.</p>';
+}
+function obSheetPrint() {
+  var d = OB.d, wh = val('ob_sw'), g = val('ob_sg'), so = val('ob_so'), sb = $('ob_sb').checked, sz = $('ob_sz').checked, W = d.whs.filter(function (w) { return w.c === wh; })[0] || {};
+  var L = d.items.filter(function (i) { return (!g || i.g === g) && (!sz || Number(d.book[i.c + '|' + wh]) > 0); }).sort(function (a, b) { return so === 'c' ? String(a.c).localeCompare(String(b.c), 'en', { numeric: true }) : so === 'n' ? String(a.n).localeCompare(String(b.n), 'ar') : (String(a.g).localeCompare(String(b.g), 'ar') || String(a.n).localeCompare(String(b.n), 'ar')); });
+  if (!L.length) return toast('مفيش أصناف', true);
+  var last = null, rows = L.map(function (i, k) { var gh = so === 'g' && i.g !== last ? '<tr><td colspan="' + (sb ? 9 : 8) + '" style="background:#eef;font-weight:bold">' + esc(i.g || 'بدون مجموعة') + '</td></tr>' : ''; last = i.g;
+    return gh + '<tr><td>' + (k + 1) + '</td><td>' + esc(i.c) + '</td><td>' + esc(i.n) + '</td><td>' + esc(i.u) + '</td>' + (sb ? '<td>' + fm(Number(d.book[i.c + '|' + wh]) || 0, 3) + '</td>' : '') + '<td style="height:26px"></td><td>' + (i.w ? '' : '—') + '</td><td>' + (i.w ? '' : '—') + '</td><td></td></tr>'; }).join('');
+  printHtml('<div dir="rtl" style="font-family:inherit"><h2 style="margin:0">ورقة جرد مخزون — ' + esc(W.n || '') + '</h2><p style="margin:4px 0">' + esc((window.M && M.company) || '') + ' • التاريخ: ______________ • ' + (g ? 'المجموعة: ' + esc(g) + ' • ' : '') + L.length + ' صنف</p>' +
+    '<table style="width:100%;border-collapse:collapse;font-size:12px" border="1" cellpadding="3"><thead><tr style="background:#ddd"><th>م</th><th>الكود</th><th>الصنف</th><th>الوحدة</th>' + (sb ? '<th>الدفتري</th>' : '') + '<th style="width:16%">الكمية الفعلية</th><th style="width:10%">وزنة أولى</th><th style="width:10%">وزنة تانية</th><th style="width:14%">ملاحظات</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+    '<p style="margin-top:14px">الموزون: يا الوزن من الميزان مرة واحدة في «الكمية الفعلية»، يا وزنة أولى (بالحمولة) وتانية (فاضي) والفرق هو الوزن.</p><p style="margin-top:20px">اسم العدّاد: ____________ التوقيع: ____________ &nbsp;&nbsp; المراجع: ____________ التوقيع: ____________</p></div>');
+}
+// ---------- ٤) المستندات ----------
+function obLog() {
+  $('obb').innerHTML = '<p class="muted">بيحمّل…</p>';
+  api('obList').then(function (L) {
+    OB.log = L;
+    $('obb').innerHTML = L.length ? tbl(['رقم', 'التاريخ', 'المصدر', 'أصناف', 'قيمة المخزون', 'الخزائن', 'العملاء', 'الموردين', 'حسابات مدين', 'حسابات دائن', 'الفرق', 'المستخدم', 'الحالة', ''], L.map(function (x, i) {
+      return [x.no, x.date, x.src, { h: String(x.invN), c: 'num', v: x.invN }, x.inv, x.tre, obR2(x.custDr - x.custCr), obR2(x.vendCr - x.vendDr), x.accDr, x.accCr, x.diff, x.user, { h: x.status === 'ملغي' ? '<span class="bad">ملغي</span>' : 'معتمد', v: x.status },
+        { h: '<button class="btn sm alt" onclick="obShow(' + i + ')">تفاصيل</button>' + (x.status !== 'ملغي' ? ' <button class="btn sm danger" onclick="obCancel(' + i + ')">إلغاء</button>' : ''), v: '' }];
+    }), { title: 'مستندات الأرصدة الافتتاحية' }) : '<p class="muted">لسه مفيش أرصدة افتتاحية اتسجلت من الشاشة دي.</p>';
+  }).catch(err);
+}
+// ---------- ٥) مسح الحركات (المدير بس) ----------
+function obWipeTab() {
+  $('obb').innerHTML = '<p class="muted">بيحمّل…</p>';
+  api('obWipeInfo').then(function (x) {
+    var tot = x.sheets.reduce(function (a, r) { return a + r.rows; }, 0), L = x.last;
+    $('obb').innerHTML = '<h3>مسح الحركات علشان تبدأ برصيد أول جديد</h3>' +
+      (L ? '<p>آخر مسح: ' + esc(L.at) + ' — ' + esc(L.by) + ' • <a href="' + esc(L.url) + '" target="_blank" rel="noopener">النسخة الاحتياطية</a></p>' : '') +
+      '<div class="grid2"><div><h4 class="bad">هيتمسح (' + fm(tot, 0) + ' صف)</h4>' + tbl(['البند', 'عدد الصفوف'], x.sheets.map(function (r) { return [r.name, { h: fm(r.rows, 0), c: 'num', v: r.rows }]; }), { noexp: 1 }) + '</div>' +
+      '<div><h4>هيفضل زي ما هو</h4><ul class="muted" style="margin:4px 18px"><li>الأصناف وأسعارها ومجموعاتها</li><li>شجرة الحسابات</li><li>العملاء والموردين</li><li>المخازن والخزائن والفروع</li><li>الإعدادات والمستخدمين وصلاحياتهم</li><li>الموارد البشرية (الموظفين والحضور والسلف والمرتبات)</li><li>الأونلاين والعروض ومعايير تحويل الأصناف</li></ul>' +
+      '<p class="muted">قبل المسح البرنامج بيعمل نسخة احتياطية في ملف Google Sheets جديد فيه كل اللي هيتمسح. لو النسخة مااتعملتش مفيش حاجة بتتمسح.</p></div></div>' +
+      '<label class="row" style="gap:6px"><input type="checkbox" id="ob_wn" style="width:auto" checked> ابدأ ترقيم المستندات من الأول (فواتير، سندات، قيود…)</label>' +
+      '<label>اكتب كلمة «مسح» للتأكيد<input id="ob_wc" placeholder="مسح" autocomplete="off"></label>' +
+      '<div class="row"><button class="btn danger" onclick="obWipeGo()">🧹 امسح الحركات (بعد النسخة الاحتياطية)</button></div><div id="ob_wr"></div>' +
+      '<p class="muted">بعد المسح: سجّل الأرصدة الجديدة من «قالب Excel» أو «إدخال مباشر» بتاريخ أول يوم تشغيل.</p>';
+  }).catch(err);
+}
+function obWipeGo() {
+  if (val('ob_wc').trim() !== 'مسح') return toast('اكتب كلمة «مسح» في الخانة للتأكيد', true);
+  if (!confirm('هيتمسح كل القيود والفواتير والسندات وحركة وأرصدة المخزون بعد عمل نسخة احتياطية. متأكد؟')) return;
+  $('ob_wr').innerHTML = '<p class="muted">بيعمل النسخة الاحتياطية وبيمسح… (ممكن ياخد دقيقة)</p>';
+  api('obWipe', { confirm: val('ob_wc').trim(), resetNumbers: $('ob_wn').checked }).then(function (r) {
+    toast('اتمسحت الحركات ✔'); OB.d = null; OB.v = null; SL = [{}]; lsSet('erp_obdraft', '');
+    api('obData').then(function (d) { OB.d = d; pgOB('wipe'); setTimeout(function () { var e = $('ob_wr'); if (e) e.innerHTML = '<p>✔ اتمسح ' + fm(r.wiped.reduce(function (a, x) { return a + x.rows; }, 0), 0) + ' صف' + (r.reset ? ' واترجع الترقيم من الأول' : '') + '. <a href="' + esc(r.backup.url) + '" target="_blank" rel="noopener">افتح النسخة الاحتياطية</a></p>'; }, 900); }).catch(err);
+    if (typeof loadMaster === 'function') loadMaster().catch(function () {});
+  }).catch(function (e) { $('ob_wr').innerHTML = ''; err(e); });
+}
+function obR2(v) { return Math.round((Number(v) || 0) * 100) / 100; }
+function obShow(i) {
+  var x = OB.log[i]; if (!x) return;
+  api('obGet', x.no).then(function (g) {
+    modal('أرصدة افتتاحية ' + x.no, '<p>' + esc(x.date) + ' • ' + esc(x.src) + ' • ' + esc(x.user) + (x.je ? ' • القيد ' + esc(x.je) : '') + (x.notes ? ' • ' + esc(x.notes) : '') + '</p>' +
+      (g.inv.length ? '<h4>المخزون</h4>' + tbl(['الصنف', 'المخزن', 'الكمية', 'القيمة'], g.inv.map(function (l) { return [l.name, l.wh, { h: fm(l.qty, 3), c: 'num', v: l.qty }, l.value]; }), { title: 'مخزون ' + x.no }) : '') +
+      (g.je.length ? '<h4>القيد</h4>' + tbl(['الحساب', 'الطرف', 'البيان', 'مدين', 'دائن'], g.je.map(function (l) { return [l.acc + ' ' + l.name, l.party, l.memo, l.dr, l.cr]; }), { title: 'قيد ' + x.no }) : ''), true);
+  }).catch(err);
+}
+function obCancel(i) {
+  var x = OB.log[i]; if (!x) return;
+  if (!confirm('إلغاء الأرصدة الافتتاحية ' + x.no + '؟ الأصناف هتخرج من المخزن (لازم تكون لسه موجودة) وهيتعمل قيد عكسي.')) return;
+  api('obCancel', x.no).then(function (r) { toast('اتلغى ' + x.no + ' ✔ ' + (r.no || '')); OB.d = null; api('obData').then(function (d) { OB.d = d; pgOB('log'); }).catch(err); }).catch(err);
+}
+var MENU = [['dash', '\u0644\u0648\u062d\u0629 \u0627\u0644\u062a\u062d\u0643\u0645', null, pgDash], ['online', '\u0627\u0644\u0623\u0648\u0646\u0644\u0627\u064a\u0646 \u0648\u0627\u0644\u0637\u0644\u0628\u0627\u062a', 'online', function () { pgOnline(); }], ['cashier', 'الكاشير', 'sales', function () { pgDoc('sale'); POS.open = false; posToggle(); }], ['sale', '\u0627\u0644\u0645\u0628\u064a\u0639\u0627\u062a', 'sales', function () { pgDoc('sale'); }], ['purchase', '\u0627\u0644\u0645\u0634\u062a\u0631\u064a\u0627\u062a', 'purchases', function () { pgDoc('purchase'); }], ['voucher', '\u0627\u0644\u062e\u0632\u064a\u0646\u0629', 'vouchers', pgVoucher], ['drawer', '\u062c\u0631\u062f \u0627\u0644\u062f\u0631\u062c', 'drawer', pgDrawer], ['journal', '\u0627\u0644\u0642\u064a\u0648\u062f \u0648\u0627\u0644\u062a\u0633\u0648\u064a\u0627\u062a', 'journal', pgJournal], ['stock', '\u0627\u0644\u0645\u062e\u0627\u0632\u0646', 'stock', function () { pgStock(); }], ['conv', 'تحويل الأصناف (تجهيز)', 'stock', function () { return pgConv(); }], ['wst', 'دورة الهالك (بيع/إعدام)', 'stock', function () { return pgWst(); }], ['obal', 'الأرصدة الافتتاحية والجرد', 'stock', function () { return pgOB(); }], ['master', '\u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a \u0627\u0644\u0623\u0633\u0627\u0633\u064a\u0629', null, function () { pgMaster(); }], ['cards', 'كروت الأسعار', 'master', pgCards], ['cs', '\u062e\u062f\u0645\u0629 \u0627\u0644\u0639\u0645\u0644\u0627\u0621', 'cs', pgCS], ['marketing', '\u0627\u0644\u062a\u0633\u0648\u064a\u0642', 'marketing', pgMkt], ['comp', 'المنافسين والعروض', 'marketing', function () { pgComp('sug'); }], ['pricelist', 'قائمة أسعار اليوم', 'marketing', function () { pgComp('pl'); }], ['offers', 'العروض والاعتماد', 'marketing', function () { pgComp('off'); }], ['offmag', 'مجلة العروض', 'marketing', function () { pgComp('mag'); }], ['offperf', 'أداء العروض', 'marketing', function () { pgComp('perf'); }], ['hr', '\u0627\u0644\u0645\u0648\u0627\u0631\u062f \u0627\u0644\u0628\u0634\u0631\u064a\u0629', 'hr', function () { pgHR(); }], ['reports', '\u0627\u0644\u062a\u0642\u0627\u0631\u064a\u0631 \u0648\u0627\u0644\u0642\u0648\u0627\u0626\u0645', 'reports', function () { pgReports(); }], ['scale', 'ربط الميزان', null, pgScale], ['khodary', 'استيراد من خضري', 'settings', pgKh], ['prcfg', 'بيانات الشركة والطباعة', 'settings', pgPrCfg], ['users', '\u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645\u064a\u0646', 'users', pgUsers], ['ulog', 'سجل الاستخدام', 'users', pgUlog], ['settings', '\u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a', 'settings', pgSettings]];
 var ICONS = {
   dash: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
   online: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
@@ -2871,11 +3164,11 @@ function ic(n) { return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
 var MGROUPS = [
   { id: 'trade', t: 'المبيعات والمشتريات', i: 'sale', k: ['online', 'sale', 'purchase'] },
   { id: 'cash', t: 'الخزينة والحسابات', i: 'voucher', k: ['voucher', 'drawer', 'journal', 'reports'] },
-  { id: 'inv', t: 'المخزون والبيانات', i: 'stock', k: ['stock', 'conv', 'wst', 'master', 'cards'] },
+  { id: 'inv', t: 'المخزون والبيانات', i: 'stock', k: ['stock', 'obal', 'conv', 'wst', 'master', 'cards'] },
   { id: 'crm', t: 'العروض والعملاء والتسويق', i: 'marketing', k: ['pricelist', 'offers', 'comp', 'offmag', 'offperf', 'marketing', 'cs'] },
   { id: 'org', t: 'الموارد والنظام', i: 'settings', k: ['hr', 'users', 'ulog', 'settings', 'prcfg', 'khodary'] }
 ];
-var MSUB = { conv: 'خام ← قطع / علبة / صنية / طبق بتكلفته', cashier: 'شاشة البيع باللمس وصور الأصناف', scale: 'الاتصال بالميزان والقراءة المباشرة', khodary: 'فواتير موقع طازة (Excel)', online: 'طلبات الأونلاين والروابط', sale: 'فواتير البيع', purchase: 'فواتير الشراء', voucher: 'سندات القبض والصرف', drawer: 'جرد درج الكاشير', journal: 'القيود والتسويات', stock: 'الأرصدة وحركة الأصناف', master: 'الأصناف والعملاء والموردين', cs: 'خدمة العملاء', marketing: 'الحملات والعروض', hr: 'الحضور والمرتبات', reports: 'التقارير والقوائم المالية', users: 'المستخدمين والصلاحيات', settings: 'إعدادات البرنامج', prcfg: 'بيانات الشركة وشكل الإيصال والخصم', comp: 'أسعار المنافسين ومقارنة الأصناف واقتراح العروض', pricelist: 'أسعار اليوم للعملاء — أكتر من إصدار في اليوم', offers: 'إنشاء العروض واعتمادها وتوقيتها', offmag: 'مجلة العروض برابط ثابت للعملاء', offperf: 'البيع قبل العرض وأثناءه والربح الإضافي', ulog: 'مين دخل ومين عمل إيه وإمتى', cards: 'طباعة كروت أسعار الاستاند بالباركود' };
+var MSUB = { obal: 'بداية برصيد جديد: Excel أو إدخال مباشر + ورقة جرد', conv: 'خام ← قطع / علبة / صنية / طبق بتكلفته', cashier: 'شاشة البيع باللمس وصور الأصناف', scale: 'الاتصال بالميزان والقراءة المباشرة', khodary: 'فواتير موقع طازة (Excel)', online: 'طلبات الأونلاين والروابط', sale: 'فواتير البيع', purchase: 'فواتير الشراء', voucher: 'سندات القبض والصرف', drawer: 'جرد درج الكاشير', journal: 'القيود والتسويات', stock: 'الأرصدة وحركة الأصناف', master: 'الأصناف والعملاء والموردين', cs: 'خدمة العملاء', marketing: 'الحملات والعروض', hr: 'الحضور والمرتبات', reports: 'التقارير والقوائم المالية', users: 'المستخدمين والصلاحيات', settings: 'إعدادات البرنامج', prcfg: 'بيانات الشركة وشكل الإيصال والخصم', comp: 'أسعار المنافسين ومقارنة الأصناف واقتراح العروض', pricelist: 'أسعار اليوم للعملاء — أكتر من إصدار في اليوم', offers: 'إنشاء العروض واعتمادها وتوقيتها', offmag: 'مجلة العروض برابط ثابت للعملاء', offperf: 'البيع قبل العرض وأثناءه والربح الإضافي', ulog: 'مين دخل ومين عمل إيه وإمتى', cards: 'طباعة كروت أسعار الاستاند بالباركود' };
 function mItem(m, sub) { return '<a href="#" class="mi' + (sub ? ' sub' : '') + '" data-k="' + m[0] + '" title="' + m[1] + '" onclick="go(\'' + m[0] + '\');return false">' + ic(m[0]) + '<span class="ml">' + m[1] + '</span></a>'; }
 function buildMenu() {
   var vis = MENU.filter(function (m) { return !m[2] || can(m[2]); }), by = {}; vis.forEach(function (m) { by[m[0]] = m; });
@@ -2904,6 +3197,7 @@ function hubPage(id) {
 }
 /* XOXO: each department screen = additions / operations / reports */
 ICONS.plus = '<path d="M12 5v14M5 12h14"/>';
+ICONS.obal = '<path d="M9 4h6v3H9zM7 5H5v16h14V5h-2"/><path d="M8 12h8M8 16h5"/>';
 ICONS.file = '<path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>';
 ICONS.chart = '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>';
 var XOK = [['a', '\u0625\u0636\u0627\u0641\u0627\u062a', 'plus'], ['o', '\u0639\u0645\u0644\u064a\u0627\u062a', 'file'], ['r', '\u062a\u0642\u0627\u0631\u064a\u0631', 'chart']];
@@ -2918,11 +3212,11 @@ var XOD = [
     r: [['\u062a\u062d\u0644\u064a\u0644 \u0627\u0644\u0645\u0634\u062a\u0631\u064a\u0627\u062a', 'reports', "pgReports('pa')", 'reports'], ['\u0623\u0631\u0635\u062f\u0629 \u0627\u0644\u0639\u0645\u0644\u0627\u0621 \u0648\u0627\u0644\u0645\u0648\u0631\u062f\u064a\u0646', 'reports', "pgReports('par')", 'reports']] },
   { id: 'stock', t: '\u0627\u0644\u0645\u062e\u0627\u0632\u0646 \u0648\u0627\u0644\u0623\u0635\u0646\u0627\u0641', i: 'stock',
     a: [['\u0627\u0644\u0623\u0635\u0646\u0627\u0641', 'master', "pgMaster('Items')", 'master'], ['\u0645\u062c\u0645\u0648\u0639\u0627\u062a \u0627\u0644\u0623\u0635\u0646\u0627\u0641', 'master', "pgMaster('ItemGroups')", 'master'], ['\u0627\u0644\u0645\u062e\u0627\u0632\u0646', 'stock', "pgMaster('Warehouses')", 'master'], ['\u0645\u0646\u062a\u062c\u0627\u062a \u0627\u0644\u0623\u0648\u0646\u0644\u0627\u064a\u0646', 'online', "pgOnline('Products')", 'online']],
-    o: [['\u062a\u062d\u0648\u064a\u0644 \u0628\u064a\u0646 \u0627\u0644\u0645\u062e\u0627\u0632\u0646', 'stock', "pgStock('trf')", 'stock'], ['هالك مباشر (مصروف)', 'stock', "pgStock('waste')", 'stock'], ['\u062c\u0631\u062f \u0645\u062e\u0632\u0646\u064a', 'stock', "pgStock('count')", 'stock'], ['\u0631\u0635\u064a\u062f \u0627\u0641\u062a\u062a\u0627\u062d\u064a', 'stock', "pgStock('open')", 'stock']],
+    o: [['\u062a\u062d\u0648\u064a\u0644 \u0628\u064a\u0646 \u0627\u0644\u0645\u062e\u0627\u0632\u0646', 'stock', "pgStock('trf')", 'stock'], ['هالك مباشر (مصروف)', 'stock', "pgStock('waste')", 'stock'], ['\u062c\u0631\u062f \u0645\u062e\u0632\u0646\u064a', 'stock', "pgStock('count')", 'stock'], ['\u0631\u0635\u064a\u062f \u0627\u0641\u062a\u062a\u0627\u062d\u064a', 'stock', "pgStock('open')", 'stock'], ['الأرصدة الافتتاحية والجرد', 'obal', "go('obal')", 'stock']],
     r: [['\u0623\u0631\u0635\u062f\u0629 \u0627\u0644\u0645\u062e\u0632\u0648\u0646', 'stock', "pgStock('bal')", 'stock'], ['\u0643\u0627\u0631\u062a \u0627\u0644\u0635\u0646\u0641', 'stock', "pgStock('card')", 'stock']] },
   { id: 'acc', t: '\u0627\u0644\u062e\u0632\u064a\u0646\u0629 \u0648\u0627\u0644\u062d\u0633\u0627\u0628\u0627\u062a', i: 'voucher',
     a: [['\u0634\u062c\u0631\u0629 \u0627\u0644\u062d\u0633\u0627\u0628\u0627\u062a', 'master', "pgMaster('Accounts')", 'master'], ['\u0627\u0644\u062e\u0632\u0627\u0626\u0646', 'voucher', "pgMaster('Treasuries')", 'master'], ['\u0645\u0631\u0627\u0643\u0632 \u0627\u0644\u062a\u0643\u0644\u0641\u0629', 'master', "pgMaster('CostCenters')", 'master'], ['\u0627\u0644\u0641\u0631\u0648\u0639', 'master', "pgMaster('Branches')", 'master'], ['\u0627\u0644\u0623\u0642\u0633\u0627\u0645', 'master', "pgMaster('Departments')", 'master']],
-    o: [['\u0633\u0646\u062f\u0627\u062a \u0627\u0644\u0642\u0628\u0636 \u0648\u0627\u0644\u0635\u0631\u0641', 'voucher', "go('voucher')", 'vouchers'], ['\u062c\u0631\u062f \u0627\u0644\u062f\u0631\u062c', 'drawer', "go('drawer')", 'drawer'], ['\u0627\u0644\u0642\u064a\u0648\u062f \u0648\u0627\u0644\u062a\u0633\u0648\u064a\u0627\u062a', 'journal', "go('journal')", 'journal']],
+    o: [['\u0633\u0646\u062f\u0627\u062a \u0627\u0644\u0642\u0628\u0636 \u0648\u0627\u0644\u0635\u0631\u0641', 'voucher', "go('voucher')", 'vouchers'], ['\u062c\u0631\u062f \u0627\u0644\u062f\u0631\u062c', 'drawer', "go('drawer')", 'drawer'], ['\u0627\u0644\u0642\u064a\u0648\u062f \u0648\u0627\u0644\u062a\u0633\u0648\u064a\u0627\u062a', 'journal', "go('journal')", 'journal'], ['الأرصدة الافتتاحية', 'obal', "go('obal')", 'journal']],
     r: [['\u0645\u064a\u0632\u0627\u0646 \u0627\u0644\u0645\u0631\u0627\u062c\u0639\u0629', 'reports', "pgReports('tb')", 'reports'], ['\u0643\u0634\u0641 \u062d\u0633\u0627\u0628 (\u0623\u0633\u062a\u0627\u0630)', 'reports', "pgReports('led')", 'reports'], ['\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u062f\u062e\u0644', 'reports', "pgReports('is')", 'reports'], ['\u0627\u0644\u0645\u0631\u0643\u0632 \u0627\u0644\u0645\u0627\u0644\u064a', 'reports', "pgReports('bs')", 'reports'], ['\u0627\u0644\u0646\u0633\u0628 \u0627\u0644\u0645\u0627\u0644\u064a\u0629', 'reports', "pgReports('ratio')", 'reports'], ['\u0643\u0644 \u0627\u0644\u062a\u0642\u0627\u0631\u064a\u0631', 'reports', "go('reports')", 'reports']] },
   { id: 'hr', t: '\u0627\u0644\u0645\u0648\u0627\u0631\u062f \u0627\u0644\u0628\u0634\u0631\u064a\u0629', i: 'hr',
     a: [['\u0628\u064a\u0627\u0646\u0627\u062a \u0627\u0644\u0645\u0648\u0638\u0641\u064a\u0646', 'hr', "pgHR('emp')", 'hr']],
@@ -3067,7 +3361,7 @@ function boot() {
 var TM = { t0: (window.performance ? performance.now() : 0), m: [], sh: [] };
 function tmark(n) { try { TM.m.push([n, Math.round(performance.now() - TM.t0)]); } catch (e) {} }
 var LE = { ready: false, loading: false, cfg: null, code: null, data: {}, meta: {}, vers: {}, maxAt: '', win: null, frame: null, timer: null, stats: { local: 0, fallback: 0 } };
-var LE_READ = { whoami: 1, getMaster: 1, mList: 1, repsReport: 1, getSettings: 1, getInvoice: 1, listInvoices: 1, listVouchers: 1, listJournal: 1, getJournal: 1, stockBalance: 1, stockCard: 1, stockCountPrepare: 1, drawerPrepare: 1, listDrawers: 1, attList: 1, attendanceDay: 1, advanceList: 1, payrollPrepare: 1, ticketList: 1, customer360: 1, campList: 1, campReport: 1, audience: 1, bcOptions: 1, bcSource: 1, bcAudience: 1, bcList: 1, trialBalance: 1, ledger: 1, incomeStatement: 1, balanceSheet: 1, ratios: 1, partyStatement: 1, partiesReport: 1, salesAnalysis: 1, purchaseAnalysis: 1, treasuryBalances: 1, dashboard: 1, convRecipes: 1, convList: 1, wasteList: 1, wasteReport: 1, biReport: 1, compList: 1, compCompare: 1, txOffPerf: 1, onlineStatus: 1 };
+var LE_READ = { obData: 1, obList: 1, obGet: 1, obPreview: 1, whoami: 1, getMaster: 1, mList: 1, repsReport: 1, getSettings: 1, getInvoice: 1, listInvoices: 1, listVouchers: 1, listJournal: 1, getJournal: 1, stockBalance: 1, stockCard: 1, stockCountPrepare: 1, drawerPrepare: 1, listDrawers: 1, attList: 1, attendanceDay: 1, advanceList: 1, payrollPrepare: 1, ticketList: 1, customer360: 1, campList: 1, campReport: 1, audience: 1, bcOptions: 1, bcSource: 1, bcAudience: 1, bcList: 1, trialBalance: 1, ledger: 1, incomeStatement: 1, balanceSheet: 1, ratios: 1, partyStatement: 1, partiesReport: 1, salesAnalysis: 1, purchaseAnalysis: 1, treasuryBalances: 1, dashboard: 1, convRecipes: 1, convList: 1, wasteList: 1, wasteReport: 1, biReport: 1, compList: 1, compCompare: 1, txOffPerf: 1, onlineStatus: 1 };
 function leFlag(k) { try { var v = localStorage.getItem(k); return v === null ? '' : String(v).replace(/^"|"$/g, ''); } catch (e) { return ''; } }
 function leHdr() { return { apikey: LE.cfg.key, Authorization: 'Bearer ' + LE.cfg.token }; }
 function leGet(path, xh, cnt) { var h = leHdr(); if (xh) Object.keys(xh).forEach(function (k) { h[k] = xh[k]; }); return fetch(LE.cfg.url + '/rest/v1/' + path, { headers: h }).then(function (r) { if (!r.ok) throw new Error('SB ' + r.status); if (cnt) { var m = /\/(\d+)$/.exec(r.headers.get('content-range') || ''); return m ? Number(m[1]) : 0; } return r.json(); }); }
