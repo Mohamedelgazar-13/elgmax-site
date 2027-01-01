@@ -1498,14 +1498,15 @@ function markPlaying(key){
 function setPlayBtn(){ $('rcPlay').textContent = R.playing && R.cont ? '⏸ إيقاف' : '▶ تشغيل'; }
 function stopAudio(){
   PL.forEach(function(a){ try { a.pause(); } catch(e){} });
-  waKill();
+  waKill(); sfKill();
   R.playing = null; R.cont = false; R.cur = null; R.pre = null; R.untilOverride = null; markPlaying(null); setPlayBtn();
 }
 function playErr(){ toastR('دوس تشغيل تاني علشان الصوت يشتغل'); stopAudio(); }
 function startAt(info, cont, noWA){
   R.cont = cont; R.cur = info; R.playing = info.key; R.pre = null; markPlaying(info.key); setPlayBtn();
-  waKill();
-  if (cont && WA.ok && !WA.off && !noWA){ PL.forEach(function(a){ try { a.pause(); } catch(e){} }); waStart(info); return; }
+  waKill(); sfKill();
+  if (cont && !noWA && QDC[R.reciter] && navigator.onLine){ PL.forEach(function(a){ try { a.pause(); } catch(e){} }); sfStart(info); return; }
+  if (cont && WA.ok && !WA.off && noWA !== true){ PL.forEach(function(a){ try { a.pause(); } catch(e){} }); waStart(info); return; }
   othP().pause();
   audioOf(info.page).then(function(m){
     if (R.playing !== info.key) return;
@@ -1554,6 +1555,79 @@ function onEnded(){
     afterAdvance(nx); startAt(nx, true);
   }).catch(function(){ stopAudio(); });
 }
+// ===== التلاوة الطبيعية المتصلة: ملف السورة كاملة بصوت القارئ + توقيت كل آية (من Quran.com) =====
+// الصوت بيكمّل زي ما القارئ قراه بالظبط من غير فواصل، والتظليل بيمشي مع الآية بالتوقيت.
+var QDC = { 'ar.alafasy': 7, 'ar.abdulsamad': 2, 'ar.husary': 6, 'ar.abdurrahmaansudais': 3, 'ar.saoodshuraym': 10, 'ar.shaatree': 4, 'ar.hanirifai': 5 };
+var QA = new Audio(); QA.preload = 'auto';
+var SF = { on: false, gen: 0, tm: {}, T: null, v: null, nx: null, end: false, iv: null };
+function sfTimings(rid, s){
+  var k = rid + ':' + s; if (SF.tm[k]) return SF.tm[k];
+  var p = getJson('https://api.qurancdn.com/api/qdc/audio/reciters/' + rid + '/audio_files?chapter=' + s + '&segments=false').then(function(j){
+    var f = j.audio_files && j.audio_files[0];
+    if (!f || !f.audio_url || !f.verse_timings || !f.verse_timings.length) throw new Error('notimings');
+    return { url: f.audio_url, s: s, v: f.verse_timings.map(function(t){ return { key: t.verse_key, a: Number(t.verse_key.split(':')[1]), from: t.timestamp_from / 1000, to: t.timestamp_to / 1000 }; }) };
+  });
+  SF.tm[k] = p; p.catch(function(){ delete SF.tm[k]; }); return p;
+}
+function sfKill(){ SF.gen++; SF.on = false; SF.nx = null; SF.end = false; clearInterval(SF.iv); SF.iv = null; try { QA.pause(); } catch(e){} }
+function sfPlayFrom(T, v, g){
+  var from = v.a === 1 ? 0 : Math.max(0, v.from - 0.05);   // أول السورة: من البداية علشان البسملة
+  SF.T = T; SF.v = v;
+  var seek = function(){ QA.removeEventListener('loadedmetadata', seek); if (g === SF.gen) try { QA.currentTime = from; } catch(e){} };
+  if (QA.src !== T.url){ QA.src = T.url; QA.addEventListener('loadedmetadata', seek); } else seek();
+  var pr = QA.play(); if (pr && pr.catch) pr.catch(function(){ if (g === SF.gen) playErr(); });
+  clearInterval(SF.iv); SF.iv = setInterval(sfTick, 250);
+}
+function sfStart(info){
+  var g = SF.gen; SF.on = true; SF.nx = null; SF.end = false;
+  sfTimings(QDC[R.reciter], info.sura).then(function(T){
+    if (g !== SF.gen) return;
+    var v = T.v.filter(function(x){ return x.key === info.key; })[0]; if (!v) throw new Error('nokey');
+    sfPlayFrom(T, v, g); sfPrep(g);
+  }).catch(function(){ if (g !== SF.gen) return; SF.on = false; startAt(info, true, 'nosf'); });
+}
+// نعرف الآية الجاية (وصفحتها) ونشوف هي في حدود «لحد فين» ولا لأ
+function sfPrep(g){
+  var cur = R.cur; if (!cur) return;
+  nextOf(cur).then(function(nx){
+    if (g !== SF.gen || !R.cur || R.cur.key !== cur.key) return;
+    if (!allowed(cur, nx)){ SF.end = true; return; }
+    SF.nx = nx;
+    if (nx.sura !== cur.sura) sfTimings(QDC[R.reciter], nx.sura).catch(function(){});
+    if (nx.page !== R.page) fetchPage(nx.page).catch(function(){});
+  }).catch(function(){});
+}
+function sfAdvance(nv){
+  var nx = SF.nx; SF.v = nv; SF.nx = null;
+  R.cur = nx; R.playing = nx.key; R.pre = null; afterAdvance(nx); sfPrep(SF.gen);
+}
+function sfTick(){
+  if (!SF.on || !R.cont || !SF.v || QA.paused) return;
+  var t = QA.currentTime, v = SF.v;
+  if (t < v.to - 0.08) return;
+  if (SF.end){ var msg = endMsg(); stopAudio(); toastR(msg); return; }
+  var nv = SF.T.v.filter(function(x){ return x.a === v.a + 1; })[0];
+  if (nv && SF.nx && SF.nx.key === nv.key) sfAdvance(nv);   // نفس السورة: الصوت كمّل لوحده، بس ننقل التظليل
+}
+QA.addEventListener('timeupdate', sfTick);
+QA.addEventListener('ended', function(){
+  if (!SF.on) return;
+  var g = SF.gen;
+  if (SF.end || !R.cont){ var msg = endMsg(); stopAudio(); toastR(msg); return; }
+  var go = function(){
+    var nx = SF.nx; if (g !== SF.gen) return;
+    if (!nx){ if (SF.end){ var m2 = endMsg(); stopAudio(); toastR(m2); } else setTimeout(go, 300); return; }
+    sfTimings(QDC[R.reciter], nx.sura).then(function(T){
+      if (g !== SF.gen) return;
+      var v = T.v.filter(function(x){ return x.key === nx.key; })[0]; if (!v) throw new Error('nokey');
+      SF.nx = null; R.cur = nx; R.playing = nx.key; afterAdvance(nx);
+      sfPlayFrom(T, v, g); sfPrep(g);
+    }).catch(function(){ if (g !== SF.gen) return; SF.on = false; startAt(nx, true, 'nosf'); });
+  };
+  go();
+});
+QA.addEventListener('error', function(){ if (!SF.on) return; var cur = R.cur; SF.on = false; clearInterval(SF.iv); if (cur && R.cont) startAt(cur, true, 'nosf'); });
+
 // ===== تلاوة متصلة من غير سكتة بين الآيات =====
 // كل آية بتتحمّل وتتفك مقدمًا، ونشيل السكوت اللي في أولها وآخرها، ونرصّها ورا بعض بالظبط (Web Audio)،
 // فالصوت بيكمّل من آية للي بعدها من غير فاصل. لو الطريقة دي مانفعتش على الجهاز نرجع للتشغيل العادي.
@@ -1664,7 +1738,7 @@ $('rcPlay').onclick = function(){
 $('rcUntil').onchange = function(){
   R.until = this.value; R.untilOverride = null;
   try { localStorage.setItem('kh_until', R.until); } catch(e){}
-  if (R.playing && R.cont){ if (WA.q.length) waReplan(); else prepNext(); }
+  if (R.playing && R.cont){ if (SF.on){ SF.end = false; SF.nx = null; sfPrep(SF.gen); } else if (WA.q.length) waReplan(); else prepNext(); }
 };
 $('rcSel').onchange = function(){
   R.reciter = this.value; try { localStorage.setItem('kh_reciter', R.reciter); } catch(e){}
