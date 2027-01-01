@@ -178,6 +178,7 @@ var STY = (function(){
     '.stc .nm{display:block;font-weight:700;font-size:15px;padding:7px 4px 0}.stc small{display:block;color:var(--mut);font-size:12px;padding:0 4px 9px}',
     '.st-new .hd{display:flex;align-items:center;gap:8px;margin-bottom:8px}.st-new .hd b{flex:1;color:var(--d);font-size:16px}',
     '.st-new .x{border:0;background:none;font-size:18px;cursor:pointer;color:var(--mut)}',
+    '.st-note{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:70;background:var(--d);color:#fff;padding:10px 18px;border-radius:22px;font-size:15px;font-weight:700;box-shadow:0 6px 18px #0004;animation:stIn .2s;transition:opacity .4s;white-space:nowrap}.st-note.out{opacity:0}',
     '.st-wel{position:fixed;inset:0;z-index:2147482000;background:#0009;display:flex;align-items:flex-end;justify-content:center;animation:stIn .25s ease-out}',
     '@media(min-width:600px){.st-wel{align-items:center}.st-wel .box{border-radius:24px}}@keyframes stIn{from{opacity:0}}',
     '.st-wel .box{background:#fff;width:100%;max-width:560px;max-height:94vh;overflow:auto;border-radius:24px 24px 0 0;padding:0 14px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px #0004}',
@@ -229,9 +230,15 @@ var STY = (function(){
     var n = document.querySelector('.st-new'); if (n) n.remove();
     var V = document.getElementById('vLook');
     if (!fromHome && V && V.classList.contains('on') && typeof openLook === 'function') openLook();
-    else if (fromHome) window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (!document.querySelector('.st-wel')){ window.scrollTo({ top: 0, behavior: 'smooth' }); note(k ? 'اتغيّر الشكل لـ «' + PACKS[k].n + '» ✓' : 'رجعنا للشكل الأصلي ✓'); }
   }
 
+  // رسالة صغيرة إن الشكل اتغيّر (علشان يبان حتى لو العنوان مش ظاهر)
+  function note(txt){
+    var n = document.getElementById('stNote'); if (n) n.remove();
+    n = document.createElement('div'); n.id = 'stNote'; n.className = 'st-note'; n.textContent = txt; document.body.append(n);
+    setTimeout(function(){ n.classList.add('out'); }, 2200); setTimeout(function(){ n.remove(); }, 2700);
+  }
   function card(k, on, onClick){
     var b = document.createElement('button'); b.type = 'button'; b.className = 'stc' + (on ? ' on' : '');
     var t = k ? TH[PACKS[k].th] : ['', '', '', '', '', '', '#133f31', '#1d5c47', '#ffffff'];

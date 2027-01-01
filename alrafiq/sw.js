@@ -1,12 +1,12 @@
 // خدمة التشغيل من غير نت — ختمة القرآن
-const VERSION = 'khatma-v33';
+const VERSION = 'khatma-v34';
 const SHELL = ['./', './index.html', './i18n.js', './tasbih.js', './looks.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png',
   './icons/apple-touch-icon.png', './icons/favicon.png', './hisn.json', './logo.png',
   './sec/khatma.png', './sec/read.png', './sec/learn.png', './sec/listen.png', './sec/tafsir.png', './sec/hifz.png', './sec/dua.png', './sec/adhkar.png', './sec/wird.png', './sec/tasmee.png'];
 const KEEP = [VERSION, 'quran-pages', 'quran-full', 'fonts', 'audio'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => KEEP.indexOf(k) === -1).map(k => caches.delete(k))))
