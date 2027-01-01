@@ -1,5 +1,5 @@
 // خدمة التشغيل من غير نت — ختمة القرآن
-const VERSION = 'khatma-v24';
+const VERSION = 'khatma-v25';
 const SHELL = ['./', './index.html', './i18n.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png',
   './icons/apple-touch-icon.png', './icons/favicon.png', './hisn.json', './logo.png',
   './sec/khatma.png', './sec/read.png', './sec/learn.png', './sec/listen.png', './sec/tafsir.png', './sec/hifz.png', './sec/dua.png', './sec/adhkar.png', './sec/wird.png', './sec/tasmee.png'];
@@ -50,4 +50,14 @@ self.addEventListener('fetch', e => {
     return;
   }
   // التلاوة والـ API بتاع الشيت: من النت مباشرة
+});
+
+// الضغط على إشعار التذكير (الصلاة / السحور / الإفطار) بيفتح التطبيق على صفحة المواقيت
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
+  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(ws => {
+    for (const w of ws) if (w.url.indexOf(self.registration.scope) === 0 && 'focus' in w) return w.focus();
+    return clients.openWindow(url);
+  }));
 });
