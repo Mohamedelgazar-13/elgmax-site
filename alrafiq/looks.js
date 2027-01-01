@@ -199,7 +199,15 @@ var STY = (function(){
   function addThemes(T){ Object.keys(TH).forEach(function(k){ T[k] = TH[k]; }); }
 
   // بيحط علامة الشكل على الصفحة ويرسم حوالين العنوان
+  // لو الصفحة اتقفلت عن التمرير ومفيش حاجة مفتوحة فوقها (المصحف/الكتب/شاشة الترحيب) نرجّع التمرير
+  function unlockScroll(){
+    var b = document.body; if (!b || b.style.overflow !== 'hidden') return;
+    var R = document.getElementById('reader'), K = document.getElementById('bkView');
+    if (document.querySelector('.st-wel') || (R && R.style.display === 'flex') || (K && K.style.display === 'flex')) return;
+    b.style.overflow = '';
+  }
   function apply(){
+    unlockScroll();
     var k = cur(), h = document.documentElement;
     if (k) h.setAttribute('data-st', k); else h.removeAttribute('data-st');
     var H = document.querySelector('.hero'); if (!H) return;
@@ -304,12 +312,14 @@ var STY = (function(){
         G.querySelectorAll('.stc').forEach(function(z){ z.classList.remove('on'); }); this.classList.add('on'); })); });
     var go = document.createElement('button'); go.type = 'button'; go.className = 'go'; go.textContent = 'ادخل ←';
     var sk = document.createElement('button'); sk.type = 'button'; sk.className = 'skip'; sk.textContent = 'خليني على الشكل الأصلي';
-    function close(){ W.remove(); document.body.style.overflow = ''; }
+    function close(){ W.remove(); unlockScroll(); }
     go.onclick = function(){ if (!sel) pick('', true); close(); };
     sk.onclick = function(){ pick('', true); close(); };
-    B.append(hd, G, go, sk); W.append(B); document.body.append(W); document.body.style.overflow = 'hidden';
+    B.append(hd, G, go, sk); W.append(B); document.body.append(W);   // من غير قفل التمرير: الشاشة مغطية كل حاجة لوحدها
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', welcome); else setTimeout(welcome, 0);
+  // أي ضغطة على شريط التنقل تحت بترجّع التمرير لو كان متقفل بالغلط
+  document.addEventListener('click', function(e){ if (e.target && e.target.closest && e.target.closest('#bnav')) setTimeout(unlockScroll, 0); }, true);
 
   return { addThemes: addThemes, apply: apply, render: render, homeCard: homeCard, pick: pick, welcome: welcome, PACKS: PACKS };
 })();
