@@ -2720,7 +2720,7 @@ var SECTIONS = [
 ];
 function openSections(){
   baseLook(); heroSet('الرفيق', 'رفيق الذكر — قرآن وذكر ودعاء في مكان واحد'); $('title').classList.add('brand'); $('heroLogo').style.display = 'inline-block';
-  renderHijri(); PR.homeCard(); if (window.STY) STY.homeCard();
+  renderHijri(); try { PR.homeCard(); } catch(e){} try { if (window.STY) STY.homeCard(); } catch(e){}
   var G = $('secGrid'); G.innerHTML = '';
   var SK = ['khatma', 'read', 'learn', 'listen', 'tafsir', 'hifz', 'dua', 'adhkar', 'wird', 'tasmee'];
   SECTIONS.forEach(function(x, i){ var b = el('button', 'sec'), ic = el('span', 'ic'), im = el('img'); im.alt = '';

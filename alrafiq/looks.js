@@ -176,7 +176,7 @@ var STY = (function(){
     '.stc.on{border-color:var(--p);box-shadow:0 0 0 3px var(--l)}.stc .pv{position:relative;height:80px;overflow:hidden}',
     '.stc .pv b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:20px;z-index:1}',
     '.stc .nm{display:block;font-weight:700;font-size:15px;padding:7px 4px 0}.stc small{display:block;color:var(--mut);font-size:12px;padding:0 4px 9px}',
-    '.st-new .hd{display:flex;align-items:center;gap:8px;margin-bottom:8px}.st-new .hd b{flex:1;color:var(--d);font-size:16px}',
+    '.st-new{margin-top:14px}.st-new .hd{display:flex;align-items:center;gap:8px;margin-bottom:8px}.st-new .hd b{flex:1;color:var(--d);font-size:16px}',
     '.st-new .x{border:0;background:none;font-size:18px;cursor:pointer;color:var(--mut)}',
     '.st-note{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:70;background:var(--d);color:#fff;padding:10px 18px;border-radius:22px;font-size:15px;font-weight:700;box-shadow:0 6px 18px #0004;animation:stIn .2s;transition:opacity .4s;white-space:nowrap}.st-note.out{opacity:0}',
     '.st-wel{position:fixed;inset:0;z-index:2147482000;background:#0009;display:flex;align-items:flex-end;justify-content:center;animation:stIn .25s ease-out}',
@@ -287,7 +287,7 @@ var STY = (function(){
     var x = document.createElement('button'); x.className = 'x'; x.textContent = '✕'; x.title = 'مش دلوقتي';
     x.onclick = function(){ try { localStorage.setItem('kh_st_seen', '1'); } catch(e){} C.remove(); };
     hd.append(t, x); C.append(hd); grid(C, true);
-    S.parentNode.insertBefore(C, S);
+    S.parentNode.insertBefore(C, S.nextSibling);   // تحت الأقسام علشان الأقسام تبان على طول
   }
 
   // شاشة الترحيب: أول مرة يفتح التطبيق يختار شكله قبل ما يدخل (مرة واحدة بس)
