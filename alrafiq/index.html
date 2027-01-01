@@ -1498,11 +1498,14 @@ function markPlaying(key){
 function setPlayBtn(){ $('rcPlay').textContent = R.playing && R.cont ? '⏸ إيقاف' : '▶ تشغيل'; }
 function stopAudio(){
   PL.forEach(function(a){ try { a.pause(); } catch(e){} });
+  waKill();
   R.playing = null; R.cont = false; R.cur = null; R.pre = null; R.untilOverride = null; markPlaying(null); setPlayBtn();
 }
 function playErr(){ toastR('دوس تشغيل تاني علشان الصوت يشتغل'); stopAudio(); }
-function startAt(info, cont){
+function startAt(info, cont, noWA){
   R.cont = cont; R.cur = info; R.playing = info.key; R.pre = null; markPlaying(info.key); setPlayBtn();
+  waKill();
+  if (cont && WA.ok && !WA.off && !noWA){ PL.forEach(function(a){ try { a.pause(); } catch(e){} }); waStart(info); return; }
   othP().pause();
   audioOf(info.page).then(function(m){
     if (R.playing !== info.key) return;
@@ -1551,6 +1554,105 @@ function onEnded(){
     afterAdvance(nx); startAt(nx, true);
   }).catch(function(){ stopAudio(); });
 }
+// ===== تلاوة متصلة من غير سكتة بين الآيات =====
+// كل آية بتتحمّل وتتفك مقدمًا، ونشيل السكوت اللي في أولها وآخرها، ونرصّها ورا بعض بالظبط (Web Audio)،
+// فالصوت بيكمّل من آية للي بعدها من غير فاصل. لو الطريقة دي مانفعتش على الجهاز نرجع للتشغيل العادي.
+var WA = { ok: !!(window.AudioContext || window.webkitAudioContext), off: false, ctx: null, gen: 0, q: [], buf: {}, at: 0, last: null, loading: false, done: false, fail: false };
+var WA_DBG = /[?&]adbg/.test(location.search);
+function waCtx(){
+  if (!WA.ctx) WA.ctx = new (window.AudioContext || window.webkitAudioContext)();
+  if (WA.ctx.state === 'suspended' && WA.ctx.resume) WA.ctx.resume();
+  return WA.ctx;
+}
+function waTrim(b){
+  var d = b.getChannelData(0), n = d.length, sr = b.sampleRate, thr = 0.008, i = 0, j = n - 1;
+  while (i < n && Math.abs(d[i]) < thr) i++;
+  while (j > i && Math.abs(d[j]) < thr) j--;
+  // قبل الصوت نسيب لحظة صغيرة، وبعده نسيب نفَس طبيعي (حوالي ثلث ثانية) زي التلاوة المتصلة، بدل السكتة الطويلة
+  i = Math.max(0, i - Math.round(sr * 0.04)); j = Math.min(n - 1, j + Math.round(sr * 0.32));
+  if (j - i < sr * 0.2){ i = 0; j = n - 1; }
+  return { b: b, off: i / sr, dur: (j - i + 1) / sr };
+}
+function waLoad(url){
+  if (WA.buf[url]) return WA.buf[url];
+  var p = fetch(url, { mode: 'cors' }).then(function(r){ if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); })
+    .then(function(ab){ return new Promise(function(res, rej){ var q = waCtx().decodeAudioData(ab, res, rej); if (q && q.then) q.then(res, rej); }); })
+    .then(waTrim);
+  WA.buf[url] = p; p.catch(function(){ delete WA.buf[url]; });
+  var ks = Object.keys(WA.buf); if (ks.length > 6) delete WA.buf[ks[0]];
+  return p;
+}
+function waKill(){
+  WA.gen++; WA.q.forEach(function(it){ try { it.src.onended = null; it.src.stop(); } catch(e){} });
+  WA.q = []; WA.loading = false; WA.done = false; WA.fail = false;
+}
+function waMark(it){
+  R.cur = it.info; R.playing = it.info.key; R.pre = null;
+  afterAdvance(it.info);
+}
+function waStart(info){
+  waCtx(); var g = WA.gen; WA.at = 0; WA.last = info;
+  waPush(info, g, true);
+}
+function waPush(info, g, first){
+  WA.loading = true;
+  return audioOf(info.page).then(function(m){
+    if (g !== WA.gen) return;
+    if (!m[info.key]) throw new Error('noaudio');
+    return waLoad(m[info.key]).then(function(x){
+      if (g !== WA.gen) return;
+      var c = WA.ctx, at = Math.max(WA.at, c.currentTime + 0.06), s = c.createBufferSource();
+      s.buffer = x.b; s.connect(c.destination); s.start(at, x.off, x.dur);
+      var it = { info: info, src: s, at: at, end: at + x.dur };
+      s.onended = function(){ waEnded(it, g); };
+      WA.q.push(it); WA.at = it.end; WA.last = info; WA.loading = false;
+      if (first && WA_DBG) toastR('تشغيل متصل ✓');
+      if (WA.q.length === 1) waMark(it);
+      waFill(g);
+    });
+  }).catch(function(e){
+    if (g !== WA.gen) return;
+    WA.loading = false;
+    if (first){   // الجهاز أو السيرفر مش سامح بالطريقة دي: نرجع للتشغيل العادي
+      if (e && e.message !== 'noaudio'){ WA.off = true; if (WA_DBG) toastR('تشغيل عادي: ' + (e.message || e)); startAt(info, true, true); }
+      else { toastR('الصوت غير متاح لهذه الآية'); stopAudio(); }
+      return;
+    }
+    WA.fail = true; if (!WA.q.length) { toastR('مقدرناش نحمّل التلاوة — اتأكد من النت'); stopAudio(); }
+  });
+}
+function waFill(g){
+  if (g !== WA.gen || WA.loading || WA.done || WA.fail || WA.q.length >= 3 || !R.cont) return;
+  var cur = WA.last; WA.loading = true;
+  nextOf(cur).then(function(nx){
+    if (g !== WA.gen) return;
+    WA.loading = false;
+    if (!allowed(cur, nx)){ WA.done = true; if (!WA.q.length){ var msg = endMsg(); stopAudio(); toastR(msg); } return; }
+    if (nx.page !== R.page) fetchPage(nx.page).catch(function(){});
+    waPush(nx, g, false);
+  }).catch(function(){ if (g !== WA.gen) return; WA.loading = false; WA.fail = true; if (!WA.q.length){ toastR('مقدرناش نحمّل التلاوة — اتأكد من النت'); stopAudio(); } });
+}
+function waEnded(it, g){
+  if (g !== WA.gen) return;
+  var i = WA.q.indexOf(it); if (i > -1) WA.q.splice(i, 1);
+  if (WA.q.length){ waMark(WA.q[0]); waFill(g); return; }
+  if (WA.done){ var msg = endMsg(); stopAudio(); toastR(msg); return; }
+  if (WA.fail){ toastR('مقدرناش نحمّل التلاوة — اتأكد من النت'); stopAudio(); return; }
+  waFill(g);   // النت بطيء: الآية الجاية هتشتغل أول ما تتحمّل
+}
+// تغيير «لحد فين»: نلغي الآيات اللي لسه ما بدأتش ونخطط من تاني، من غير ما نقطع الآية الحالية
+function waReplan(){
+  var c = WA.ctx; if (!c || !WA.q.length) return;
+  var g = ++WA.gen, keep = [];
+  WA.q.forEach(function(it){
+    if (it.at <= c.currentTime + 0.02){ keep.push(it); it.src.onended = function(){ waEnded(it, g); }; }
+    else { try { it.src.onended = null; it.src.stop(); } catch(e){} }
+  });
+  WA.q = keep; WA.loading = false; WA.done = false; WA.fail = false;
+  if (keep.length){ var l = keep[keep.length - 1]; WA.at = l.end; WA.last = l.info; }
+  waFill(g);
+}
+document.addEventListener('visibilitychange', function(){ if (!document.hidden && WA.ctx && WA.ctx.state === 'suspended' && WA.q.length) WA.ctx.resume(); });
 PL.forEach(function(a){
   a.addEventListener('ended', onEnded);
   a.addEventListener('error', function(){ if (this === curP() && R.playing){ toastR('حصلت مشكلة في تشغيل الصوت'); stopAudio(); } });
@@ -1562,7 +1664,7 @@ $('rcPlay').onclick = function(){
 $('rcUntil').onchange = function(){
   R.until = this.value; R.untilOverride = null;
   try { localStorage.setItem('kh_until', R.until); } catch(e){}
-  if (R.playing && R.cont) prepNext();
+  if (R.playing && R.cont){ if (WA.q.length) waReplan(); else prepNext(); }
 };
 $('rcSel').onchange = function(){
   R.reciter = this.value; try { localStorage.setItem('kh_reciter', R.reciter); } catch(e){}
