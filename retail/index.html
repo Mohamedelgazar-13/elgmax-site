@@ -2840,13 +2840,13 @@ var OB_SEC = { inv: 'المخزون', tre: 'الخزائن والبنوك', cust
 function obUid() { return 'ob-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8); }
 function obNum(v) { if (v == null) return 0; var s = String(v).replace(/[٠-٩]/g, function (c) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(c); }).replace(/[,\s٬]/g, '').replace('٫', '.'); var n = Number(s); return isFinite(n) ? n : 0; }
 function pgOB(tab) {
-  CUR = 'obal'; if (tab) OB.tab = tab; markMenu('obal');
+  CUR = 'obal'; if (tab && tab !== OB.tab) { if (OB.tab === 'cs' || OB.tab === 'dir') SL = []; OB.cs = null; OB.v = tab === 'dir' ? OB.v : OB.v; } if (tab) OB.tab = tab; markMenu('obal');
   var go2 = function () {
-    var T = [['xl', '📥 قالب Excel'], ['dir', '✍ إدخال مباشر'], ['sheet', '🖨 ورقة جرد'], ['log', '📄 المستندات']].concat(ME && ME.role === 'admin' ? [['wipe', '🧹 مسح الحركات']] : []);
+    var T = [['xl', '📥 قالب Excel'], ['dir', '✍ إدخال مباشر'], ['cs', '📋 أوراق الجرد'], ['mg', '🧮 تجميع الجرد'], ['sheet', '🖨 ورقة جرد'], ['log', '📄 المستندات']].concat(ME && ME.role === 'admin' ? [['wipe', '🧹 مسح الحركات']] : []);
     if (OB.tab === 'wipe' && !(ME && ME.role === 'admin')) OB.tab = 'xl';
     $('main').innerHTML = '<h2>الأرصدة الافتتاحية والجرد</h2>' + obPolicyCard() +
       '<div class="tabs">' + T.map(function (t) { return '<button class="tab' + (t[0] === OB.tab ? ' on' : '') + '" onclick="pgOB(\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('') + '</div><div class="card" id="obb"></div>';
-    ({ xl: obXl, dir: obDir, sheet: obSheet, log: obLog, wipe: obWipeTab })[OB.tab]();
+    ({ xl: obXl, dir: obDir, cs: obCsTab, mg: obMg, sheet: obSheet, log: obLog, wipe: obWipeTab })[OB.tab]();
   };
   if (OB.d && tab) return go2();
   $('main').innerHTML = '<h2>الأرصدة الافتتاحية والجرد</h2><p class="muted">بيحمّل الأصناف والحسابات…</p>';
@@ -2981,7 +2981,7 @@ function obPost() {
 }
 // ---------- ٢) إدخال مباشر ----------
 function obDraft() { try { var x = JSON.parse(lsGet('erp_obdraft', '') || 'null'); return x && typeof x === 'object' ? x : null; } catch (e) { return null; } }
-function obSave() { try { lsSet('erp_obdraft', JSON.stringify({ v: OB.v, sl: SL.filter(function (l) { return l.item; }), wh: OB.wh || '' })); } catch (e) {} }
+function obSave() { if (OB.tab === 'cs') return; try { lsSet('erp_obdraft', JSON.stringify({ v: OB.v, sl: SL.filter(function (l) { return l.item; }), wh: OB.wh || '' })); } catch (e) {} }
 function obDir() {
   if (!OB.v) { var dr = obDraft(); OB.v = dr && dr.v ? dr.v : { tre: {}, cust: {}, vend: {}, acc: {} }; SL = dr && dr.sl && dr.sl.length ? dr.sl.concat([{}]) : [{}]; OB.wh = dr && dr.wh || ''; }
   var d = OB.d, w0 = OB.wh || (d.whs[0] || {}).c || ''; SLQM = true;
@@ -3008,10 +3008,10 @@ function obItem(c) { var L = OB.d.items; for (var i = 0; i < L.length; i++) if (
 function obCr() { return OB.d.crates || []; }
 function obNet(l) { var g = Number(l.qm === 'w2' ? qmDiff(l) : l.qty) || 0, c = Number(l.crate) && l.qm === 'w1' ? obCr()[Number(l.crate) - 1] : null; return c ? Math.round((g - (Number(l.cn) || 1) * (Number(c.w) || 0)) * 1000) / 1000 : g; }
 function obCrateCell(l, i) {
-  var wh = '<td><select onchange="SL[' + i + '].wh=this.value;obSave()">' + opts(OB.d.whs.map(function (w) { return [w.c, w.n]; }), l.wh || OB.wh || (OB.d.whs[0] || {}).c) + '</select></td>';
+  var wh = '<td><select onchange="SL[' + i + '].wh=this.value;obSave();obCsSave()">' + opts(OB.d.whs.map(function (w) { return [w.c, w.n]; }), l.wh || OB.wh || (OB.d.whs[0] || {}).c) + '</select></td>';
   if (l.qm !== 'w1') return '<td class="muted">' + (l.qm === 'w2' ? 'الوزنتين بيخصموا الفارغ' : '—') + '</td>' + wh;
   var c = Number(l.crate) || 0;
-  return '<td><select onchange="SL[' + i + '].crate=this.value;drawSL(1);obSave()">' + opts([['0', 'صافي (من غير برنيكة)']].concat(obCr().map(function (x, k) { return [String(k + 1), x.n + ' (' + fm(x.w, 3) + ' كجم)']; })), String(c)) + '</select>' +
+  return '<td><select onchange="SL[' + i + '].crate=this.value;drawSL(SLWC);obSave();obCsSave()">' + opts([['0', 'صافي (من غير برنيكة)']].concat(obCr().map(function (x, k) { return [String(k + 1), x.n + ' (' + fm(x.w, 3) + ' كجم)']; })), String(c)) + '</select>' +
     (c ? ' × <input type="number" min="1" step="1" style="width:55px" value="' + esc(l.cn || 1) + '" oninput="SL[' + i + '].cn=this.value" title="عدد البرانيك"> <small>الصافي <b id="obnet' + i + '">' + fm(obNet(l), 3) + '</b></small>' : '') + '</td>' + wh;
 }
 function obCrateCard() {
@@ -3023,11 +3023,12 @@ function obCrateCard() {
 function obCrateSave() {
   var a = obCr().map(function (x, k) { return { n: val('obcn' + k).trim(), w: Number(val('obcw' + k)) || 0 }; });
   if (a.some(function (x) { return !x.n; })) return toast('اكتب اسم لكل نوع', true);
-  api('saveSettings', { ob_crates: JSON.stringify(a) }).then(function () { OB.d.crates = a; toast('اتحفظت أوزان البرانيك ✔'); drawSL(1); }).catch(err);
+  api('saveSettings', { ob_crates: JSON.stringify(a) }).then(function () { OB.d.crates = a; toast('اتحفظت أوزان البرانيك ✔'); drawSL(SLWC); }).catch(err);
 }
 function obCntSet(v) { OB.count = v; obSum(); if (OB.d.can.settings) api('saveSettings', { ob_count: v }).then(function () { OB.d.count = v; }).catch(err); }
 function obSum() {
   var e = $('obsum'); if (!e) return; var m = OB.count || OB.d.count, g = {}, order = [];
+  if (OB.tab === 'cs' && OB.cs && OB.csd) OB.csd.lines.slice().reverse().forEach(function (l) { var k = l.item + '|' + l.wh; if (!g[k]) { g[k] = { item: l.item, wh: l.wh, n: 0, sum: 0, last: 0 }; order.push(k); } g[k].n++; g[k].sum += Number(l.qty) || 0; g[k].last = Number(l.qty) || 0; });
   SL.forEach(function (l, i) { if (!l.item) return; var wh = l.wh || OB.wh || (OB.d.whs[0] || {}).c, k = l.item + '|' + wh; if (!g[k]) { g[k] = { item: l.item, wh: wh, n: 0, sum: 0, last: 0 }; order.push(k); } var q = obNet(l); g[k].n++; g[k].sum += q; g[k].last = q; var ne = $('obnet' + i); if (ne) ne.textContent = fm(q, 3); });
   var rep = order.filter(function (k) { return g[k].n > 1; });
   e.innerHTML = rep.length ? '<p class="muted" style="margin:6px 0 2px">أصناف اتوزنت أكتر من مرة (' + (m === 'last' ? 'المحسوب = آخر وزنة' : 'المحسوب = المجموع') + '):</p>' + tbl(['الصنف', 'المخزن', 'عدد الوزنات', 'المجموع', 'آخر وزنة', 'المحسوب'], rep.map(function (k) { var x = g[k], it = obItem(x.item) || {}, w = OB.d.whs.filter(function (y) { return y.c === x.wh; })[0] || {};
@@ -3084,6 +3085,81 @@ function obLog() {
     }), { title: 'مستندات الأرصدة الافتتاحية' }) : '<p class="muted">لسه مفيش أرصدة افتتاحية اتسجلت من الشاشة دي.</p>';
   }).catch(err);
 }
+// ---------- أوراق الجرد: كل ميزان / جهاز ورقة لوحده بنفس نموذج الجرد، وكلهم في نفس الوقت ----------
+function obCsTab() {
+  if (OB.cs) return obCsSheet();
+  $('obb').innerHTML = '<p class="muted">بيحمّل…</p>';
+  api('csList').then(function (L) {
+    OB.csl = L; var d = OB.d;
+    $('obb').innerHTML = '<h3>أوراق الجرد</h3><p class="muted">كل ميزان أو جهاز بيفتح ورقة باسمه (ميزان 1، ميزان 2، جهاز الجمع…) ويجرد عليها في نفس الوقت، وكل سطر بيتحفظ على السيرفر. في الآخر «تجميع الجرد» بيجمع الأوراق في جرد واحد.</p>' +
+      '<div class="grid3"><label>اسم الورقة<input id="cs_n" placeholder="مثلاً: ميزان 1"></label><label>المخزن<select id="cs_w">' + opts(d.whs.map(function (w) { return [w.c, w.n]; }), (d.whs[0] || {}).c) + '</select></label>' + obDateRow('cs_d') + '</div><div class="row"><button class="btn" onclick="obCsNew()">➕ افتح ورقة جديدة</button><button class="btn alt" onclick="pgOB(\'mg\')">🧮 تجميع الجرد</button></div>' +
+      (L.length ? tbl(['رقم', 'الاسم', 'المخزن', 'التاريخ', 'السطور', 'الأصناف', 'الحالة', 'فتحها', ''], L.map(function (x) {
+        return [x.no, x.name, x.whName, x.date, { h: String(x.n), c: 'num', v: x.n }, { h: String(x.items), c: 'num', v: x.items }, { h: x.status + (x.ob ? ' (' + esc(x.ob) + ')' : ''), v: x.status }, x.user,
+          { h: '<button class="btn sm" onclick="obCsGo(\'' + esc(x.no) + '\')">' + (x.status === 'مفتوحة' ? 'جرد' : 'عرض') + '</button>', v: '' }]; }), { title: 'أوراق الجرد' }) : '<p class="muted">لسه مفيش أوراق جرد.</p>');
+  }).catch(err);
+}
+function obCsNew() {
+  var n = val('cs_n').trim(); if (!n) return toast('اكتب اسم الورقة (مثلاً ميزان 1)', true);
+  api('csOpen', { name: n, wh: val('cs_w'), date: val('cs_d') || OB.d.today }).then(function (r) { toast('اتفتحت ' + r.no + ' ✔'); obCsGo(r.no); }).catch(err);
+}
+function obCsGo(no) { OB.cs = no; SL = []; try { var x = JSON.parse(lsGet('erp_csdraft_' + no, '') || '[]'); SL = Array.isArray(x) ? x : []; } catch (e) {} SL.push({}); obCsSheet(); }
+function obCsBack() { OB.cs = null; obCsTab(); }
+function obCsSave() { if (OB.cs) try { lsSet('erp_csdraft_' + OB.cs, JSON.stringify(SL.filter(function (l) { return l.item; }))); } catch (e) {} }
+function obCsSheet() {
+  $('obb').innerHTML = '<p class="muted">بيحمّل الورقة…</p>';
+  api('csGet', OB.cs).then(function (g) {
+    OB.csd = g; var x = g.doc, open = x.status === 'مفتوحة', w0 = x.wh; OB.wh = w0; SLQM = true;
+    SL.forEach(function (l) { if (l.item && !l.qm) l.qm = qmDef(byCode(M.items, l.item)); });
+    var h = '<div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">📋 ' + esc(x.name) + ' <small class="muted">' + esc(x.no) + ' • ' + esc(x.whName) + ' • ' + esc(x.date) + ' • ' + esc(x.status) + '</small></h3><span><button class="btn sm alt" onclick="obCsBack()">↩ كل الأوراق</button> ' +
+      (open ? '<button class="btn sm alt" onclick="obCsSt(\'مقفولة\')">قفل الورقة</button>' : x.status === 'مقفولة' ? '<button class="btn sm alt" onclick="obCsSt(\'مفتوحة\')">افتحها تاني</button>' : '') + '</span></div>';
+    if (open) h += linesForm(false, '', { head: ['البرنيكة', 'المخزن'], cell: obCrateCell, out: function (l, o) { o.wh = l.wh || w0; if (l.qm === 'w1' && Number(l.crate)) { o.crate = Number(l.crate); o.cn = Number(l.cn) || 1; } } }) +
+      '<div class="row noprint"><span id="scbadge" class="pill off">الميزان: غير متصل</span><button class="btn" onclick="obCsAdd()">💾 سجّل السطور في الورقة</button></div><p class="muted">نفس نموذج الجرد: عدد، أو ميزان (وزنة واحدة ومعاها البرنيكة)، أو وزنتين. الصنف يتوزن أكتر من مرة عادي: كل وزنة سطر. اضغط «سجّل» بعد كل كام سطر علشان يتحفظوا على السيرفر.</p>' + obCrateCard();
+    h += '<div id="obsum"></div><h4>المتسجل في الورقة (' + g.lines.length + ' سطر)</h4>' + (g.lines.length ? tbl(['الوقت', 'الصنف', 'المخزن', 'الكمية', 'الطريقة', 'البرنيكة', 'المستخدم', ''], g.lines.map(function (l) {
+      return [l.time, l.name, l.whName, { h: fm(l.qty, 3), c: 'num', v: l.qty }, l.qm + (l.w1 !== '' && l.w1 != null ? ' (' + l.w1 + ' − ' + l.w2 + ')' : ''), l.crate ? l.crate + ' × ' + l.cn + ' من ' + l.gross : '', l.user, { h: open ? '<button class="btn sm danger" onclick="obCsDel(\'' + esc(l.id) + '\')">حذف</button>' : '', v: '' }]; }), { title: 'ورقة جرد ' + x.name }) : '<p class="muted">لسه مفيش سطور.</p>');
+    $('obb').innerHTML = h;
+    if (open) { drawSL(0); scBadge(); $('obb').oninput = $('obb').onchange = $('obb').onclick = function () { clearTimeout(OB.st); OB.st = setTimeout(function () { obCsSave(); obSum(); }, 300); }; }
+    obSum();
+  }).catch(function (e) { OB.cs = null; err(e); });
+}
+function obCsAdd() {
+  var wb = ''; SL.forEach(function (l, i) { if (!wb && l.item) wb = qmBad(l, i); }); if (wb) return toast(wb, true);
+  var keep = [], out = []; SL.forEach(function (l) { if (!l.item) return; if (Number(l.qm === 'w2' ? qmDiff(l) : l.qty) > 0) out.push(l); else keep.push(l); });
+  if (!out.length) return toast('أضف صنف وكميته', true);
+  var lines = slOut().map(function (o, i) { o.row = i + 1; return o; });
+  api('csAdd', OB.cs, lines, OB.csd.doc.name).then(function (r) {
+    var bad = {}; r.errors.forEach(function (e) { bad[e.row] = e.msg; });
+    SL = out.filter(function (l, i) { return bad[i + 1]; }).concat(keep); SL.push({}); obCsSave();
+    toast('اتسجل ' + r.added.length + ' سطر' + (r.errors.length ? ' • ' + r.errors.length + ' مرفوض: ' + r.errors[0].msg : '') + (r.errors.length ? '' : ' ✔'), !!r.errors.length);
+    obCsSheet();
+  }).catch(err);
+}
+function obCsDel(id) { if (!confirm('تحذف السطر ده من الورقة؟')) return; api('csDel', OB.cs, [id]).then(function () { toast('اتحذف'); obCsSheet(); }).catch(err); }
+function obCsSt(st) { api('csStatus', OB.cs, st).then(function () { toast('الورقة بقت ' + st); obCsSheet(); }).catch(err); }
+// ---------- تجميع الجرد ----------
+function obMg() {
+  $('obb').innerHTML = '<p class="muted">بيحمّل…</p>';
+  api('csList').then(function (L) {
+    var ok = L.filter(function (x) { return x.status === 'مفتوحة' || x.status === 'مقفولة'; });
+    $('obb').innerHTML = '<h3>تجميع الجرد</h3>' + (ok.length ? '<p class="muted">اختار الأوراق اللي هتتجمع:</p>' + ok.map(function (x) { return '<label class="row" style="gap:6px"><input type="checkbox" class="mgc" value="' + esc(x.no) + '" checked style="width:auto"> ' + esc(x.name) + ' — ' + esc(x.whName) + ' • ' + x.n + ' سطر • ' + esc(x.status) + ' <small class="muted">' + esc(x.no) + '</small></label>'; }).join('') +
+      '<div class="grid3"><label>لو الصنف اتجرد أكتر من مرة<select id="mg_c">' + opts([['sum', 'الإجمالي = مجموع كل الوزنات'], ['last', 'الإجمالي = آخر وزنة بس']], OB.count || OB.d.count) + '</select></label>' + obDateRow('mg_d') + '</div><div class="row"><button class="btn" onclick="obMgGo()">اعرض التجميع</button><label class="row" style="gap:6px"><input type="checkbox" id="mg_m" style="width:auto" onchange="obMgDraw()"> المتكرر في أكتر من ورقة بس</label></div><div id="mg_r"></div><div id="obmg"></div>'
+      : '<p class="muted">مفيش أوراق جرد مفتوحة أو مقفولة للتجميع.</p><button class="btn" onclick="pgOB(\'cs\')">📋 أوراق الجرد</button>');
+  }).catch(err);
+}
+function obMgSel() { return Array.prototype.map.call(document.querySelectorAll('.mgc:checked'), function (e) { return e.value; }); }
+function obMgGo() {
+  var s = obMgSel(); if (!s.length) return toast('اختار ورقة واحدة على الأقل', true); OB.count = val('mg_c');
+  api('csMerge', { sessions: s, count: OB.count }).then(function (r) { OB.mg = r; OB.mgS = s; obMgDraw(); }).catch(err);
+}
+function obMgDraw() {
+  var r = OB.mg; if (!r || !$('mg_r')) return; var onlyM = $('mg_m').checked, rows = r.rows.filter(function (x) { return !onlyM || x.multi; });
+  $('mg_r').innerHTML = '<p>' + r.entries + ' سطر ← ' + r.n + ' صنف/مخزن • ' + (r.mode === 'last' ? 'آخر وزنة' : 'مجموع الوزنات') + ' • القيمة ' + fm(r.value) + (r.multi ? ' • <b class="bad">⚠ ' + r.multi + ' صنف اتجرد في أكتر من ورقة</b>' : '') + '</p>' +
+    tbl(['الصنف', 'المخزن', 'السطور', 'المجموع', 'آخر وزنة', 'المحسوب', 'تفصيل الأوراق', 'التكلفة (آخر شراء)', 'القيمة'], rows.map(function (x) {
+      var o = [{ h: (x.multi ? '⚠ ' : '') + esc(x.name), v: x.name }, x.whName, { h: String(x.n), c: 'num', v: x.n }, { h: fm(x.sum, 3), c: 'num', v: x.sum }, { h: fm(x.last, 3), c: 'num', v: x.last }, { h: '<b>' + fm(x.qty, 3) + '</b>', c: 'num', v: x.qty },
+        { h: x.src.map(function (s) { return esc(s.name) + ': ' + fm(s.qty, 3) + (s.n > 1 ? ' (' + s.n + ')' : ''); }).join(' • '), v: x.src.map(function (s) { return s.name + ': ' + s.qty; }).join(' / ') }, { h: fm(x.cost, 2), c: 'num', v: x.cost }, x.value];
+      if (x.multi) o._cls = 'warn'; return o; }), { title: 'تجميع الجرد' }) +
+    '<div class="row"><button class="btn" onclick="obMgPrev()">مراجعة وتسجيل كأرصدة افتتاحية</button></div>';
+}
+function obMgPrev() { OB.data = { date: val('mg_d') || OB.d.today, src: 'count', count: OB.mg.mode, sessions: OB.mgS }; OB.uid = obUid(); OB.pvIn = 'obmg'; obPrev(); }
 // ---------- ٥) مسح الحركات (المدير بس) ----------
 function obWipeTab() {
   $('obb').innerHTML = '<p class="muted">بيحمّل…</p>';
@@ -3361,7 +3437,7 @@ function boot() {
 var TM = { t0: (window.performance ? performance.now() : 0), m: [], sh: [] };
 function tmark(n) { try { TM.m.push([n, Math.round(performance.now() - TM.t0)]); } catch (e) {} }
 var LE = { ready: false, loading: false, cfg: null, code: null, data: {}, meta: {}, vers: {}, maxAt: '', win: null, frame: null, timer: null, stats: { local: 0, fallback: 0 } };
-var LE_READ = { obData: 1, obList: 1, obGet: 1, obPreview: 1, whoami: 1, getMaster: 1, mList: 1, repsReport: 1, getSettings: 1, getInvoice: 1, listInvoices: 1, listVouchers: 1, listJournal: 1, getJournal: 1, stockBalance: 1, stockCard: 1, stockCountPrepare: 1, drawerPrepare: 1, listDrawers: 1, attList: 1, attendanceDay: 1, advanceList: 1, payrollPrepare: 1, ticketList: 1, customer360: 1, campList: 1, campReport: 1, audience: 1, bcOptions: 1, bcSource: 1, bcAudience: 1, bcList: 1, trialBalance: 1, ledger: 1, incomeStatement: 1, balanceSheet: 1, ratios: 1, partyStatement: 1, partiesReport: 1, salesAnalysis: 1, purchaseAnalysis: 1, treasuryBalances: 1, dashboard: 1, convRecipes: 1, convList: 1, wasteList: 1, wasteReport: 1, biReport: 1, compList: 1, compCompare: 1, txOffPerf: 1, onlineStatus: 1 };
+var LE_READ = { csList: 1, csGet: 1, csMerge: 1, obData: 1, obList: 1, obGet: 1, obPreview: 1, whoami: 1, getMaster: 1, mList: 1, repsReport: 1, getSettings: 1, getInvoice: 1, listInvoices: 1, listVouchers: 1, listJournal: 1, getJournal: 1, stockBalance: 1, stockCard: 1, stockCountPrepare: 1, drawerPrepare: 1, listDrawers: 1, attList: 1, attendanceDay: 1, advanceList: 1, payrollPrepare: 1, ticketList: 1, customer360: 1, campList: 1, campReport: 1, audience: 1, bcOptions: 1, bcSource: 1, bcAudience: 1, bcList: 1, trialBalance: 1, ledger: 1, incomeStatement: 1, balanceSheet: 1, ratios: 1, partyStatement: 1, partiesReport: 1, salesAnalysis: 1, purchaseAnalysis: 1, treasuryBalances: 1, dashboard: 1, convRecipes: 1, convList: 1, wasteList: 1, wasteReport: 1, biReport: 1, compList: 1, compCompare: 1, txOffPerf: 1, onlineStatus: 1 };
 function leFlag(k) { try { var v = localStorage.getItem(k); return v === null ? '' : String(v).replace(/^"|"$/g, ''); } catch (e) { return ''; } }
 function leHdr() { return { apikey: LE.cfg.key, Authorization: 'Bearer ' + LE.cfg.token }; }
 function leGet(path, xh, cnt) { var h = leHdr(); if (xh) Object.keys(xh).forEach(function (k) { h[k] = xh[k]; }); return fetch(LE.cfg.url + '/rest/v1/' + path, { headers: h }).then(function (r) { if (!r.ok) throw new Error('SB ' + r.status); if (cnt) { var m = /\/(\d+)$/.exec(r.headers.get('content-range') || ''); return m ? Number(m[1]) : 0; } return r.json(); }); }
