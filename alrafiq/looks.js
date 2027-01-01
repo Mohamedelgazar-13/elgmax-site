@@ -241,6 +241,8 @@ var STY = (function(){
   // في صفحة المظهر
   function render(box){
     if (!box) return; fontsOnce();
+    // لو الصفحة اتفتحت على المظهر على طول ومفيش لون اتطبق لسه
+    if (typeof appliedLook !== 'undefined' && !appliedLook && typeof baseLook === 'function') baseLook(); else apply();
     if (window.TH_AR) Object.keys(THN).forEach(function(k){ TH_AR[k] = THN[k]; });
     box.innerHTML = '';
     var h = document.createElement('h3'); h.textContent = 'شكل يناسب السن'; h.style.marginTop = '0';
