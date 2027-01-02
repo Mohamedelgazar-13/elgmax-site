@@ -2796,7 +2796,7 @@ var WF = {
     if (isNew) {
       rec.id = U.uid(); rec.status = 'DRAFT'; rec.createdBy = user.username; rec.createdAt = U.now();
       var sny = doc.type === 'SO' ? soYearNo_(doc.date, false) : '';
-      if (sny) rec.no = sny;   // كود الباتش من أول السنة: 0001/02-01-2027 (مسلسل السنة / اليوم-الشهر-السنة)
+      if (sny) rec.no = sny;   // كود الباتش من أول السنة: 0001/02-01-27 (مسلسل السنة / اليوم-الشهر-السنة برقمين)
       else {
         if (doc.type === 'SO') soFloor_();   // ترقيم أوامر التوريد مايقلش عن أول رقم (P1/3374) حتى لو العداد اتمسح
         var ser = docSeries_(doc, dt);
@@ -3020,14 +3020,14 @@ function docSeries_(doc, dt) {
 }
 
 /* كود الباتش (رقم أمر التوريد) من سنة SO_YEAR_FMT (الافتراضي 2027): مسلسل بيبدأ من 1 كل سنة + تاريخ الأمر
-   «0001/02-01-2027» = الباتش رقم 1 في السنة، يوم 2 يناير 2027. قبل السنة دي الترقيم القديم (P1/3374) زي ما هو */
+   «0001/02-01-27» = الباتش رقم 1 في السنة، يوم 2 يناير 2027. قبل السنة دي الترقيم القديم (P1/3374) زي ما هو */
 function soYearNo_(date, peek) {
   var ds = String(date || '').substring(0, 10), m = ds.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!m) { var t0 = new Date(); m = [0, String(t0.getFullYear()), ('0' + (t0.getMonth() + 1)).slice(-2), ('0' + t0.getDate()).slice(-2)]; }
   var fy = Math.floor(U.num('SO_YEAR_FMT', 2027)); if (!fy || +m[1] < fy) return '';
   var key = 'DOC_SO_' + m[1], c = DB.get('Counters', key), nx = (c ? Number(c.last || 0) : 0) + 1;
   if (!peek) { if (c) DB.update('Counters', key, { last: nx }); else DB.insert('Counters', { name: key, last: nx }); }
-  return ('000' + nx).slice(-4) + '/' + m[3] + '-' + m[2] + '-' + m[1];
+  return ('000' + nx).slice(-4) + '/' + m[3] + '-' + m[2] + '-' + m[1].slice(-2);   // السنة برقمين: 0001/02-01-27
 }
 
 /* تسعير البكر: على الوزن الفعلي للبكرة (الافتراضي — المورد بيتحاسب على وزن البكر الفعلي، والفرق مع البسكول «فروق ميزان» للمتابعة)
