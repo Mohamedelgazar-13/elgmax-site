@@ -1829,7 +1829,8 @@ var STATUS = {
   PENDING_MGR: { ar: 'بانتظار اعتماد مدير القسم', en: 'Awaiting department manager', c: 'warn' },
   RETURNED:  { ar: 'مرتجع للتعديل', en: 'Returned for correction', c: 'warn' },
   REJECTED:  { ar: 'مرفوض', en: 'Rejected', c: 'bad' },
-  CANCELLED: { ar: 'ملغي', en: 'Cancelled', c: 'bad' }
+  CANCELLED: { ar: 'ملغي', en: 'Cancelled', c: 'bad' },
+  ARCHIVED:  { ar: 'أرشيف 2026', en: 'Archive 2026', c: 'muted' }
 };
 
 var FLOWS = {
@@ -2532,6 +2533,7 @@ var WF = {
   },
   /** الإجراءات المتاحة للمستخدم على المستند */
   actions: function (user, doc) {
+    if (doc.status === 'ARCHIVED') return [];   // أرشيف 2026: للاطلاع بس
     var out = [], fl = this.flow(doc.type), self = this, sod = String(U.setting('SOD', '1')) === '1', cur = this.curStep(doc);
     fl.forEach(function (st) {
       if (st.s !== cur) return;
@@ -5189,7 +5191,7 @@ function route_(user, a, p) {
     case 'fin.cc': req_(user, 'finance'); return FIN.byCostCenter(p.from, p.to);
     /* النسخ الاحتياطي والمسح */
     case 'admin.backup': return ADMIN.backup(user, p.label);
-    case 'admin.reset': return ADMIN.reset(user, p.mode, p.confirm);
+    case 'admin.reset': return ADMIN.reset(user, p.mode, p.confirm, p.keepActive);
     case 'stageowners.get': AUTH.require(user, 'admin'); return { owners: WF.owners(), users: DB.all('Users').filter(function (u) { return u.active !== false && u.active !== 'FALSE'; }).map(function (u) { return { username: u.username, name: u.name, roles: u.roles }; }) };
     case 'stageowners.save': AUTH.require(user, 'admin'); return STAGEOWN_SAVE_(user, p.owners);   // مسئولي مراحل الدورة المستندية لكل نوع مستند
     case 'custfix.preview': return CUSTFIX.preview(user, p.rows);   // تصحيح أكواد العملاء من ملف Excel مرفوع — معاينة
@@ -6247,10 +6249,11 @@ var ADMIN = {
     return { ok: true, name: name, url: c.getUrl(), id: c.getId() };
   },
   /** mode: TX = مسح الحركات فقط (يحتفظ بالبيانات الأساسية والمستخدمين والإعدادات) | ALL = مسح كل شيء عدا المستخدمين والإعدادات */
-  reset: function (user, mode, confirm) {
+  reset: function (user, mode, confirm, keepActive) {
     AUTH.require(user, 'admin');
     if (confirm !== 'مسح' && confirm !== 'DELETE') throw new Error('ERR_CONFIRM');
     if (mode === 'OPS') return this.resetOps_(user);
+    if (mode === 'ARCH') return this.resetOps_(user, { archive: true, keepActive: keepActive });
     var bk = this.backup(user, 'قبل المسح');
     var list = TX_TABLES.slice();
     if (mode === 'ALL') Object.keys(TABLES).forEach(function (t) { if (t !== 'Users' && t !== 'Settings' && list.indexOf(t) < 0) list.push(t); });
@@ -6264,14 +6267,28 @@ var ADMIN = {
   /** مسح العمليات مع الاحتفاظ بالرصيد الافتتاحي: رصيد أول المدة المخزني (OPEN) وقيد الأرصدة الافتتاحية (OBGL) بيفضلوا،
       وكل باقي المستندات والحركات والباتشات والخطط والتشغيلات بتتمسح. البيانات الأساسية والحضور والمرتبات زي ما هي.
       البكر الافتتاحي بيرجع «في المخزن» من غير حجز. ترقيم أوامر التوريد (الباتش) بيبدأ من SO_START_NO */
-  resetOps_: function (user) {
-    var bk = this.backup(user, 'قبل مسح العمليات'), KEEP = { OPEN: 1, OBGL: 1 }, keep = {}, out = {};
-    DB.all('Docs').forEach(function (d) { if (KEEP[d.type] && d.status !== 'CANCELLED') keep[d.id] = d; });
+  /* opt.archive = «مسح العمليات مع أرشيف 2026»: أوامر التوريد وعروض الأسعار والباتشات والمحاضر والتشغيلات بتفضل للاطلاع بس
+     (المستند حالته «أرشيف» والباتش مقفول ومتعلّم أرشيف) — وأي باتش مكتوب في opt.keepActive بيفضل شغال ويرجع «مخطط» علشان يتصرفله بكر من الجرد */
+  resetOps_: function (user, opt) {
+    opt = opt || {};
+    var bk = this.backup(user, opt.archive ? 'قبل المسح مع أرشيف 2026' : 'قبل مسح العمليات'), KEEP = { OPEN: 1, OBGL: 1 }, keep = {}, out = {}, ARCH = opt.archive ? { SO: 1, QUO: 1 } : {};
+    var act = {}; String(opt.keepActive || '').split(/[\s,،;]+/).map(function (x) { return x.trim(); }).filter(String).forEach(function (x) { act[x] = 1; });
+    DB.all('Docs').forEach(function (d) { if ((KEEP[d.type] && d.status !== 'CANCELLED') || ARCH[d.type]) keep[d.id] = d; });
     function byDoc(r) { return !keep[r.docId]; }
     out.DocLines = DB.removeWhere('DocLines', byDoc);
     ['Approvals', 'Stock', 'GL', 'Attachments', 'Gate', 'ProdReports', 'CrewLog'].forEach(function (t) { out[t] = DB.removeWhere(t, byDoc); });
     out.Docs = DB.removeWhere('Docs', function (d) { return !keep[d.id]; });
-    ['Batches', 'Plans', 'Runs', 'BankClear'].forEach(function (t) { out[t] = DB.removeWhere(t, function () { return true; }); });
+    if (opt.archive) {
+      out.BankClear = DB.removeWhere('BankClear', function () { return true; });
+      var nArch = 0, nAct = 0, when = U.now();
+      Object.keys(keep).forEach(function (id) { var d = keep[id]; if (!ARCH[d.type]) return; var x = U.json(d.extra); x.archive2026 = 1; x.statusBefore = d.status; DB.update('Docs', id, d.status === 'CANCELLED' ? { extra: JSON.stringify(x) } : { status: 'ARCHIVED', extra: JSON.stringify(x) }); });
+      DB.all('Batches').forEach(function (b) {
+        if (act[b.batch] || act[String(b.batch).split('-')[0]]) { nAct++; DB.update('Batches', b.batch, { status: ['APPROVED', 'PLANNED'].indexOf(String(b.status)) >= 0 ? b.status : 'PLANNED', issuedKg: 0, returnedKg: 0, fgQty: 0, deliveredQty: 0, invoicedQty: 0, scrapQty: 0, actualCost: 0 }); return; }
+        nArch++; DB.update('Batches', b.batch, { status: 'CLOSED', archived: 1, archivedAt: when, archivedBy: user.username, archiveNote: 'أرشيف 2026 — كانت ' + (b.status || '') });
+      });
+      DB.all('Runs').forEach(function (r) { if (!(act[r.batchA] && act[r.batchB])) DB.update('Runs', r.tag, { status: 'CANCELLED', notes: 'أرشيف 2026' + (r.notes ? ' — ' + r.notes : '') }); });
+      out.archivedBatches = nArch; out.activeBatches = nAct;
+    } else ['Batches', 'Plans', 'Runs', 'BankClear'].forEach(function (t) { out[t] = DB.removeWhere(t, function () { return true; }); });
     // البكر: اللي ملوش سطر في الرصيد الافتتاحي بيتمسح، والافتتاحي يرجع في المخزن من غير حجز
     var openReel = {};
     DB.all('DocLines', function (l) { return keep[l.docId] && l.reel; }).forEach(function (l) { var d = keep[l.docId]; openReel[l.reel] = l.wh || d.wh2 || d.wh || 'RAW'; });
@@ -6283,8 +6300,8 @@ var ADMIN = {
     DB.removeWhere('Counters', function (c) { return ['DOC_OPEN', 'DOC_OBGL'].indexOf(c.name) < 0; });
     DB.insert('Counters', { name: 'DOC_SO', last: soStart - 1 });
     DB.reset();
-    audit_(user.username, 'RESET_OPS', 'Docs', '', { kept: Object.keys(keep).length, removed: out, soStart: soStart, backup: bk.url });
-    return { mode: 'OPS', keptDocs: Object.keys(keep).length, removed: out, soStart: soStart, backup: bk };
+    audit_(user.username, opt.archive ? 'RESET_ARCH' : 'RESET_OPS', 'Docs', '', { kept: Object.keys(keep).length, removed: out, soStart: soStart, backup: bk.url });
+    return { mode: opt.archive ? 'ARCH' : 'OPS', keptDocs: Object.keys(keep).length, removed: out, soStart: soStart, backup: bk };
   }
 };
 
@@ -16959,7 +16976,8 @@ ROUTES.datatools = function (c) {
   c.innerHTML = '<div class="grid g2"><div class="card"><h3>' + (en ? 'Backup copy' : 'نسخة احتياطية جديدة') + '</h3><p>' + (en ? 'Creates a full copy of the spreadsheet (all data, settings and users) in your Google Drive with date and time in its name.' : 'ينشئ نسخة كاملة من ملف جوجل شيت (كل البيانات والإعدادات والمستخدمين) في Google Drive باسم يحمل التاريخ والوقت. يمكنك فتحها أو الرجوع لها في أي وقت.') + '</p>' +
     '<div class="fld"><label>' + (en ? 'Label (optional)' : 'وصف النسخة (اختياري)') + '</label><input class="in" id="bkL" placeholder="' + (en ? 'e.g. before month close' : 'مثال: قبل إقفال الشهر') + '"></div><div class="toolbar" style="margin-top:10px"><button class="btn p" id="bkGo">' + (en ? 'Create backup now' : 'إنشاء نسخة الآن') + '</button></div><div id="bkRes"></div></div>' +
     '<div class="card sev-H"><h3 class="red">' + (en ? 'Reset data (for testing)' : 'مسح البيانات (بعد التجربة)') + '</h3><p>' + (en ? 'A backup copy is created automatically before anything is deleted.' : 'يتم عمل نسخة احتياطية تلقائياً قبل المسح.') + '</p>' +
-    '<label class="chk" style="margin-bottom:8px"><input type="radio" name="rsM" value="OPS" checked> <b>' + (en ? 'Transactions, keep opening balances' : 'مسح العمليات مع الاحتفاظ بالرصيد الافتتاحي') + '</b> — ' + (en ? 'deletes all documents except opening stock (OB-) and the opening balances entry (OP-); deletes batches, plans and runs. Opening reels go back in store, unreserved. Keeps master data, attendance, payroll, users and settings. Sales order / batch numbering restarts from P1/' : 'بيمسح كل المستندات ماعدا رصيد أول المدة المخزني (OB-) وقيد الأرصدة الافتتاحية (OP-)، وبيمسح الباتشات والخطط والتشغيلات. البكر الافتتاحي بيرجع في المخزن من غير حجز. البيانات الأساسية والحضور والمرتبات واليوزرات والإعدادات زي ما هي. ترقيم أوامر التوريد (الباتش) يبدأ من P1/') + esc(String((S.meta.settings || {}).SO_START_NO || 1)) + '</label>' +
+    '<label class="chk" style="margin-bottom:8px"><input type="radio" name="rsM" value="ARCH" checked> <b>' + (en ? 'Transactions, keep 2026 sales as archive' : 'مسح العمليات مع أرشيف 2026') + '</b> — ' + (en ? 'supply orders, quotations, batches and plans stay read-only for reference (status «Archive 2026», batches closed). Everything else goes like the option below; numbering restarts at 1. Batches still on the line (written below) stay active.' : 'أوامر التوريد وعروض الأسعار والباتشات ومحاضر التخطيط بتفضل للاطلاع بس (حالتها «أرشيف 2026» والباتشات مقفولة). الباقي بيتمسح زي الاختيار اللي تحته، والترقيم بيبدأ من 1، والحضور والمرتبات بيفضلوا. الباتشات اللي لسه على الخط اكتبها تحت وهتفضل شغالة.') + '<textarea class="in" id="rsAct" rows="2" placeholder="' + (en ? 'Batches still on the line (optional), e.g. P1/3548, P1/3551' : 'باتشات لسه على الخط (اختياري)، مثال: P1/3548، P1/3551') + '" style="margin-top:6px"></textarea></label>' +
+    '<label class="chk" style="margin-bottom:8px"><input type="radio" name="rsM" value="OPS"> <b>' + (en ? 'Transactions, keep opening balances' : 'مسح العمليات مع الاحتفاظ بالرصيد الافتتاحي') + '</b> — ' + (en ? 'deletes all documents except opening stock (OB-) and the opening balances entry (OP-); deletes batches, plans and runs. Opening reels go back in store, unreserved. Keeps master data, attendance, payroll, users and settings. Sales order / batch numbering restarts from P1/' : 'بيمسح كل المستندات ماعدا رصيد أول المدة المخزني (OB-) وقيد الأرصدة الافتتاحية (OP-)، وبيمسح الباتشات والخطط والتشغيلات. البكر الافتتاحي بيرجع في المخزن من غير حجز. البيانات الأساسية والحضور والمرتبات واليوزرات والإعدادات زي ما هي. ترقيم أوامر التوريد (الباتش) يبدأ من P1/') + esc(String((S.meta.settings || {}).SO_START_NO || 1)) + '</label>' +
     '<label class="chk" style="margin-bottom:8px"><input type="radio" name="rsM" value="TX"> <b>' + (en ? 'Transactions only' : 'مسح الحركات فقط') + '</b> — ' + (en ? 'documents, stock, journal, batches, plans, production, gate, attendance, payroll. Keeps master data, chart of accounts, users and settings.' : 'المستندات والمخزون والقيود والباتشات والمحاضر والإنتاج والأمن والحضور والرواتب. يحتفظ بالبيانات الأساسية ودليل الحسابات والمستخدمين والإعدادات.') + '</label>' +
     '<label class="chk"><input type="radio" name="rsM" value="ALL"> <b>' + (en ? 'Everything' : 'مسح كل شيء') + '</b> — ' + (en ? 'also customers, suppliers, items, employees… then restores the default setup. Keeps users and settings.' : 'ومعها العملاء والموردين والأصناف والعاملين… ثم يعيد التهيئة الافتراضية (المخازن، دليل الحسابات، الورديات…). يحتفظ بالمستخدمين والإعدادات.') + '</label>' +
     '<div class="fld" style="margin-top:12px"><label>' + (en ? 'Type DELETE to confirm' : 'اكتب كلمة "مسح" للتأكيد') + '</label><input class="in" id="rsC"></div><div class="toolbar" style="margin-top:10px"><button class="btn bad" id="rsGo">' + (en ? 'Delete data' : 'مسح البيانات') + '</button></div><div id="rsRes"></div>' +
@@ -16970,8 +16988,8 @@ ROUTES.datatools = function (c) {
   $('#bkGo').onclick = function () { api('admin.backup', { label: $('#bkL').value }).then(function (r) { $('#bkRes').innerHTML = r.ok ? '<p class="green">✔ ' + esc(r.name) + '<br><a href="' + esc(r.url) + '" target="_blank" rel="noopener">' + (en ? 'Open copy' : 'فتح النسخة') + '</a></p>' : '<p class="muted">' + (en ? 'Not available in the browser demo — works in Google Sheets.' : 'غير متاح في النسخة التجريبية — يعمل على جوجل شيت.') + '</p>'; }).catch(fail); };
   $('#rsGo').onclick = function () {
     var mode = $$('[name="rsM"]').filter(function (x) { return x.checked; })[0].value, cf = $('#rsC').value.trim();
-    confirmBox((en ? 'Delete ' : 'سيتم مسح ') + (mode === 'ALL' ? (en ? 'ALL data' : 'كل البيانات') : mode === 'OPS' ? (en ? 'all transactions except opening balances' : 'كل العمليات ماعدا الرصيد الافتتاحي') : (en ? 'all transactions' : 'كل الحركات')) + ' — ' + t('sure'), function () {
-      api('admin.reset', { mode: mode, confirm: cf }).then(function (r) { BATCHES = null; REELS = null; if (r.mode === 'OPS') return reloadMeta().then(function () { var rm = r.removed || {}; $('#rsRes').innerHTML = '<p class="green">✔ ' + (en ? 'Done. Kept ' : 'تم. اتحفظ ') + r.keptDocs + (en ? ' opening documents and ' : ' مستند رصيد افتتاحي و') + rm.reelsKept + (en ? ' opening reels. Deleted ' : ' بكرة افتتاحية. اتمسح ') + (rm.Docs || 0) + (en ? ' documents, ' : ' مستند، ') + (rm.Batches || 0) + (en ? ' batches. Next sales order: P1/' : ' باتش. أول أمر توريد جاي: P1/') + r.soStart + '</p>' + (r.backup && r.backup.url ? '<a href="' + esc(r.backup.url) + '" target="_blank" rel="noopener">' + (en ? 'Backup copy' : 'النسخة الاحتياطية') + '</a>' : ''); }); return reloadMeta().then(function () { $('#rsRes').innerHTML = '<p class="green">✔ ' + r.cleared.length + (en ? ' tables cleared' : ' جدول تم مسحه') + (r.supabase && r.supabase !== 'غير متوصّل' ? '<br>Supabase: ' + esc(r.supabase) : '') + (r.backup && r.backup.url ? '<br><a href="' + esc(r.backup.url) + '" target="_blank" rel="noopener">' + (en ? 'Backup before reset' : 'النسخة قبل المسح') + '</a>' : '') + '</p>'; refreshInbox(); }); }).catch(fail);
+    confirmBox((en ? 'Delete ' : 'سيتم مسح ') + (mode === 'ALL' ? (en ? 'ALL data' : 'كل البيانات') : mode === 'ARCH' ? (en ? 'all transactions, keeping 2026 supply orders, batches and plans as an archive' : 'كل العمليات، وأوامر التوريد والباتشات والمحاضر بتاعة 2026 هتفضل أرشيف') : mode === 'OPS' ? (en ? 'all transactions except opening balances' : 'كل العمليات ماعدا الرصيد الافتتاحي') : (en ? 'all transactions' : 'كل الحركات')) + ' — ' + t('sure'), function () {
+      api('admin.reset', { mode: mode, confirm: cf, keepActive: ($('#rsAct') || {}).value || '' }).then(function (r) { BATCHES = null; REELS = null; if (r.mode === 'ARCH') return reloadMeta().then(function () { var rm = r.removed || {}; $('#rsRes').innerHTML = '<p class="green">✔ ' + (en ? 'Done. Archived ' : 'تم. اتحفظ في الأرشيف ') + (rm.archivedBatches || 0) + (en ? ' batches with their supply orders and plans' : ' باتش بأوامر التوريد والمحاضر بتاعتها') + (rm.activeBatches ? (en ? ', ' : '، و') + rm.activeBatches + (en ? ' batches stay active' : ' باتش فضلوا شغالين') : '') + (en ? '. Deleted ' : '. اتمسح ') + (rm.Docs || 0) + (en ? ' documents. Numbering starts at 1.' : ' مستند، والترقيم بيبدأ من 1.') + '</p>' + (r.backup && r.backup.url ? '<a href="' + esc(r.backup.url) + '" target="_blank" rel="noopener">' + (en ? 'Backup copy' : 'النسخة الاحتياطية') + '</a>' : ''); }); if (r.mode === 'OPS') return reloadMeta().then(function () { var rm = r.removed || {}; $('#rsRes').innerHTML = '<p class="green">✔ ' + (en ? 'Done. Kept ' : 'تم. اتحفظ ') + r.keptDocs + (en ? ' opening documents and ' : ' مستند رصيد افتتاحي و') + rm.reelsKept + (en ? ' opening reels. Deleted ' : ' بكرة افتتاحية. اتمسح ') + (rm.Docs || 0) + (en ? ' documents, ' : ' مستند، ') + (rm.Batches || 0) + (en ? ' batches. Next sales order: P1/' : ' باتش. أول أمر توريد جاي: P1/') + r.soStart + '</p>' + (r.backup && r.backup.url ? '<a href="' + esc(r.backup.url) + '" target="_blank" rel="noopener">' + (en ? 'Backup copy' : 'النسخة الاحتياطية') + '</a>' : ''); }); return reloadMeta().then(function () { $('#rsRes').innerHTML = '<p class="green">✔ ' + r.cleared.length + (en ? ' tables cleared' : ' جدول تم مسحه') + (r.supabase && r.supabase !== 'غير متوصّل' ? '<br>Supabase: ' + esc(r.supabase) : '') + (r.backup && r.backup.url ? '<br><a href="' + esc(r.backup.url) + '" target="_blank" rel="noopener">' + (en ? 'Backup before reset' : 'النسخة قبل المسح') + '</a>' : '') + '</p>'; refreshInbox(); }); }).catch(fail);
     });
   };
   /* تصحيح أكواد العملاء من ملف «أسماء العملاء»: معاينة ← تطبيق */
