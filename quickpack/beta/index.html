@@ -1047,7 +1047,9 @@ var PlanCalc = (function () {
    *  الطول المتري واحد للتشغيلة: بتشتغل لحد ما الأصغر يخلص، والباقي من الأكبر يتخطط في تشغيلة تانية
    */
   function combo(a, b, remA, remB, opt) {
-    opt = opt || {}; var mx = n(opt.maxWidth) || 185, st = n(opt.step) || 5, tr = n(opt.minTrim), wA = n(a.totalWid), wB = n(b.totalWid), best = null;
+    opt = opt || {}; var mx = n(opt.maxWidth) || 185, st = n(opt.step) || 5, tr = n(opt.minTrim), best = null;
+    /* تقليل عرض الشيت (شيل الزيادة) علشان التريم — ومينفعش ينزل عن نص العرض */
+    var cutA = Math.max(0, Math.min(n(opt.cutA), n(a.totalWid) / 2)), cutB = Math.max(0, Math.min(n(opt.cutB), n(b.totalWid) / 2)), wA = r(n(a.totalWid) - cutA, 2), wB = r(n(b.totalWid) - cutB, 2);
     if (!wA || !wB) return null;
     var tryOne = function (sA, sB) {
       var op = r(sA * wA + sB * wB, 2), need = op + tr; if (need > mx + 1e-9) return null;
@@ -1060,12 +1062,16 @@ var PlanCalc = (function () {
     }
     if (!best) return null;
     var lA = n(a.totalLen), lB = n(b.totalLen);
-    best.wA = wA; best.wB = wB; best.lenA = lA; best.lenB = lB;
-    best.metersA = r(Math.ceil(n(remA) / best.sA) * lA / 100, 1); best.metersB = r(Math.ceil(n(remB) / best.sB) * lB / 100, 1);
+    best.wA = wA; best.wB = wB; best.lenA = lA; best.lenB = lB; best.cutA = cutA; best.cutB = cutB; best.fullWA = n(a.totalWid); best.fullWB = n(b.totalWid);
+    /* الكمية المطلوبة من كل صنف في التشغيلة (بالزيادة أو النقص عن الباقي) — لو متكتبتش = الباقي من الباتش */
+    var tA = n(opt.qtyA) > 0 ? n(opt.qtyA) : n(remA), tB = n(opt.qtyB) > 0 ? n(opt.qtyB) : n(remB);
+    best.wantA = tA; best.wantB = tB; best.remA = n(remA); best.remB = n(remB);
+    best.metersA = r(Math.ceil(tA / best.sA) * lA / 100, 1); best.metersB = r(Math.ceil(tB / best.sB) * lB / 100, 1);
     best.meters = Math.min(best.metersA, best.metersB); best.first = best.metersA <= best.metersB ? 'A' : 'B';
-    best.qtyA = best.first === 'A' ? n(remA) : Math.floor(best.meters * 100 / lA + 1e-9) * best.sA;
-    best.qtyB = best.first === 'B' ? n(remB) : Math.floor(best.meters * 100 / lB + 1e-9) * best.sB;
+    best.qtyA = best.first === 'A' ? tA : Math.floor(best.meters * 100 / lA + 1e-9) * best.sA;
+    best.qtyB = best.first === 'B' ? tB : Math.floor(best.meters * 100 / lB + 1e-9) * best.sB;
     best.leftA = Math.max(0, n(remA) - best.qtyA); best.leftB = Math.max(0, n(remB) - best.qtyB);
+    best.overA = Math.max(0, best.qtyA - n(remA)); best.overB = Math.max(0, best.qtyB - n(remB));
     var fac = { Face: 1, Fl1: n(a.f1) || 1, Med: 1, Fl2: n(a.f2) || 1, Back: 1 };
     best.layers = ['Face', 'Fl1', 'Med', 'Fl2', 'Back'].filter(function (x) { return n(a['g' + x]) > 0; }).map(function (x) {
       return { layer: x, paperType: a['p' + x], gsm: n(a['g' + x]), kg: r(best.meters * best.roll / 100 * n(a['g' + x]) * fac[x] / 1000, 1) };
@@ -1433,7 +1439,9 @@ var PlanCalc = (function () {
    *  الطول المتري واحد للتشغيلة: بتشتغل لحد ما الأصغر يخلص، والباقي من الأكبر يتخطط في تشغيلة تانية
    */
   function combo(a, b, remA, remB, opt) {
-    opt = opt || {}; var mx = n(opt.maxWidth) || 185, st = n(opt.step) || 5, tr = n(opt.minTrim), wA = n(a.totalWid), wB = n(b.totalWid), best = null;
+    opt = opt || {}; var mx = n(opt.maxWidth) || 185, st = n(opt.step) || 5, tr = n(opt.minTrim), best = null;
+    /* تقليل عرض الشيت (شيل الزيادة) علشان التريم — ومينفعش ينزل عن نص العرض */
+    var cutA = Math.max(0, Math.min(n(opt.cutA), n(a.totalWid) / 2)), cutB = Math.max(0, Math.min(n(opt.cutB), n(b.totalWid) / 2)), wA = r(n(a.totalWid) - cutA, 2), wB = r(n(b.totalWid) - cutB, 2);
     if (!wA || !wB) return null;
     var tryOne = function (sA, sB) {
       var op = r(sA * wA + sB * wB, 2), need = op + tr; if (need > mx + 1e-9) return null;
@@ -1446,12 +1454,16 @@ var PlanCalc = (function () {
     }
     if (!best) return null;
     var lA = n(a.totalLen), lB = n(b.totalLen);
-    best.wA = wA; best.wB = wB; best.lenA = lA; best.lenB = lB;
-    best.metersA = r(Math.ceil(n(remA) / best.sA) * lA / 100, 1); best.metersB = r(Math.ceil(n(remB) / best.sB) * lB / 100, 1);
+    best.wA = wA; best.wB = wB; best.lenA = lA; best.lenB = lB; best.cutA = cutA; best.cutB = cutB; best.fullWA = n(a.totalWid); best.fullWB = n(b.totalWid);
+    /* الكمية المطلوبة من كل صنف في التشغيلة (بالزيادة أو النقص عن الباقي) — لو متكتبتش = الباقي من الباتش */
+    var tA = n(opt.qtyA) > 0 ? n(opt.qtyA) : n(remA), tB = n(opt.qtyB) > 0 ? n(opt.qtyB) : n(remB);
+    best.wantA = tA; best.wantB = tB; best.remA = n(remA); best.remB = n(remB);
+    best.metersA = r(Math.ceil(tA / best.sA) * lA / 100, 1); best.metersB = r(Math.ceil(tB / best.sB) * lB / 100, 1);
     best.meters = Math.min(best.metersA, best.metersB); best.first = best.metersA <= best.metersB ? 'A' : 'B';
-    best.qtyA = best.first === 'A' ? n(remA) : Math.floor(best.meters * 100 / lA + 1e-9) * best.sA;
-    best.qtyB = best.first === 'B' ? n(remB) : Math.floor(best.meters * 100 / lB + 1e-9) * best.sB;
+    best.qtyA = best.first === 'A' ? tA : Math.floor(best.meters * 100 / lA + 1e-9) * best.sA;
+    best.qtyB = best.first === 'B' ? tB : Math.floor(best.meters * 100 / lB + 1e-9) * best.sB;
     best.leftA = Math.max(0, n(remA) - best.qtyA); best.leftB = Math.max(0, n(remB) - best.qtyB);
+    best.overA = Math.max(0, best.qtyA - n(remA)); best.overB = Math.max(0, best.qtyB - n(remB));
     var fac = { Face: 1, Fl1: n(a.f1) || 1, Med: 1, Fl2: n(a.f2) || 1, Back: 1 };
     best.layers = ['Face', 'Fl1', 'Med', 'Fl2', 'Back'].filter(function (x) { return n(a['g' + x]) > 0; }).map(function (x) {
       return { layer: x, paperType: a['p' + x], gsm: n(a['g' + x]), kg: r(best.meters * best.roll / 100 * n(a['g' + x]) * fac[x] / 1000, 1) };
@@ -7371,7 +7383,7 @@ var RUNS = {
     if (!a || !b) throw new Error('ERR_RUN_NOT_ELIGIBLE');
     if (a.sig !== b.sig) throw new Error('ERR_RUN_MATERIALS');
     if (!this.hasMat_(a.c)) throw new Error('ERR_RUN_NO_MAT');
-    var o = this.opt(); o.stripsA = U.n(p.stripsA); o.stripsB = U.n(p.stripsB); o.roll = U.n(p.roll);
+    var o = this.opt(); o.stripsA = U.n(p.stripsA); o.stripsB = U.n(p.stripsB); o.roll = U.n(p.roll); o.qtyA = U.n(p.qtyA); o.qtyB = U.n(p.qtyB); o.cutA = U.n(p.cutA); o.cutB = U.n(p.cutB);
     var cb = PlanCalc.combo(a.c, b.c, a.remaining, b.remaining, o); if (!cb) throw new Error('ERR_RUN_WIDTH');
     var tag = 'RUN-' + DB.nextNo('RUN', '', 4);
     DB.insert('Runs', { tag: tag, date: U.today(), status: 'PLANNED', batchA: a.batch, batchB: b.batch, stripsA: cb.sA, stripsB: cb.sB, widA: cb.wA, widB: cb.wB, lenA: cb.lenA, lenB: cb.lenB,
@@ -14676,7 +14688,7 @@ ROUTES.runs = function (c) {
     function editor(A, B, pre) {
       var o = { maxWidth: n(st.MAX_REEL_WIDTH) || 185, step: n(st.ROLL_STEP) || 5, minTrim: n(st.MIN_TRIM) }, cur = pre || {};
       function draw() {
-        var cb = PlanCalc.combo(A.cs, B.cs, A.remaining, B.remaining, { maxWidth: o.maxWidth, step: o.step, minTrim: o.minTrim, stripsA: cur.sA, stripsB: cur.sB, roll: cur.roll });
+        var cb = PlanCalc.combo(A.cs, B.cs, A.remaining, B.remaining, { maxWidth: o.maxWidth, step: o.step, minTrim: o.minTrim, stripsA: cur.sA, stripsB: cur.sB, roll: cur.roll, qtyA: cur.qA, qtyB: cur.qB, cutA: cur.cA, cutB: cur.cB });
         var hh = '<div class="card" style="margin-top:10px;border:2px solid var(--pri)"><h3>' + (RUN_NO ? '<span class="pill warn">' + esc(RUN_NO) + '</span> ' : '') + esc(A.batch) + ' + ' + esc(B.batch) + '</h3>';
         if (!cb) { $('#rnE').innerHTML = hh + '<div class="empty red">' + tt('التوزيع ده أكبر من عرض الماكينة', 'Exceeds machine width') + '</div><button class="btn" id="rnRs">' + tt('رجّع الأحسن', 'Reset to best') + '</button></div>'; $('#rnRs').onclick = function () { cur = {}; draw(); }; return; }
         cur.sA = cb.sA; cur.sB = cb.sB;
@@ -14686,10 +14698,12 @@ ROUTES.runs = function (c) {
           '<div class="fld"><label>' + tt('مقاس البكرة', 'Reel width') + '</label>' + selHtml(rolls, String(cb.roll), 'id="rnRoll"', false) + '</div></div>' +
           table([{ l: '', k: 'l', f: function (x) { return x.l; } }, { l: esc(A.batch), k: 'a', n: 1, f: function (x) { return x.a; } }, { l: esc(B.batch), k: 'b', n: 1, f: function (x) { return x.b; } }], [
             { l: tt('الباقي من الباتش', 'Remaining'), a: fmt(A.remaining), b: fmt(B.remaining) },
+            { l: '<b>' + tt('الكمية المطلوبة (زوّد أو قلّل)', 'Wanted qty (up or down)') + '</b>', a: '<input class="in" type="number" min="1" id="rnQA" value="' + cb.wantA + '" style="width:110px">', b: '<input class="in" type="number" min="1" id="rnQB" value="' + cb.wantB + '" style="width:110px">' },
+            { l: tt('شيل من عرض الشيت سم (للتريم)', 'Cut from sheet width cm (trim)'), a: '<input class="in" type="number" min="0" step="0.1" id="rnCA" value="' + (cb.cutA || 0) + '" style="width:90px"> <span class="small muted">' + fmt(cb.fullWA, 1) + ' → <b>' + fmt(cb.wA, 1) + '</b></span>', b: '<input class="in" type="number" min="0" step="0.1" id="rnCB" value="' + (cb.cutB || 0) + '" style="width:90px"> <span class="small muted">' + fmt(cb.fullWB, 1) + ' → <b>' + fmt(cb.wB, 1) + '</b></span>' },
             { l: tt('طول الشيت سم', 'Sheet length cm'), a: fmt(cb.lenA, 1), b: fmt(cb.lenB, 1) },
             { l: tt('الأمتار لو اتشغل كله', 'Meters if all'), a: fmt(cb.metersA, 1), b: fmt(cb.metersB, 1) },
             { l: '<b>' + tt('الكمية في التشغيلة', 'Qty in this run') + '</b>', a: '<b>' + fmt(cb.qtyA) + '</b>', b: '<b>' + fmt(cb.qtyB) + '</b>' },
-            { l: tt('الباقي يتخطط تاني', 'Left for another run'), a: cb.leftA ? '<span class="warn">' + fmt(cb.leftA) + '</span>' : '—', b: cb.leftB ? '<span class="warn">' + fmt(cb.leftB) + '</span>' : '—' },
+            { l: tt('الباقي يتخطط تاني', 'Left for another run'), a: cb.leftA ? '<span class="warn">' + fmt(cb.leftA) + '</span>' : (cb.overA ? '<span class="warn">' + tt('زيادة ', 'over ') + fmt(cb.overA) + '</span>' : '—'), b: cb.leftB ? '<span class="warn">' + fmt(cb.leftB) + '</span>' : (cb.overB ? '<span class="warn">' + tt('زيادة ', 'over ') + fmt(cb.overB) + '</span>' : '—') },
             { l: tt('لوحده (بكرة × شرائح — هالك)', 'Alone (reel × strips — trim)'), a: cb.aloneA.roll ? fmt(cb.aloneA.roll) + '×' + cb.aloneA.strips + ' — ' + fmt(cb.aloneA.scrapPct, 2) + '%' : '—', b: cb.aloneB.roll ? fmt(cb.aloneB.roll) + '×' + cb.aloneB.strips + ' — ' + fmt(cb.aloneB.scrapPct, 2) + '%' : '—' }]) +
           '<div class="grid g4" style="margin-top:8px"><div class="kpi"><div class="l">' + tt('الطول المتري الموحد', 'Run meters') + '</div><div class="v">' + fmt(cb.meters, 1) + '</div></div><div class="kpi"><div class="l">' + tt('البكرة', 'Reel') + '</div><div class="v">' + cb.roll + '</div></div><div class="kpi ' + (cb.scrapPct > 5 ? 'k4' : 'k2') + '"><div class="l">' + tt('الهالك', 'Trim') + '</div><div class="v">' + fmt(cb.scrapPct, 2) + '%</div></div><div class="kpi"><div class="l">' + tt('ورق التشغيلة', 'Run paper') + '</div><div class="v">' + fmt(cb.totalKg, 0) + tt(' كجم', ' kg') + '</div></div></div>' +
           '<div class="small muted" style="margin-top:6px">' + cb.layers.map(function (l) { return esc(({ Face: tt('وش', 'Face'), Fl1: tt('سنه 1', 'Flute 1'), Med: tt('حشو', 'Medium'), Fl2: tt('سنه 2', 'Flute 2'), Back: tt('ظهر', 'Back') })[l.layer] || l.layer) + ' ' + l.gsm + 'g: ' + fmt(l.kg, 0); }).join(' · ') + '</div>' +
@@ -14698,8 +14712,12 @@ ROUTES.runs = function (c) {
         $('#rnSA').onchange = function () { cur.sA = Math.max(1, n(this.value)); cur.roll = 0; draw(); };
         $('#rnSB').onchange = function () { cur.sB = Math.max(1, n(this.value)); cur.roll = 0; draw(); };
         $('#rnRoll').onchange = function () { cur.roll = n(this.value); draw(); };
+        $('#rnQA').onchange = function () { cur.qA = Math.max(0, n(this.value)); draw(); };
+        $('#rnQB').onchange = function () { cur.qB = Math.max(0, n(this.value)); draw(); };
+        $('#rnCA').onchange = function () { cur.cA = Math.max(0, n(this.value)); cur.roll = 0; draw(); };
+        $('#rnCB').onchange = function () { cur.cB = Math.max(0, n(this.value)); cur.roll = 0; draw(); };
         $('#rnRs').onclick = function () { cur = {}; draw(); };
-        $('#rnSave').onclick = function () { api('run.save', { batchA: A.batch, batchB: B.batch, stripsA: cb.sA, stripsB: cb.sB, roll: cb.roll }).then(function (r) { toast(tt('اتحفظت ', 'Saved ') + r.tag, 'ok'); ROUTES.runs(c); }).catch(fail); };
+        $('#rnSave').onclick = function () { api('run.save', { batchA: A.batch, batchB: B.batch, stripsA: cb.sA, stripsB: cb.sB, roll: cb.roll, qtyA: cb.wantA !== A.remaining ? cb.wantA : 0, qtyB: cb.wantB !== B.remaining ? cb.wantB : 0, cutA: cb.cutA, cutB: cb.cutB }).then(function (r) { toast(tt('اتحفظت ', 'Saved ') + r.tag, 'ok'); ROUTES.runs(c); }).catch(fail); };
         $('#rnE').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
       draw();
@@ -14718,7 +14736,31 @@ ROUTES.runs = function (c) {
 };
 var LAYER_AR = { Face: 'وش', Fl1: 'سنه 1', Med: 'حشو', Fl2: 'سنه 2', Back: 'ظهر' };
 /* أمر شغل التشغيلة المربوطة (للخط) */
+/* طباعة التشغيلة المربوطة: استمارة أمر شغل لكل باتش (زي استمارة الإكسيل) بقيم التشغيلة — أو الملخص */
 function printRun(R) {
+  modal(tt('طباعة التشغيلة ', 'Print run ') + esc(R.tag), '<p class="small muted">' + tt('الاستمارات: صفحة لكل باتش زي استمارة التخطيط، بعرض البكرة والطول المتري والتريم ووزن البكر الخاص بكل أمر.', 'Forms: one page per batch like the planning form, with this run reel, meters, trim and reel kg per order.') + '</p>',
+    [{ t: tt('ملخص التشغيلة', 'Run summary'), fn: function () { printRunSummary(R); } }, { t: tt('استمارات أمر الشغل', 'Work-order forms'), cls: 'p', fn: function () { printRunForms(R); } }], { w: 460 });
+}
+function printRunForms(R) {
+  var cb = R.cfg || {}, fs = woForms(), form = fs.filter(function (f) { return f.isDefault === true || f.isDefault === 'TRUE'; })[0] || fs[0];
+  Promise.all([api('plan.get', { batch: R.batchA }), api('plan.get', { batch: R.batchB })]).then(function (G) {
+    var W = [n(R.stripsA) * n(R.widA), n(R.stripsB) * n(R.widB)], op = n(R.opWidth) || (W[0] + W[1]);
+    var pages = [0, 1].map(function (i) {
+      var g = G[i] || {}, X = i ? 'B' : 'A', p = {}, b = {}, k; for (k in (g.plan || {})) p[k] = g.plan[k]; for (k in (g.batch || {})) b[k] = g.batch[k];
+      var share = op ? W[i] / op : 0.5, strips = Math.max(1, n(R['strips' + X]));
+      p.rollWidth = n(R.roll); p.opWidth = n(R.opWidth); p.linMeters = n(R.meters); p.strips = strips; p.totalWid = n(R['wid' + X]); p.totalLen = n(R['len' + X]);
+      p.prodQty = n(R['qty' + X]); p.hits = Math.ceil(p.prodQty / strips); p.date = R.date || p.date;
+      var orderKg = 0;
+      ['Face', 'Fl1', 'Med', 'Fl2', 'Back'].forEach(function (ly) { var L0 = (cb.layers || []).filter(function (x) { return x.layer === ly; })[0]; p['rwU' + ly] = n(R.roll); p['u' + ly] = L0 ? n(L0.kg) * share / 1000 : 0; orderKg += n(p['u' + ly]) * 1000; });
+      var trimKg = n(R.meters) * n(R.scrap) / 100 * n(p.gsmTotal) / 1000 * share;   // نصيب الأمر من وزن التريم حسب عرضه في التشغيلة
+      p.scrap = n(R.scrap); p.wasteWt = trimKg / 1000; p.scrapPct = orderKg ? trimKg / orderKg * 100 : 0;
+      b.linked = i ? R.batchA : R.batchB; if (n(b.lineSpeed)) b.lineMin = Math.ceil(n(R.meters) / n(b.lineSpeed));
+      return woHtml2027(p, b, form, null);
+    });
+    askOrient(function (o, m) { doPrint('<div dir="rtl"><div class="wofit">' + pages.join('') + '</div></div>', o, m, { k: 'WO', ask: 1, noHead: 1, noFoot: 1 }); }, 'WO');
+  }).catch(fail);
+}
+function printRunSummary(R) {
   var cb = R.cfg || {}, s = S.meta.settings || {}, cu = function (x) { return esc(nameOf('Customers', x.customer) || ''); };
   var row = function (l, a, b) { return '<tr><th>' + l + '</th><td>' + a + '</td><td>' + b + '</td></tr>'; }, pa = R.a.plan || {}, pb = R.b.plan || {};
   var h = '<div class="pdoc"><h1 class="epk-old">' + esc(s.COMPANY_NAME || '') + '</h1><div style="display:flex;justify-content:space-between"><b>' + tt('أمر تشغيل — تشغيلة مربوطة ', 'Combined run order ') + esc(R.tag) + '</b><span>' + esc(R.date) + '</span></div>' +
